@@ -92,6 +92,11 @@ class Vendor extends Model
         return $this->hasMany(Order::class);
     }
 
+    public function products(): HasMany
+    {
+        return $this->hasMany(\Modules\Product\Models\Product::class);
+    }
+
     public function vendorProductPrices(): HasMany
     {
         return $this->hasMany(VendorProductPrice::class);

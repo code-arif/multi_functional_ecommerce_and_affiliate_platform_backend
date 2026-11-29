@@ -20,8 +20,8 @@ Route::prefix('v1')->group(function () {
 
     // Public Storefront Routes
     Route::prefix('vendors')->middleware('throttle:api')->group(function () {
-        Route::get('/', [VendorController::class, 'index']);
-        Route::get('{slug}', [VendorController::class, 'show']);
+        Route::get('/', [VendorController::class, 'index']); // DONE: Public storefront vendor directory
+        Route::get('{slug}', [VendorController::class, 'show']); // DONE: Public storefront vendor shop details & products
     });
 
     // Customer Upgrade: Apply to Become a Vendor

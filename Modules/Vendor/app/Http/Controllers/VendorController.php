@@ -12,8 +12,12 @@ use Modules\Vendor\Http\Requests\UploadDocumentRequest;
 use Modules\Vendor\Models\Vendor;
 use Modules\Vendor\Models\VendorDocument;
 use Modules\Vendor\Services\VendorService;
+use Modules\Catalog\Models\Category;
+use Modules\Product\Models\Product;
+use Modules\Product\Models\VendorProductPrice;
+use Modules\Vendor\Transformers\PublicVendorDetailResource;
+use Modules\Vendor\Transformers\PublicVendorResource;
 use Modules\Vendor\Transformers\VendorDocumentResource;
-use Modules\Vendor\Transformers\VendorListResource;
 use Modules\Vendor\Transformers\VendorResource;
 
 class VendorController
@@ -154,26 +158,138 @@ class VendorController
      */
     public function index(Request $request): JsonResponse
     {
-        $vendors = Vendor::active()
-            ->with('profile')
-            ->when($request->search, fn($q, $s) => $q->where('shop_name', 'like', "%{$s}%"))
-            ->orderBy('shop_name')
-            ->paginate($request->per_page ?? 20);
+        $validated = $request->validate([
+            'search'   => 'nullable|string|max:120',
+            'featured' => 'nullable|boolean',
+            'per_page' => 'nullable|integer|min:1|max:48',
+        ]);
 
-        return $this->paginatedResponse(VendorListResource::collection($vendors));
+        $vendors = Vendor::active()
+            ->with(['profile', 'addresses', 'documents' => fn($q) => $q->where('status', 'verified')])
+            ->withCount(['products' => fn($q) => $q->active()])
+            ->when($validated['search'] ?? null, function ($q, $term) {
+                $term = trim((string) $term);
+                $q->where(fn($sq) => $sq->where('shop_name', 'like', "%{$term}%")
+                    ->orWhere('description', 'like', "%{$term}%"));
+            })
+            ->when(!empty($validated['featured']), fn($q) => $q->whereHas('profile', fn($pq) => $pq->where('is_featured', true)))
+            ->orderByDesc('products_count')
+            ->orderBy('shop_name')
+            ->paginate((int) ($validated['per_page'] ?? 20));
+
+        return $this->paginatedResponse(PublicVendorResource::collection($vendors));
     }
 
     /**
      * GET /api/v1/vendors/{slug}
-     * Public vendor shop details by slug.
+     * Public vendor shop details & filtered catalog by slug.
      */
-    public function show(string $slug): JsonResponse
+    public function show(Request $request, string $slug): JsonResponse
     {
+        $validated = $request->validate([
+            'category'  => 'nullable|string|max:120',
+            'min_price' => 'nullable|numeric|min:0',
+            'max_price' => $request->filled('min_price')
+                ? 'nullable|numeric|min:0|gte:min_price'
+                : 'nullable|numeric|min:0',
+            'rating'    => 'nullable|numeric|min:1|max:5',
+            'search'    => 'nullable|string|max:120',
+            'in_stock'  => 'nullable|boolean',
+            'sort'      => 'nullable|in:relevance,newest,popular,rating,price_asc,price_desc',
+            'per_page'  => 'nullable|integer|min:1|max:48',
+            'page'      => 'nullable|integer|min:1',
+        ]);
+
         $vendor = Vendor::active()
-            ->with(['profile', 'addresses'])
+            ->with([
+                'profile',
+                'addresses',
+                'documents' => fn($q) => $q->where('status', 'verified'),
+            ])
             ->where('slug', $slug)
             ->firstOrFail();
 
-        return $this->successResponse(new VendorResource($vendor));
+        $linkedProductIds = VendorProductPrice::where('vendor_id', $vendor->id)
+            ->where('is_active', true)
+            ->pluck('product_id');
+
+        $baseQuery = Product::active()->where(function ($q) use ($vendor, $linkedProductIds) {
+            $q->where('vendor_id', $vendor->id)
+                ->when($linkedProductIds->isNotEmpty(), fn($sq) => $sq->orWhereIn('id', $linkedProductIds));
+        });
+
+        // Aggregate shop metrics & facets before applying active filters
+        $shopStats = (clone $baseQuery)
+            ->selectRaw('COUNT(*) as total_products, COALESCE(AVG(NULLIF(average_rating, 0)), 0) as avg_rating, COALESCE(SUM(total_reviews), 0) as reviews_sum, COALESCE(MIN(effective_price), 0) as min_price, COALESCE(MAX(effective_price), 0) as max_price')
+            ->first();
+
+        $categoryIds = (clone $baseQuery)->whereNotNull('category_id')->distinct()->pluck('category_id');
+        $availableCategories = $categoryIds->isEmpty()
+            ? []
+            : Category::active()
+                ->where('status', 'approved')
+                ->whereIn('id', $categoryIds)
+                ->select(['uuid', 'name', 'slug'])
+                ->orderBy('name')
+                ->get()
+                ->map(fn($c) => [
+                    'uuid' => $c->uuid,
+                    'name' => $c->name,
+                    'slug' => $c->slug,
+                ])
+                ->values()
+                ->all();
+
+        $productQuery = (clone $baseQuery)
+            ->select(Product::LIST_COLUMNS)
+            ->with([
+                'category:id,uuid,name,slug',
+                'brand:id,uuid,name,slug',
+                'vendor:id,uuid,shop_name,slug',
+                'primaryImage:id,product_id,image_path,is_primary',
+            ])
+            ->when($validated['category'] ?? null, function ($q, $catSlug) {
+                $catId = Category::active()->where('status', 'approved')->where('slug', $catSlug)->value('id');
+                return $catId ? $q->where('category_id', $catId) : $q->whereRaw('1 = 0');
+            })
+            ->when(isset($validated['min_price']), fn($q) => $q->where('effective_price', '>=', (float) $validated['min_price']))
+            ->when(isset($validated['max_price']), fn($q) => $q->where('effective_price', '<=', (float) $validated['max_price']))
+            ->when(isset($validated['rating']), fn($q) => $q->where('average_rating', '>=', (float) $validated['rating']))
+            ->when(!empty($validated['in_stock']), fn($q) => $q->inStock())
+            ->when($validated['search'] ?? null, function ($q, $term) {
+                $term = trim((string) $term);
+                if ($term === '') {
+                    return;
+                }
+                $q->where(fn($sq) => $sq->where('name', 'like', "%{$term}%")
+                    ->orWhere('sku', 'like', "{$term}%"));
+            });
+
+        match ($validated['sort'] ?? 'popular') {
+            'price_asc'  => $productQuery->orderBy('effective_price')->orderBy('id'),
+            'price_desc' => $productQuery->orderByDesc('effective_price')->orderByDesc('id'),
+            'newest'     => $productQuery->orderByDesc('created_at')->orderByDesc('id'),
+            'rating'     => $productQuery->orderByDesc('average_rating')->orderByDesc('id'),
+            default      => $productQuery->orderByDesc('total_sold')->orderByDesc('created_at')->orderByDesc('id'),
+        };
+
+        $products = $productQuery->paginate((int) ($validated['per_page'] ?? 20));
+
+        $vendor->setAttribute('storefront_products_count', (int) ($shopStats->total_products ?? 0));
+        $vendor->setAttribute('storefront_average_rating', (float) ($shopStats->avg_rating ?? 0));
+        $vendor->setAttribute('storefront_total_reviews', (int) ($shopStats->reviews_sum ?? 0));
+        $vendor->setAttribute('detail_products', $products);
+        $vendor->setAttribute('detail_filters', [
+            'categories'  => $availableCategories,
+            'price_range' => [
+                'min' => (float) ($shopStats->min_price ?? 0),
+                'max' => (float) ($shopStats->max_price ?? 0),
+            ],
+        ]);
+
+        return $this->successResponse(
+            new PublicVendorDetailResource($vendor),
+            'Vendor store details retrieved.'
+        );
     }
 }
