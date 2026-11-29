@@ -24,12 +24,6 @@ use Modules\Support\Http\Controllers\DisputeController as AdminDisputeController
 // ─────────────────────────────────────────────────────────────────────────────
 
 Route::middleware(['auth:sanctum', 'banned'])->group(function () {
-
-    // Wishlist
-    Route::get('wishlist',             [WishlistController::class, 'index']);
-    Route::post('wishlist',            [WishlistController::class, 'toggle']);
-    Route::post('wishlist/move-to-cart', [WishlistController::class, 'moveToCart']);
-
     // Chat
     Route::get('chat/room',            [ChatController::class, 'myRoom']);
     Route::get('chat/room/{room}/messages',   [ChatController::class, 'messages']);

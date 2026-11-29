@@ -8,6 +8,7 @@ use Modules\Vendor\Http\Controllers\VendorController;
 use Modules\Vendor\Http\Controllers\VendorDashboardController;
 use Modules\Vendor\Http\Controllers\VendorSettingsController;
 use Modules\Vendor\Http\Controllers\VendorStaffController;
+use Modules\Vendor\Http\Controllers\VendorWishlistController;
 
 /*
 |--------------------------------------------------------------------------
@@ -41,6 +42,7 @@ Route::prefix('v1')->group(function () {
     // Authenticated Vendor Management (Scoped to Active Vendor)
     Route::middleware(['auth:sanctum', 'vendor', 'banned'])->prefix('vendor')->group(function () {
         Route::get('dashboard', [VendorDashboardController::class, 'index']); // DONE: vendor dashboard stats
+        Route::get('wishlist-products', [VendorWishlistController::class, 'index']); // DONE: wishlisted products & demand insights for vendor
 
         Route::put('profile', [VendorController::class, 'updateProfile']); // DONE: update shop profile
 

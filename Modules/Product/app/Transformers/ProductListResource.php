@@ -24,6 +24,7 @@ class ProductListResource extends JsonResource
             'has_video'           => (bool) $this->has_video,
             'average_rating'      => (float) $this->average_rating,
             'total_reviews'       => $this->total_reviews,
+            'wishlist_count'      => (int) ($this->wishlist_count ?? 0),
             'is_featured'         => $this->is_featured,
             'is_new'              => $this->is_new,
             'stock_status'        => $this->stock_status,

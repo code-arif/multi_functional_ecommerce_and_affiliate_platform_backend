@@ -4,7 +4,8 @@ namespace Modules\Vendor\Http\Controllers;
 
 use Modules\Vendor\Models\Vendor;
 use Modules\Orders\Models\Order;
-use Modules\Product\Models\Product;;
+use Modules\Product\Models\Product;
+use Modules\Product\Models\VendorProductPrice;
 use Modules\Reviews\Models\Review;
 use Modules\Core\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -45,7 +46,15 @@ class VendorDashboardController
         $processingOrders = Order::where('vendor_id', $vendor->id)
             ->where('status', 'processing')->count();
 
-        $productCount = Product::whereHas('vendorProductPrices', fn($q) => $q->where('vendor_id', $vendor->id))->count();
+        $linkedIds = VendorProductPrice::where('vendor_id', $vendor->id)->pluck('product_id');
+        $productCount = Product::where(function ($q) use ($vendor, $linkedIds) {
+            $q->where('vendor_id', $vendor->id)
+                ->when($linkedIds->isNotEmpty(), fn($sq) => $sq->orWhereIn('id', $linkedIds));
+        })->count();
+        $totalWishlists = (int) Product::where(function ($q) use ($vendor, $linkedIds) {
+            $q->where('vendor_id', $vendor->id)
+                ->when($linkedIds->isNotEmpty(), fn($sq) => $sq->orWhereIn('id', $linkedIds));
+        })->sum('wishlist_count');
         $approvedReviews = Review::whereHas('product.vendorProductPrices', fn($q) => $q->where('vendor_id', $vendor->id))
             ->where('status', 'approved')->count();
         $pendingReviews = Review::whereHas('product.vendorProductPrices', fn($q) => $q->where('vendor_id', $vendor->id))
@@ -57,6 +66,7 @@ class VendorDashboardController
             'pending_orders'    => $pendingOrders,
             'processing_orders' => $processingOrders,
             'total_products'    => $productCount,
+            'total_wishlists'   => $totalWishlists,
             'total_reviews'     => $approvedReviews,
             'pending_reviews'   => $pendingReviews,
             'wallet_balance'    => (float) $vendor->wallet_balance,

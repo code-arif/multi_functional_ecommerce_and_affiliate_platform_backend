@@ -248,7 +248,7 @@ class CartApiTest extends TestCase
     {
         $response = $this->actingAs($this->user, 'sanctum')
             ->postJson('/api/v1/wishlist', [
-                'product_id' => $this->product->id,
+                'product_uuid' => $this->product->uuid,
             ]);
 
         $response->assertOk()

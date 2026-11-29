@@ -23,10 +23,13 @@ Route::prefix('cart')->middleware('throttle:api')->group(function () {
     Route::delete('coupon', [CartController::class, 'removeCoupon']);
 });
 
-Route::middleware(['auth:sanctum', 'banned'])->group(function () {
+Route::middleware(['auth:sanctum', 'banned', 'throttle:api'])->group(function () {
 
-    // Wishlist
-    Route::get('wishlist', [WishlistController::class, 'index']);
-    Route::post('wishlist', [WishlistController::class, 'toggle']);
-    Route::post('wishlist/move-to-cart', [WishlistController::class, 'moveToCart']);
+    // Wishlist (Scale-ready customer wishlist endpoints)
+    Route::get('wishlist', [WishlistController::class, 'index']); // DONE: Paginated user wishlist
+    Route::get('wishlist/ids', [WishlistController::class, 'ids']); // DONE: Cached wishlisted product UUIDs
+    Route::post('wishlist', [WishlistController::class, 'toggle']); // DONE: Toggle item in wishlist
+    Route::post('wishlist/move-to-cart', [WishlistController::class, 'moveToCart']); // DONE: Atomically move wishlist item to cart
+    Route::delete('wishlist/{productUuid}', [WishlistController::class, 'destroy']); // DONE: Remove item from wishlist
+    Route::delete('wishlist', [WishlistController::class, 'clear']); // DONE: Clear wishlist
 });
