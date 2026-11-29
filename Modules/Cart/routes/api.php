@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Modules\Cart\Http\Controllers\AdminWishlistController;
 use Modules\Cart\Http\Controllers\CartController;
 use Modules\Cart\Http\Controllers\WishlistController;
 
@@ -33,3 +34,15 @@ Route::middleware(['auth:sanctum', 'banned', 'throttle:api'])->group(function ()
     Route::delete('wishlist/{productUuid}', [WishlistController::class, 'destroy']); // DONE: Remove item from wishlist
     Route::delete('wishlist', [WishlistController::class, 'clear']); // DONE: Clear wishlist
 });
+
+// Admin Wishlist Monitor & Customer Notification Dispatch
+Route::middleware(['auth:sanctum', 'admin', 'banned', 'throttle:api'])
+    ->prefix('admin')
+    ->group(function () {
+        Route::get('wishlists', [AdminWishlistController::class, 'index'])
+            ->middleware('permission:products.view');
+        Route::post('wishlists/{uuid}/notify', [AdminWishlistController::class, 'notifyCustomer'])
+            ->middleware('permission:notifications.send');
+        Route::delete('wishlists/{uuid}', [AdminWishlistController::class, 'destroy'])
+            ->middleware('permission:products.delete');
+    });

@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Modules\Notifications\Http\Controllers\AdminNotificationController;
 use Modules\Notifications\Http\Controllers\NotificationController;
 
 /*
@@ -17,3 +18,14 @@ Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
     Route::delete('notifications/{id}', [NotificationController::class, 'destroy']);
     Route::delete('notifications', [NotificationController::class, 'destroyAll']);
 });
+
+Route::prefix('v1/admin/notifications')
+    ->middleware(['auth:sanctum', 'admin', 'banned'])
+    ->group(function () {
+        Route::get('dispatches', [AdminNotificationController::class, 'index'])
+            ->middleware('permission:notifications.view');
+        Route::post('send', [AdminNotificationController::class, 'send'])
+            ->middleware('permission:notifications.send');
+        Route::delete('dispatches/{uuid}', [AdminNotificationController::class, 'destroy'])
+            ->middleware('permission:notifications.manage');
+    });

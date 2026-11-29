@@ -7,11 +7,16 @@ use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Modules\Cart\Models\Wishlist;
+use Modules\Notifications\Services\NotificationDispatchService;
 use Modules\Product\Models\Product;
 
 class WishlistService
 {
     public const MAX_ITEMS_DEFAULT = 500;
+
+    public function __construct(
+        private readonly ?NotificationDispatchService $notificationDispatchService = null
+    ) {}
 
     public function getCacheKey(int $userId): string
     {
@@ -140,6 +145,11 @@ class WishlistService
 
             if ($inserted) {
                 Product::where('id', $product->id)->increment('wishlist_count');
+
+                $notifier = $this->notificationDispatchService ?? app(NotificationDispatchService::class);
+                DB::afterCommit(function () use ($notifier, $product, $user): void {
+                    $notifier->notifyProductWishlisted($product, $user);
+                });
             }
 
             $count = (int) Product::where('id', $product->id)->value('wishlist_count');
