@@ -58,7 +58,7 @@ class WishlistAdminAndNotificationTest extends TestCase
         $vendor = Vendor::factory()->create([
             'user_id'   => $vendorUser->id,
             'shop_name' => 'TechZone Store',
-            'status'    => 'approved',
+            'status'    => 'active',
         ]);
 
         $customer = User::factory()->create(['status' => 'active', 'name' => 'Alice Shopper']);
@@ -112,7 +112,7 @@ class WishlistAdminAndNotificationTest extends TestCase
         $unrelatedVendorUser->assignRole('vendor');
         Vendor::factory()->create([
             'user_id' => $unrelatedVendorUser->id,
-            'status'  => 'approved',
+            'status'  => 'active',
         ]);
 
         $customer = User::factory()->create(['status' => 'active']);
@@ -144,7 +144,7 @@ class WishlistAdminAndNotificationTest extends TestCase
         $vendor = Vendor::factory()->create([
             'user_id'   => $vendorUser->id,
             'shop_name' => 'AudioCraftBD',
-            'status'    => 'approved',
+            'status'    => 'active',
         ]);
 
         $customer = User::factory()->create([

@@ -140,8 +140,7 @@ class ProductService
                 ->filter(fn ($b) => $b['products_count'] > 0)
                 ->values();
 
-            $vendors = Vendor::query()
-                ->where('status', 'approved')
+            $vendors = Vendor::active()
                 ->orderBy('shop_name')
                 ->get(['id', 'uuid', 'shop_name', 'slug', 'logo'])
                 ->map(fn (Vendor $vendor) => [

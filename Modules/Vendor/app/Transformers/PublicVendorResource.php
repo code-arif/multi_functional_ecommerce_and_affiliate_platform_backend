@@ -42,10 +42,12 @@ class PublicVendorResource extends JsonResource
                 'return_policy'   => $this->profile?->return_policy,
                 'shipping_policy' => $this->profile?->shipping_policy,
             ],
-            'products_count' => (int) ($this->getAttribute('storefront_products_count') ?? $this->products_count ?? 0),
-            'average_rating' => round((float) ($this->getAttribute('storefront_average_rating') ?? 0), 2),
-            'total_reviews'  => (int) ($this->getAttribute('storefront_total_reviews') ?? 0),
-            'joined_at'      => ($this->approved_at ?? $this->created_at)?->toDateString(),
+            'products_count'  => (int) ($this->getAttribute('storefront_products_count') ?? $this->products_count ?? 0),
+            'followers_count' => (int) ($this->followers_count ?? 0),
+            'is_following'    => (bool) ($this->getAttribute('is_following_by_viewer') ?? false),
+            'average_rating'  => round((float) ($this->getAttribute('storefront_average_rating') ?? 0), 2),
+            'total_reviews'   => (int) ($this->getAttribute('storefront_total_reviews') ?? 0),
+            'joined_at'       => ($this->approved_at ?? $this->created_at)?->toDateString(),
         ];
     }
 }

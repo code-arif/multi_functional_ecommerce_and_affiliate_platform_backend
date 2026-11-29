@@ -39,7 +39,7 @@ class ShopSuperFilterTest extends TestCase
         $vendor = Vendor::factory()->create([
             'shop_name' => 'GadgetHub',
             'slug'      => 'gadgethub',
-            'status'    => 'approved',
+            'status'    => 'active',
         ]);
 
         $matching1 = Product::factory()->create([

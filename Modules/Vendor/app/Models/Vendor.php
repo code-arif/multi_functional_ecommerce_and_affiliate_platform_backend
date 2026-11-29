@@ -39,6 +39,7 @@ class Vendor extends Model
         'wallet_balance',
         'total_earned',
         'total_withdrawn',
+        'followers_count',
         'approved_at',
         'approved_by',
         'rejection_reason',
@@ -49,6 +50,7 @@ class Vendor extends Model
         'wallet_balance' => 'decimal:2',
         'total_earned' => 'decimal:2',
         'total_withdrawn' => 'decimal:2',
+        'followers_count' => 'integer',
         'approved_at' => 'datetime',
     ];
 
@@ -100,6 +102,11 @@ class Vendor extends Model
     public function vendorProductPrices(): HasMany
     {
         return $this->hasMany(VendorProductPrice::class);
+    }
+
+    public function followers(): HasMany
+    {
+        return $this->hasMany(VendorFollower::class);
     }
 
     public function scopeActive($query)

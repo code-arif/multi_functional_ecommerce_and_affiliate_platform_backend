@@ -11,6 +11,7 @@ use Modules\Vendor\Http\Requests\UpdateVendorRequest;
 use Modules\Vendor\Http\Requests\UploadDocumentRequest;
 use Modules\Vendor\Models\Vendor;
 use Modules\Vendor\Models\VendorDocument;
+use Modules\Vendor\Models\VendorFollower;
 use Modules\Vendor\Services\VendorService;
 use Modules\Catalog\Models\Category;
 use Modules\Product\Models\Product;
@@ -177,6 +178,21 @@ class VendorController
             ->orderBy('shop_name')
             ->paginate((int) ($validated['per_page'] ?? 20));
 
+        if ($authUser = auth('sanctum')->user()) {
+            $vendorIds = collect($vendors->items())->pluck('id')->all();
+            $followedIds = empty($vendorIds)
+                ? []
+                : VendorFollower::where('user_id', $authUser->id)
+                    ->whereIn('vendor_id', $vendorIds)
+                    ->pluck('vendor_id')
+                    ->flip()
+                    ->all();
+
+            foreach ($vendors->items() as $vendorItem) {
+                $vendorItem->setAttribute('is_following_by_viewer', isset($followedIds[$vendorItem->id]));
+            }
+        }
+
         return $this->paginatedResponse(PublicVendorResource::collection($vendors));
     }
 
@@ -278,6 +294,12 @@ class VendorController
         $vendor->setAttribute('storefront_products_count', (int) ($shopStats->total_products ?? 0));
         $vendor->setAttribute('storefront_average_rating', (float) ($shopStats->avg_rating ?? 0));
         $vendor->setAttribute('storefront_total_reviews', (int) ($shopStats->reviews_sum ?? 0));
+        if ($authUser = auth('sanctum')->user()) {
+            $isFollowing = VendorFollower::where('user_id', $authUser->id)
+                ->where('vendor_id', $vendor->id)
+                ->exists();
+            $vendor->setAttribute('is_following_by_viewer', $isFollowing);
+        }
         $vendor->setAttribute('detail_products', $products);
         $vendor->setAttribute('detail_filters', [
             'categories'  => $availableCategories,

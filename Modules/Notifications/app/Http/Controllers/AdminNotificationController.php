@@ -55,7 +55,7 @@ class AdminNotificationController extends Controller
             $query->where('channel', $channel);
         }
 
-        if (in_array($context, ['general', 'wishlist_outreach', 'wishlist_vendor_alert', 'wishlist_admin_alert'], true)) {
+        if (in_array($context, ['general', 'wishlist_outreach', 'wishlist_vendor_alert', 'wishlist_admin_alert', 'vendor_follower_alert'], true)) {
             $query->where('context', $context);
         }
 

@@ -67,6 +67,7 @@ class VendorDashboardController
             'processing_orders' => $processingOrders,
             'total_products'    => $productCount,
             'total_wishlists'   => $totalWishlists,
+            'total_followers'   => (int) ($vendor->followers_count ?? 0),
             'total_reviews'     => $approvedReviews,
             'pending_reviews'   => $pendingReviews,
             'wallet_balance'    => (float) $vendor->wallet_balance,

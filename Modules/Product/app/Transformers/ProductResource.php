@@ -70,10 +70,11 @@ class ProductResource extends JsonResource
                 'logo_url' => $this->brand->logo_url,
             ]),
             'vendor'    => $this->whenLoaded('vendor', fn() => $this->vendor ? [
-                'uuid'      => $this->vendor->uuid,
-                'shop_name' => $this->vendor->shop_name,
-                'slug'      => $this->vendor->slug,
-                'logo_url'  => $this->vendor->logo_url,
+                'uuid'            => $this->vendor->uuid,
+                'shop_name'       => $this->vendor->shop_name,
+                'slug'            => $this->vendor->slug,
+                'logo_url'        => $this->vendor->logo_url,
+                'followers_count' => (int) ($this->vendor->followers_count ?? 0),
             ] : null),
             'creator'   => $this->whenLoaded('creator', fn() => $this->creator ? [
                 'id'    => $this->creator->id,

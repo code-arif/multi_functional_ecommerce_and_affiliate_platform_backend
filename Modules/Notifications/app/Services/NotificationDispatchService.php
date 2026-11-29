@@ -11,7 +11,9 @@ use Modules\Notifications\Models\NotificationLog;
 use Modules\Notifications\Notifications\CustomerAlertNotification;
 use Modules\Notifications\Notifications\ProductWishlistedAdminNotification;
 use Modules\Notifications\Notifications\ProductWishlistedVendorNotification;
+use Modules\Notifications\Notifications\VendorFollowedNotification;
 use Modules\Product\Models\Product;
+use Modules\Vendor\Models\Vendor;
 use Throwable;
 
 class NotificationDispatchService
@@ -221,5 +223,51 @@ class NotificationDispatchService
             'meta'            => $payload['meta'] ?? null,
             'sent_at'         => now(),
         ]);
+    }
+
+    /**
+     * Dispatch an in-app notification to the store owner when a customer follows their store.
+     */
+    public function notifyVendorFollowed(Vendor $vendor, User $customer): void
+    {
+        $vendor->loadMissing('user');
+        $vendorUser = $vendor->user;
+
+        if (!$vendorUser || $vendorUser->status === 'banned' || (int) $vendorUser->id === (int) $customer->id) {
+            return;
+        }
+
+        try {
+            $vendorUser->notify(new VendorFollowedNotification($vendor, $customer));
+
+            NotificationLog::create([
+                'sender_id'       => $customer->id,
+                'recipient_id'    => $vendorUser->id,
+                'recipient_group' => 'vendor',
+                'product_id'      => null,
+                'context'         => 'vendor_follower_alert',
+                'channel'         => 'in_app',
+                'type'            => 'vendor',
+                'title'           => 'New Store Follower',
+                'message'         => "{$customer->name} started following your store \"{$vendor->shop_name}\". Total followers: " . (int) $vendor->followers_count . '.',
+                'action_url'      => '/followers',
+                'in_app_sent'     => true,
+                'email_sent'      => false,
+                'status'          => 'dispatched',
+                'meta'            => [
+                    'vendor_uuid'     => $vendor->uuid,
+                    'vendor_name'     => $vendor->shop_name,
+                    'customer_uuid'   => $customer->uuid,
+                    'followers_count' => (int) $vendor->followers_count,
+                ],
+                'sent_at'         => now(),
+            ]);
+        } catch (Throwable $e) {
+            Log::warning('Failed to notify vendor on new follower', [
+                'vendor_id'   => $vendor->id,
+                'customer_id' => $customer->id,
+                'error'       => $e->getMessage(),
+            ]);
+        }
     }
 }

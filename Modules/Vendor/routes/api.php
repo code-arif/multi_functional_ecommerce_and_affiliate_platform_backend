@@ -2,10 +2,12 @@
 
 use Illuminate\Support\Facades\Route;
 use Modules\Vendor\Http\Controllers\Admin\VendorManageController;
+use Modules\Vendor\Http\Controllers\CustomerFollowerController;
 use Modules\Vendor\Http\Controllers\VendorAddressController;
 use Modules\Vendor\Http\Controllers\VendorBankAccountController;
 use Modules\Vendor\Http\Controllers\VendorController;
 use Modules\Vendor\Http\Controllers\VendorDashboardController;
+use Modules\Vendor\Http\Controllers\VendorFollowerController;
 use Modules\Vendor\Http\Controllers\VendorSettingsController;
 use Modules\Vendor\Http\Controllers\VendorStaffController;
 use Modules\Vendor\Http\Controllers\VendorWishlistController;
@@ -25,9 +27,16 @@ Route::prefix('v1')->group(function () {
         Route::get('{slug}', [VendorController::class, 'show']); // DONE: Public storefront vendor shop details & products
     });
 
-    // Customer Upgrade: Apply to Become a Vendor
+    // Customer Upgrade & Store Following
     Route::middleware(['auth:sanctum', 'banned'])->prefix('vendor')->group(function () {
         Route::post('apply', [VendorController::class, 'apply']); // DONE: apply as vendor
+    });
+
+    Route::middleware(['auth:sanctum', 'banned', 'throttle:api'])->group(function () {
+        Route::get('following-vendors', [CustomerFollowerController::class, 'index']); // DONE: Paginated customer followed stores
+        Route::get('following-vendors/ids', [CustomerFollowerController::class, 'ids']); // DONE: Cached followed vendor UUIDs
+        Route::post('vendors/{vendorUuid}/follow', [CustomerFollowerController::class, 'toggle']); // DONE: Toggle follow & notify vendor
+        Route::delete('following-vendors/{vendorUuid}', [CustomerFollowerController::class, 'destroy']); // DONE: Unfollow store
     });
 
     // Compliance & Read-Only Shop Routes (Accessible when pending / suspended / rejected)
@@ -43,6 +52,7 @@ Route::prefix('v1')->group(function () {
     Route::middleware(['auth:sanctum', 'vendor', 'banned'])->prefix('vendor')->group(function () {
         Route::get('dashboard', [VendorDashboardController::class, 'index']); // DONE: vendor dashboard stats
         Route::get('wishlist-products', [VendorWishlistController::class, 'index']); // DONE: wishlisted products & demand insights for vendor
+        Route::get('followers', [VendorFollowerController::class, 'index']); // DONE: store followers & growth metrics for vendor
 
         Route::put('profile', [VendorController::class, 'updateProfile']); // DONE: update shop profile
 
