@@ -18,14 +18,29 @@ class NewProductController
     public function index(Request $request): JsonResponse
     {
         $filters = $request->only([
-            'category', 'brand', 'min_price', 'max_price',
-            'rating', 'search', 'sort', 'per_page',
-            'featured', 'new', 'in_stock', 'cursor', 'pagination',
+            'category', 'sub', 'brand', 'vendor', 'owner_type',
+            'min_price', 'max_price', 'rating', 'search', 'tag',
+            'sort', 'per_page', 'featured', 'new', 'bestseller',
+            'in_stock', 'on_sale', 'has_video', 'type',
+            'cursor', 'pagination',
         ]);
 
         $products = $this->productService->getProducts($filters);
+        $response = $this->paginatedResponse(ProductListResource::collection($products));
 
-        return $this->paginatedResponse(ProductListResource::collection($products));
+        // On initial infinite-scroll load (no cursor yet), include total match count once without running COUNT(*) on scroll pages
+        if ($request->input('pagination') === 'cursor' && !$request->filled('cursor')) {
+            $payload = $response->getData(true);
+            $payload['pagination']['total'] = $this->productService->getProductsTotal($filters);
+            $response->setData($payload);
+        }
+
+        return $response;
+    }
+
+    public function filters(): JsonResponse
+    {
+        return $this->successResponse($this->productService->getShopFilters());
     }
 
     public function show(string $slug): JsonResponse

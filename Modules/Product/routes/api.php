@@ -30,6 +30,7 @@ Route::middleware(['auth:sanctum', 'vendor', 'banned'])->prefix('vendor')->group
 // Products — public browsing
 Route::prefix('products')->middleware('throttle:api')->group(function () {
     Route::get('/',                     [NewProductController::class, 'index']);
+    Route::get('filters',               [NewProductController::class, 'filters']); // DONE: Dynamic facets & ranges for /shop super filters
     Route::get('featured',              [NewProductController::class, 'featured']);
     Route::get('new-arrivals',          [NewProductController::class, 'newArrivals']);
     Route::get('bestsellers',           [NewProductController::class, 'bestsellers']);

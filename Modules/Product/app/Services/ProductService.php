@@ -30,41 +30,16 @@ class ProductService
         $cacheKey = "products_v{$version}_" . md5(serialize($filters));
 
         return Cache::remember($cacheKey, now()->addMinutes(15), function () use ($filters) {
-            $query = Product::active()
-                ->select(Product::LIST_COLUMNS)
-                ->with(['category:id,uuid,name,slug', 'brand:id,uuid,name,slug', 'vendor:id,uuid,shop_name,slug', 'primaryImage:id,product_id,image_path,is_primary'])
-                ->when($filters['category'] ?? null, function ($q, $slug) {
-                    $categoryId = Category::where('slug', $slug)->value('id');
-                    return $categoryId ? $q->where('category_id', $categoryId) : $q->whereRaw('1 = 0');
-                })
-                ->when($filters['brand'] ?? null, function ($q, $slug) {
-                    $brandId = Brand::where('slug', $slug)->value('id');
-                    return $brandId ? $q->where('brand_id', $brandId) : $q->whereRaw('1 = 0');
-                })
-                ->when($filters['min_price'] ?? null, fn($q, $min) => $q->where('effective_price', '>=', (float) $min))
-                ->when($filters['max_price'] ?? null, fn($q, $max) => $q->where('effective_price', '<=', (float) $max))
-                ->when($filters['rating'] ?? null, fn($q, $rating) => $q->where('average_rating', '>=', (float) $rating))
-                ->when(!empty($filters['featured']), fn($q) => $q->where('is_featured', true))
-                ->when(!empty($filters['new']), fn($q) => $q->where('is_new', true))
-                ->when(!empty($filters['in_stock']), fn($q) => $q->inStock())
-                ->when($filters['search'] ?? null, function ($q, $term) {
-                    $term = trim((string) $term);
-                    if ($term === '') return;
-                    if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true) && mb_strlen($term) >= 3) {
-                        $q->where(fn($sq) => $sq->whereRaw('MATCH(name, short_description) AGAINST(? IN BOOLEAN MODE)', [$term . '*'])
-                            ->orWhere('sku', 'like', "{$term}%"));
-                    } else {
-                        $q->where(fn($sq) => $sq->where('name', 'like', "%{$term}%")
-                            ->orWhere('sku', 'like', "{$term}%"));
-                    }
-                });
+            $query = $this->buildPublicProductsQuery($filters);
 
-            match ($filters['sort'] ?? 'newest') {
+            match ($filters['sort'] ?? 'relevance') {
                 'price_asc'  => $query->orderBy('effective_price')->orderBy('id'),
                 'price_desc' => $query->orderByDesc('effective_price')->orderByDesc('id'),
-                'popular'    => $query->orderByDesc('total_sold')->orderByDesc('id'),
-                'rating'     => $query->orderByDesc('average_rating')->orderByDesc('id'),
-                default      => $query->orderByDesc('created_at')->orderByDesc('id'),
+                'popular'    => $query->orderByDesc('total_sold')->orderByDesc('wishlist_count')->orderByDesc('id'),
+                'wishlist'   => $query->orderByDesc('wishlist_count')->orderByDesc('id'),
+                'rating'     => $query->orderByDesc('average_rating')->orderByDesc('total_reviews')->orderByDesc('id'),
+                'newest'     => $query->orderByDesc('created_at')->orderByDesc('id'),
+                default      => $query->orderByDesc('is_featured')->orderByDesc('total_sold')->orderByDesc('id'),
             };
 
             $perPage = min(max((int) ($filters['per_page'] ?? 20), 1), 100);
@@ -73,6 +48,285 @@ class ProductService
                 ? $query->cursorPaginate($perPage)
                 : $query->paginate($perPage);
         });
+    }
+
+    public function getProductsTotal(array $filters): int
+    {
+        $countFilters = $filters;
+        unset($countFilters['cursor'], $countFilters['per_page'], $countFilters['page'], $countFilters['sort'], $countFilters['pagination']);
+        $version = (int) Cache::get('products_cache_version', 1);
+        $cacheKey = "products_total_v{$version}_" . md5(serialize($countFilters));
+
+        return (int) Cache::remember($cacheKey, now()->addMinutes(10), function () use ($countFilters) {
+            return $this->buildPublicProductsQuery($countFilters, withRelations: false)->count();
+        });
+    }
+
+    /**
+     * Aggregated facets & dynamic bounds for the storefront /shop super filtering sidebar.
+     */
+    public function getShopFilters(): array
+    {
+        $version = (int) Cache::get('products_cache_version', 1);
+
+        return Cache::remember("shop_filters_v{$version}", now()->addMinutes(10), function () {
+            $categoryCounts = Product::active()
+                ->whereNotNull('category_id')
+                ->selectRaw('category_id, COUNT(*) as aggregate')
+                ->groupBy('category_id')
+                ->pluck('aggregate', 'category_id');
+
+            $brandCounts = Product::active()
+                ->whereNotNull('brand_id')
+                ->selectRaw('brand_id, COUNT(*) as aggregate')
+                ->groupBy('brand_id')
+                ->pluck('aggregate', 'brand_id');
+
+            $vendorCounts = Product::active()
+                ->whereNotNull('vendor_id')
+                ->selectRaw('vendor_id, COUNT(*) as aggregate')
+                ->groupBy('vendor_id')
+                ->pluck('aggregate', 'vendor_id');
+
+            $categories = Category::query()
+                ->where('is_active', true)
+                ->where('status', 'approved')
+                ->whereNull('parent_id')
+                ->with(['children' => function ($q) {
+                    $q->where('is_active', true)
+                        ->where('status', 'approved')
+                        ->orderBy('sort_order')
+                        ->orderBy('name');
+                }])
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get()
+                ->map(function (Category $cat) use ($categoryCounts) {
+                    $children = $cat->children->map(function (Category $child) use ($categoryCounts) {
+                        return [
+                            'uuid'           => $child->uuid,
+                            'name'           => $child->name,
+                            'slug'           => $child->slug,
+                            'products_count' => (int) ($categoryCounts[$child->id] ?? 0),
+                        ];
+                    })->values();
+
+                    $directCount = (int) ($categoryCounts[$cat->id] ?? 0);
+                    $childSum = $children->sum('products_count');
+
+                    return [
+                        'uuid'           => $cat->uuid,
+                        'name'           => $cat->name,
+                        'slug'           => $cat->slug,
+                        'icon'           => $cat->icon,
+                        'products_count' => $directCount + $childSum,
+                        'children'       => $children,
+                    ];
+                })->values();
+
+            $brands = Brand::query()
+                ->where('is_active', true)
+                ->where('status', 'approved')
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get(['id', 'uuid', 'name', 'slug', 'logo'])
+                ->map(fn (Brand $brand) => [
+                    'uuid'           => $brand->uuid,
+                    'name'           => $brand->name,
+                    'slug'           => $brand->slug,
+                    'logo_url'       => $brand->logo ? (str_starts_with($brand->logo, 'http') ? $brand->logo : asset('storage/' . $brand->logo)) : null,
+                    'products_count' => (int) ($brandCounts[$brand->id] ?? 0),
+                ])
+                ->filter(fn ($b) => $b['products_count'] > 0)
+                ->values();
+
+            $vendors = Vendor::query()
+                ->where('status', 'approved')
+                ->orderBy('shop_name')
+                ->get(['id', 'uuid', 'shop_name', 'slug', 'logo'])
+                ->map(fn (Vendor $vendor) => [
+                    'uuid'           => $vendor->uuid,
+                    'name'           => $vendor->shop_name,
+                    'slug'           => $vendor->slug,
+                    'logo_url'       => $vendor->logo ? (str_starts_with($vendor->logo, 'http') ? $vendor->logo : asset('storage/' . $vendor->logo)) : null,
+                    'products_count' => (int) ($vendorCounts[$vendor->id] ?? 0),
+                ])
+                ->filter(fn ($v) => $v['products_count'] > 0)
+                ->values();
+
+            $stats = Product::active()
+                ->selectRaw('
+                    COUNT(*) as total,
+                    MIN(effective_price) as min_price,
+                    MAX(effective_price) as max_price,
+                    SUM(CASE WHEN total_stock > 0 OR stock_quantity > 0 THEN 1 ELSE 0 END) as in_stock,
+                    SUM(CASE WHEN sale_price IS NOT NULL AND sale_price > 0 AND sale_price < price THEN 1 ELSE 0 END) as on_sale,
+                    SUM(CASE WHEN is_featured = 1 THEN 1 ELSE 0 END) as featured,
+                    SUM(CASE WHEN is_new = 1 THEN 1 ELSE 0 END) as new_arrivals,
+                    SUM(CASE WHEN has_video = 1 THEN 1 ELSE 0 END) as with_video,
+                    SUM(CASE WHEN vendor_id IS NULL THEN 1 ELSE 0 END) as platform_count,
+                    SUM(CASE WHEN vendor_id IS NOT NULL THEN 1 ELSE 0 END) as vendor_count
+                ')
+                ->first();
+
+            $minPrice = $stats?->min_price !== null ? (int) floor((float) $stats->min_price) : 0;
+            $maxPrice = $stats?->max_price !== null ? (int) ceil((float) $stats->max_price) : 1500;
+            if ($maxPrice <= $minPrice) {
+                $maxPrice = $minPrice + 1000;
+            }
+
+            $tags = Product::active()
+                ->whereNotNull('tags')
+                ->orderByDesc('total_sold')
+                ->limit(100)
+                ->pluck('tags')
+                ->flatten()
+                ->filter(fn ($tag) => is_string($tag) && trim($tag) !== '')
+                ->map(fn (string $tag) => trim($tag))
+                ->countBy()
+                ->sortDesc()
+                ->keys()
+                ->take(16)
+                ->values();
+
+            return [
+                'categories'  => $categories,
+                'brands'      => $brands,
+                'vendors'     => $vendors,
+                'tags'        => $tags,
+                'price_range' => [
+                    'min' => $minPrice,
+                    'max' => $maxPrice,
+                ],
+                'counts'      => [
+                    'total'    => (int) ($stats->total ?? 0),
+                    'in_stock' => (int) ($stats->in_stock ?? 0),
+                    'on_sale'  => (int) ($stats->on_sale ?? 0),
+                    'featured' => (int) ($stats->featured ?? 0),
+                    'new'      => (int) ($stats->new_arrivals ?? 0),
+                    'has_video'=> (int) ($stats->with_video ?? 0),
+                    'platform' => (int) ($stats->platform_count ?? 0),
+                    'vendor'   => (int) ($stats->vendor_count ?? 0),
+                ],
+            ];
+        });
+    }
+
+    private function buildPublicProductsQuery(array $filters, bool $withRelations = true)
+    {
+        $query = Product::active();
+
+        if ($withRelations) {
+            $query->select(Product::LIST_COLUMNS)
+                ->with(['category:id,uuid,name,slug', 'brand:id,uuid,name,slug', 'vendor:id,uuid,shop_name,slug', 'primaryImage:id,product_id,image_path,is_primary']);
+        }
+
+        // Subcategory (exact match) or Category (supports parent + descendants and comma-separated slugs)
+        if (!empty($filters['sub'])) {
+            $subSlugs = array_values(array_filter(array_map('trim', explode(',', (string) $filters['sub']))));
+            $subIds = Category::whereIn('slug', $subSlugs)->pluck('id');
+            $subIds->isNotEmpty() ? $query->whereIn('category_id', $subIds) : $query->whereRaw('1 = 0');
+        } elseif (!empty($filters['category'])) {
+            $catSlugs = array_values(array_filter(array_map('trim', explode(',', (string) $filters['category']))));
+            $catIds = Category::whereIn('slug', $catSlugs)->pluck('id');
+            if ($catIds->isEmpty()) {
+                $query->whereRaw('1 = 0');
+            } else {
+                $childIds = Category::whereIn('parent_id', $catIds)->pluck('id');
+                $allCategoryIds = $catIds->merge($childIds)->unique()->values();
+                $query->whereIn('category_id', $allCategoryIds);
+            }
+        }
+
+        // Multi-brand slug filter
+        if (!empty($filters['brand'])) {
+            $brandSlugs = array_values(array_filter(array_map('trim', explode(',', (string) $filters['brand']))));
+            $brandIds = Brand::whereIn('slug', $brandSlugs)->pluck('id');
+            $brandIds->isNotEmpty() ? $query->whereIn('brand_id', $brandIds) : $query->whereRaw('1 = 0');
+        }
+
+        // Multi-vendor slug filter
+        if (!empty($filters['vendor'])) {
+            $vendorSlugs = array_values(array_filter(array_map('trim', explode(',', (string) $filters['vendor']))));
+            $vendorIds = Vendor::whereIn('slug', $vendorSlugs)->pluck('id');
+            $vendorIds->isNotEmpty() ? $query->whereIn('vendor_id', $vendorIds) : $query->whereRaw('1 = 0');
+        }
+
+        // Ownership filter (platform vs vendor marketplace items)
+        if (($filters['owner_type'] ?? null) === 'platform') {
+            $query->whereNull('vendor_id');
+        } elseif (($filters['owner_type'] ?? null) === 'vendor') {
+            $query->whereNotNull('vendor_id');
+        }
+
+        // Price bounds (handle numeric 0 cleanly)
+        if (isset($filters['min_price']) && $filters['min_price'] !== '' && is_numeric($filters['min_price'])) {
+            $query->where('effective_price', '>=', (float) $filters['min_price']);
+        }
+        if (isset($filters['max_price']) && $filters['max_price'] !== '' && is_numeric($filters['max_price'])) {
+            $query->where('effective_price', '<=', (float) $filters['max_price']);
+        }
+
+        if (isset($filters['rating']) && $filters['rating'] !== '' && is_numeric($filters['rating'])) {
+            $query->where('average_rating', '>=', (float) $filters['rating']);
+        }
+
+        if (filter_var($filters['featured'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+            $query->where('is_featured', true);
+        }
+        if (filter_var($filters['new'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+            $query->where('is_new', true);
+        }
+        if (filter_var($filters['bestseller'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+            $query->where('is_bestseller', true);
+        }
+        if (filter_var($filters['has_video'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+            $query->where('has_video', true);
+        }
+        if (filter_var($filters['in_stock'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+            $query->inStock();
+        }
+        if (filter_var($filters['on_sale'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+            $query->whereNotNull('sale_price')
+                ->where('sale_price', '>', 0)
+                ->whereColumn('sale_price', '<', 'price');
+        }
+
+        if (!empty($filters['type']) && in_array($filters['type'], ['simple', 'variable'], true)) {
+            $query->where('type', $filters['type']);
+        }
+
+        if (!empty($filters['tag'])) {
+            $tag = trim((string) $filters['tag']);
+            if ($tag !== '') {
+                $driver = DB::getDriverName();
+                $query->where(function ($sq) use ($tag, $driver) {
+                    if (in_array($driver, ['mysql', 'mariadb', 'pgsql'], true)) {
+                        $sq->whereJsonContains('tags', $tag);
+                    } else {
+                        $sq->where('tags', 'like', "%\"{$tag}\"%");
+                    }
+                    $sq->orWhere('name', 'like', "%{$tag}%")
+                        ->orWhere('slug', 'like', "%{$tag}%");
+                });
+            }
+        }
+
+        if (!empty($filters['search'])) {
+            $term = trim((string) $filters['search']);
+            if ($term !== '') {
+                if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true) && mb_strlen($term) >= 3) {
+                    $query->where(fn($sq) => $sq->whereRaw('MATCH(name, short_description) AGAINST(? IN BOOLEAN MODE)', [$term . '*'])
+                        ->orWhere('sku', 'like', "{$term}%"));
+                } else {
+                    $query->where(fn($sq) => $sq->where('name', 'like', "%{$term}%")
+                        ->orWhere('sku', 'like', "%{$term}%")
+                        ->orWhere('short_description', 'like', "%{$term}%"));
+                }
+            }
+        }
+
+        return $query;
     }
 
     public function getBySlug(string $slug): Product
