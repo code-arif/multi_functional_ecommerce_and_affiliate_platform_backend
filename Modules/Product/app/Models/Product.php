@@ -233,6 +233,11 @@ class Product extends Model
         return $this->hasMany(Wishlist::class);
     }
 
+    public function questions(): HasMany
+    {
+        return $this->hasMany(ProductQuestion::class);
+    }
+
     /**
      * Vendors selling this product at their own prices (SRS Section 4.5).
      */

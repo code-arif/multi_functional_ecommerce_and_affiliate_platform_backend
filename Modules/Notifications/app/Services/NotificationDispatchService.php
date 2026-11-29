@@ -11,8 +11,11 @@ use Modules\Notifications\Models\NotificationLog;
 use Modules\Notifications\Notifications\CustomerAlertNotification;
 use Modules\Notifications\Notifications\ProductWishlistedAdminNotification;
 use Modules\Notifications\Notifications\ProductWishlistedVendorNotification;
+use Modules\Notifications\Notifications\ProductQuestionAnsweredNotification;
+use Modules\Notifications\Notifications\ProductQuestionAskedNotification;
 use Modules\Notifications\Notifications\VendorFollowedNotification;
 use Modules\Product\Models\Product;
+use Modules\Product\Models\ProductQuestion;
 use Modules\Vendor\Models\Vendor;
 use Throwable;
 
@@ -265,6 +268,67 @@ class NotificationDispatchService
         } catch (Throwable $e) {
             Log::warning('Failed to notify vendor on new follower', [
                 'vendor_id'   => $vendor->id,
+                'customer_id' => $customer->id,
+                'error'       => $e->getMessage(),
+            ]);
+        }
+    }
+
+    /**
+     * Notify vendor (if vendor-owned) and admins when a customer asks a product question.
+     */
+    public function notifyProductQuestionAsked(ProductQuestion $question, Product $product, string $askerName): void
+    {
+        $product->loadMissing('vendor.user');
+
+        // 1. Always notify admins for visibility & SLA monitoring
+        try {
+            $admins = User::role(['super-admin', 'admin', 'moderator'])
+                ->where('status', 'active')
+                ->get();
+
+            if ($admins->isNotEmpty()) {
+                Notification::send($admins, new ProductQuestionAskedNotification($question, $product, $askerName, 'admin'));
+            }
+        } catch (Throwable $e) {
+            Log::warning('Failed to notify admins on product question', [
+                'question_id' => $question->id,
+                'error'       => $e->getMessage(),
+            ]);
+        }
+
+        // 2. Notify vendor owner directly when product belongs to a vendor
+        $vendorUser = $product->vendor?->user;
+        if (!$product->isPlatformProduct() && $vendorUser && $vendorUser->status !== 'banned' && (int) $vendorUser->id !== (int) $question->user_id) {
+            try {
+                $vendorUser->notify(new ProductQuestionAskedNotification($question, $product, $askerName, 'vendor'));
+            } catch (Throwable $e) {
+                Log::warning('Failed to notify vendor on product question', [
+                    'question_id' => $question->id,
+                    'vendor_id'   => $product->vendor_id,
+                    'error'       => $e->getMessage(),
+                ]);
+            }
+        }
+    }
+
+    /**
+     * Notify the customer when their product question receives an answer.
+     */
+    public function notifyProductQuestionAnswered(ProductQuestion $question, Product $product, string $responderLabel): void
+    {
+        $question->loadMissing('user');
+        $customer = $question->user;
+
+        if (!$customer || $customer->status === 'banned') {
+            return;
+        }
+
+        try {
+            $customer->notify(new ProductQuestionAnsweredNotification($question, $product, $responderLabel));
+        } catch (Throwable $e) {
+            Log::warning('Failed to notify customer on question answer', [
+                'question_id' => $question->id,
                 'customer_id' => $customer->id,
                 'error'       => $e->getMessage(),
             ]);
