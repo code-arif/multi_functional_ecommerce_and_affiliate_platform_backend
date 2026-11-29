@@ -343,7 +343,7 @@ class ProductService
         $version = (int) Cache::get('products_cache_version', 1);
         return Cache::remember("products_v{$version}_featured_{$limit}", now()->addMinutes(30), function () use ($limit) {
             return Product::select(Product::LIST_COLUMNS)
-                ->with(['primaryImage:id,product_id,image_path,is_primary', 'category:id,uuid,name,slug', 'brand:id,uuid,name,slug'])
+                ->with(['primaryImage:id,product_id,image_path,is_primary', 'category:id,uuid,name,slug', 'brand:id,uuid,name,slug', 'vendor:id,uuid,shop_name,slug'])
                 ->featured()
                 ->orderByDesc('created_at')
                 ->limit($limit)
@@ -356,7 +356,7 @@ class ProductService
         $version = (int) Cache::get('products_cache_version', 1);
         return Cache::remember("products_v{$version}_new_{$limit}", now()->addMinutes(30), function () use ($limit) {
             return Product::select(Product::LIST_COLUMNS)
-                ->with(['primaryImage:id,product_id,image_path,is_primary', 'category:id,uuid,name,slug', 'brand:id,uuid,name,slug'])
+                ->with(['primaryImage:id,product_id,image_path,is_primary', 'category:id,uuid,name,slug', 'brand:id,uuid,name,slug', 'vendor:id,uuid,shop_name,slug'])
                 ->new()
                 ->orderByDesc('created_at')
                 ->limit($limit)

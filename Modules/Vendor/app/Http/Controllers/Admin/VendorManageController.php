@@ -14,6 +14,8 @@ use Modules\Vendor\Transformers\VendorDocumentResource;
 use Modules\Vendor\Http\Requests\Admin\StoreVendorRequest;
 use Modules\Vendor\Services\VendorManageService;
 use Modules\Core\Traits\ApiResponse;
+use Modules\Product\Models\Product;
+use Modules\Product\Models\VendorProductPrice;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -115,9 +117,35 @@ class VendorManageController extends Controller
     public function show(string $uuid): JsonResponse
     {
         $vendor = Vendor::with(['user', 'profile', 'addresses', 'bankAccounts', 'documents', 'staff.user'])
-            ->withCount(['vendorProductPrices as products_count', 'orders as total_orders'])
+            ->withCount(['orders as total_orders'])
             ->where(fn($q) => $q->where('uuid', $uuid)->orWhere('id', $uuid))
             ->firstOrFail();
+
+        $linkedProductIds = VendorProductPrice::where('vendor_id', $vendor->id)->pluck('product_id');
+
+        $storeProductsQuery = Product::query()
+            ->where(function ($q) use ($vendor, $linkedProductIds) {
+                $q->where('vendor_id', $vendor->id)
+                    ->when($linkedProductIds->isNotEmpty(), fn($sq) => $sq->orWhereIn('id', $linkedProductIds));
+            });
+
+        $totalProductsCount = (clone $storeProductsQuery)->count();
+
+        $storeProducts = (clone $storeProductsQuery)
+            ->select(Product::LIST_COLUMNS)
+            ->with([
+                'primaryImage:id,product_id,image_path,is_primary',
+                'category:id,name',
+                'brand:id,name',
+            ])
+            ->orderByDesc('total_sold')
+            ->orderByDesc('created_at')
+            ->limit(10)
+            ->get();
+
+        $vendor->setAttribute('products_count', $totalProductsCount);
+        $vendor->setAttribute('store_products', $storeProducts);
+
         return $this->successResponse(new VendorResource($vendor));
     }
 
@@ -227,9 +255,11 @@ class VendorManageController extends Controller
             ->when($request->status, fn($q, $s) => $q->where('status', $s))
             ->when($request->type, fn($q, $t) => $q->where('type', $t))
             ->when($request->search, function ($q, $search) {
+                $search = trim((string) $search);
                 $q->where(function ($inner) use ($search) {
                     $inner->where('document_number', 'like', "%{$search}%")
-                        ->orWhereHas('vendor', fn($vq) => $vq->where('shop_name', 'like', "%{$search}%"));
+                        ->orWhereHas('vendor', fn($vq) => $vq->where('shop_name', 'like', "%{$search}%")
+                            ->orWhere('email', 'like', "%{$search}%"));
                 });
             })
             ->orderByRaw("CASE WHEN status = 'pending' THEN 0 WHEN status = 'rejected' THEN 1 ELSE 2 END")
@@ -306,9 +336,12 @@ class VendorManageController extends Controller
             ])
             ->withSum('orders', 'total_amount')
             ->when($request->search, function ($q, $search) {
+                $search = trim((string) $search);
                 $q->where(function ($inner) use ($search) {
                     $inner->where('shop_name', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%");
+                        ->orWhere('email', 'like', "%{$search}%")
+                        ->orWhere('phone', 'like', "%{$search}%")
+                        ->orWhereHas('user', fn($uq) => $uq->where('name', 'like', "%{$search}%"));
                 });
             })
             ->latest('deleted_at')

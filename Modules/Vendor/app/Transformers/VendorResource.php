@@ -28,7 +28,41 @@ class VendorResource extends JsonResource
             'is_active'        => $this->is_active,
             'is_pending'       => $this->is_pending,
             'products_count'   => $this->when(isset($this->products_count), (int) $this->products_count),
+            'followers_count'  => (int) ($this->followers_count ?? 0),
             'total_orders'     => $this->when(isset($this->total_orders), (int) $this->total_orders),
+            'products'         => $this->when(
+                $this->resource->getAttribute('store_products') !== null,
+                fn () => collect($this->resource->getAttribute('store_products'))->map(function ($product) {
+                    $isVariable = $product->type === 'variable';
+                    $stock = $isVariable
+                        ? (int) ($product->total_stock ?: $product->total_variant_stock)
+                        : (int) $product->stock_quantity;
+
+                    return [
+                        'id'             => $product->id,
+                        'uuid'           => $product->uuid,
+                        'name'           => $product->name,
+                        'slug'           => $product->slug,
+                        'sku'            => $product->sku,
+                        'type'           => $product->type,
+                        'status'         => $product->status,
+                        'thumbnail'      => $product->thumbnail_url,
+                        'thumbnail_url'  => $product->thumbnail_url,
+                        'price'          => $isVariable ? (float) ($product->min_variant_price ?? 0) : (float) $product->current_price,
+                        'current_price'  => $isVariable ? (float) ($product->min_variant_price ?? 0) : (float) $product->current_price,
+                        'price_range'    => $isVariable ? [
+                            'min' => $product->min_variant_price,
+                            'max' => $product->max_variant_price,
+                        ] : null,
+                        'stock'          => $stock,
+                        'stock_quantity' => $stock,
+                        'is_in_stock'    => $stock > 0,
+                        'total_sold'     => (int) ($product->total_sold ?? 0),
+                        'category_name'  => $product->relationLoaded('category') ? $product->category?->name : null,
+                        'brand_name'     => $product->relationLoaded('brand') ? $product->brand?->name : null,
+                    ];
+                })->values()
+            ),
             'approved_at'      => $this->approved_at,
             'rejection_reason' => $this->rejection_reason,
             'profile'          => $this->whenLoaded('profile', fn() => VendorProfileResource::make($this->profile)),
