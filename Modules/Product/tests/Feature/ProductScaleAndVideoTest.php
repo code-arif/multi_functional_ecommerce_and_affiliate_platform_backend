@@ -8,15 +8,19 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Modules\Catalog\Database\Seeders\BrandSeeder;
+use Modules\Catalog\Database\Seeders\CategorySeeder;
 use Modules\Catalog\Models\Brand;
 use Modules\Catalog\Models\Category;
 use Modules\Notifications\Notifications\ProductStatusNotification;
 use Modules\Notifications\Notifications\ProductSubmittedNotification;
+use Modules\Product\Database\Seeders\ProductDatabaseSeeder;
 use Modules\Product\Emails\NewProductAdminAlertMail;
 use Modules\Product\Emails\ProductStatusVendorMail;
 use Modules\Product\Emails\VendorProductUpdatedAdminMail;
 use Modules\Product\Models\Product;
 use Modules\RBAC\Database\Seeders\RBACSeeder;
+use Modules\Vendor\Database\Seeders\VendorDatabaseSeeder;
 use Modules\Vendor\Models\Vendor;
 use Tests\TestCase;
 
@@ -575,5 +579,20 @@ class ProductScaleAndVideoTest extends TestCase
             ->assertJsonCount(1, 'data.images')
             ->assertJsonPath('data.status', 'inactive')
             ->assertJsonPath('data.reapproval_required', true);
+    }
+
+    public function test_marketplace_seeders_create_categories_brands_10_verified_sellers_and_150_plus_products(): void
+    {
+        $this->seed([
+            CategorySeeder::class,
+            BrandSeeder::class,
+            VendorDatabaseSeeder::class,
+            ProductDatabaseSeeder::class,
+        ]);
+
+        $this->assertGreaterThanOrEqual(20, Category::whereNotNull('description')->count());
+        $this->assertGreaterThanOrEqual(20, Brand::whereNotNull('description')->count());
+        $this->assertGreaterThanOrEqual(10, Vendor::active()->whereNotNull('approved_at')->count());
+        $this->assertGreaterThanOrEqual(150, Product::active()->count());
     }
 }

@@ -3,18 +3,26 @@
 namespace Modules\Catalog\Models;
 
 use App\Models\User;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Modules\Catalog\Database\Factories\CategoryFactory;
 use Modules\Catalog\Traits\HasSlug;
 use Modules\Core\Traits\HasUuid;
 use Modules\Product\Models\Product;
 
 class Category extends Model
 {
+    use HasFactory;
     use HasUuid;
     use HasSlug, SoftDeletes;
+
+    protected static function newFactory(): CategoryFactory
+    {
+        return CategoryFactory::new();
+    }
 
     protected $fillable = [
         'parent_id',

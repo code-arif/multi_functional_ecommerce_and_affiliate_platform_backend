@@ -9,6 +9,8 @@ class ProductResource extends JsonResource
 {
     public function toArray($request): array
     {
+        $isVariable = $this->type === 'variable';
+
         return [
             'id'                   => $this->id,
             'uuid'                 => $this->uuid,
@@ -16,12 +18,12 @@ class ProductResource extends JsonResource
             'slug'                 => $this->slug,
             'sku'                  => $this->sku,
             'type'                 => $this->type,
-            'price'               => $this->type === 'variable' ? null : (float) $this->price,
-            'sale_price'          => $this->type === 'variable' ? null : ($this->sale_price ? (float) $this->sale_price : null),
-            'current_price'       => $this->type === 'variable' ? $this->min_variant_price : (float) $this->current_price,
-            'is_on_sale'          => $this->type === 'variable' ? false : $this->is_on_sale,
-            'discount_percentage' => $this->type === 'variable' ? 0 : $this->discount_percentage,
-            'price_range'         => $this->type === 'variable' ? [
+            'price'               => $isVariable ? null : (float) $this->price,
+            'sale_price'          => $isVariable ? null : ($this->sale_price ? (float) $this->sale_price : null),
+            'current_price'       => $isVariable ? $this->min_variant_price : (float) $this->current_price,
+            'is_on_sale'          => $isVariable ? false : $this->is_on_sale,
+            'discount_percentage' => $isVariable ? 0 : $this->discount_percentage,
+            'price_range'         => $isVariable ? [
                 'min' => $this->min_variant_price,
                 'max' => $this->max_variant_price,
             ] : null,
@@ -30,8 +32,8 @@ class ProductResource extends JsonResource
             'short_description'    => $this->short_description,
             'description'          => $this->description,
             'stock_status'         => $this->stock_status,
-            'stock_quantity'       => $this->stock_quantity,
-            'is_in_stock'          => $this->is_in_stock,
+            'stock_quantity'       => $isVariable ? $this->total_variant_stock : $this->stock_quantity,
+            'is_in_stock'          => $isVariable ? $this->variant_is_in_stock : $this->is_in_stock,
             'is_low_stock'         => $this->is_low_stock,
             'average_rating'       => (float) $this->average_rating,
             'total_reviews'        => $this->total_reviews,
@@ -71,6 +73,7 @@ class ProductResource extends JsonResource
                 'uuid'      => $this->vendor->uuid,
                 'shop_name' => $this->vendor->shop_name,
                 'slug'      => $this->vendor->slug,
+                'logo_url'  => $this->vendor->logo_url,
             ] : null),
             'creator'   => $this->whenLoaded('creator', fn() => $this->creator ? [
                 'id'    => $this->creator->id,

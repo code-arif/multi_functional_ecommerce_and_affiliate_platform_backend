@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Storage;
 use Modules\Catalog\Http\Requests\StoreCategoryRequest;
 use Modules\Catalog\Http\Requests\UpdateCategoryRequest;
 use Modules\Catalog\Models\Category;
@@ -74,12 +75,30 @@ class CategoryManageController
     public function update(Category $category, UpdateCategoryRequest $request): JsonResponse
     {
         $data = $this->mapParentUuid($request->validated());
+        unset($data['remove_image'], $data['remove_banner']);
 
         if ($request->hasFile('image')) {
+            if ($category->image && !str_starts_with($category->image, 'http')) {
+                Storage::disk('public')->delete($category->image);
+            }
             $data['image'] = $request->file('image')->store('categories', 'public');
+        } elseif ($request->boolean('remove_image')) {
+            if ($category->image && !str_starts_with($category->image, 'http')) {
+                Storage::disk('public')->delete($category->image);
+            }
+            $data['image'] = null;
         }
+
         if ($request->hasFile('banner')) {
+            if ($category->banner && !str_starts_with($category->banner, 'http')) {
+                Storage::disk('public')->delete($category->banner);
+            }
             $data['banner'] = $request->file('banner')->store('categories/banners', 'public');
+        } elseif ($request->boolean('remove_banner')) {
+            if ($category->banner && !str_starts_with($category->banner, 'http')) {
+                Storage::disk('public')->delete($category->banner);
+            }
+            $data['banner'] = null;
         }
 
         $previousStatus = $category->status;

@@ -79,7 +79,7 @@ class ProductService
     {
         return Cache::remember("product_{$slug}", now()->addMinutes(30), function () use ($slug) {
             return Product::active()
-                ->with(['images', 'videos', 'variants', 'attributes.values', 'category', 'brand', 'vendor:id,uuid,shop_name,slug'])
+                ->with(['images', 'videos', 'variants', 'attributes.values', 'category', 'brand', 'vendor:id,uuid,shop_name,slug,logo'])
                 ->where('slug', $slug)
                 ->firstOrFail();
         });
@@ -151,7 +151,7 @@ class ProductService
         $pickedIds = array_slice($filteredIds, 0, $limit);
 
         return Product::select(Product::LIST_COLUMNS)
-            ->with(['primaryImage:id,product_id,image_path,is_primary', 'category:id,uuid,name,slug'])
+            ->with(['primaryImage:id,product_id,image_path,is_primary', 'category:id,uuid,name,slug', 'brand:id,uuid,name,slug', 'vendor:id,uuid,shop_name,slug'])
             ->whereIn('id', $pickedIds)
             ->get();
     }

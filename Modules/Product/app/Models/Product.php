@@ -10,6 +10,7 @@ use Modules\Catalog\Traits\HasSlug;
 use Modules\Reviews\Models\Review;
 use Modules\Orders\Models\OrderItem;
 use Modules\Vendor\Models\Vendor;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -18,11 +19,18 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 use Modules\Core\Traits\HasUuid;
+use Modules\Product\Database\Factories\ProductFactory;
 
 class Product extends Model
 {
+    use HasFactory;
     use HasUuid;
     use HasSlug, SoftDeletes;
+
+    protected static function newFactory(): ProductFactory
+    {
+        return ProductFactory::new();
+    }
 
     protected $table = 'products';
 

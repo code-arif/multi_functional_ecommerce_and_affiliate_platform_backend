@@ -2,6 +2,8 @@
 
 namespace Modules\Catalog\Models;
 
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Modules\Catalog\Database\Factories\BrandFactory;
 use Modules\Catalog\Traits\HasSlug;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -11,8 +13,14 @@ use Modules\Product\Models\Product;
 
 class Brand extends Model
 {
+    use HasFactory;
     use HasUuid;
     use HasSlug, SoftDeletes;
+
+    protected static function newFactory(): BrandFactory
+    {
+        return BrandFactory::new();
+    }
 
     protected $fillable = [
         'name',

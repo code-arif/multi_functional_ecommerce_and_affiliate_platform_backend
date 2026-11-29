@@ -12,11 +12,17 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Modules\Core\Traits\HasUuid;
 use Modules\Orders\Models\Order;
 use Modules\Product\Models\VendorProductPrice;
+use Modules\Vendor\Database\Factories\VendorFactory;
 
 class Vendor extends Model
 {
     use HasUuid;
     use HasFactory, SoftDeletes;
+
+    protected static function newFactory(): VendorFactory
+    {
+        return VendorFactory::new();
+    }
 
     protected $fillable = [
         'user_id',

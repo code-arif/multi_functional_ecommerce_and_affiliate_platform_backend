@@ -29,6 +29,8 @@ class UpdateCategoryRequest extends FormRequest
             'icon' => 'nullable|string|max:255',
             'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
             'banner' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+            'remove_image' => 'nullable|boolean',
+            'remove_banner' => 'nullable|boolean',
             'meta_title' => 'nullable|string|max:100',
             'meta_description' => 'nullable|string|max:255',
             'meta_keywords' => 'nullable|string|max:255',
