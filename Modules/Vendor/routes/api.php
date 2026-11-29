@@ -89,6 +89,7 @@ Route::prefix('v1')->group(function () {
             // Route::post('/', [VendorManageController::class, 'store'])->middleware('permission:vendors.create'); // DONE: create vendor
             Route::post('/store', [VendorManageController::class, 'store'])->middleware('permission:vendors.create'); // DONE: create vendor
             Route::get('{uuid}', [VendorManageController::class, 'show']); // DONE: Vendor details
+            Route::get('{uuid}/products', [VendorManageController::class, 'products']); // DONE: Paginated & searchable vendor store products
             Route::delete('{uuid}', [VendorManageController::class, 'destroy'])->middleware('permission:vendors.manage'); // DONE: vendor delete
             Route::post('{uuid}/restore', [VendorManageController::class, 'restore'])->middleware('permission:vendors.manage'); // DONE: vendor restore
             Route::delete('{uuid}/force', [VendorManageController::class, 'forceDelete'])->middleware('permission:vendors.manage'); // DONE: vendor force delete

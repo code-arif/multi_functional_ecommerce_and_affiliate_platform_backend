@@ -121,14 +121,7 @@ class VendorManageController extends Controller
             ->where(fn($q) => $q->where('uuid', $uuid)->orWhere('id', $uuid))
             ->firstOrFail();
 
-        $linkedProductIds = VendorProductPrice::where('vendor_id', $vendor->id)->pluck('product_id');
-
-        $storeProductsQuery = Product::query()
-            ->where(function ($q) use ($vendor, $linkedProductIds) {
-                $q->where('vendor_id', $vendor->id)
-                    ->when($linkedProductIds->isNotEmpty(), fn($sq) => $sq->orWhereIn('id', $linkedProductIds));
-            });
-
+        $storeProductsQuery = $this->buildVendorProductsQuery($vendor);
         $totalProductsCount = (clone $storeProductsQuery)->count();
 
         $storeProducts = (clone $storeProductsQuery)
@@ -147,6 +140,101 @@ class VendorManageController extends Controller
         $vendor->setAttribute('store_products', $storeProducts);
 
         return $this->successResponse(new VendorResource($vendor));
+    }
+
+    /**
+     * GET /api/v1/admin/vendors/{uuid}/products
+     * Paginated, searchable & filterable store products for a vendor (scales cleanly for 100+ / 10k+ items).
+     */
+    public function products(Request $request, string $uuid): JsonResponse
+    {
+        $vendor = Vendor::where(fn($q) => $q->where('uuid', $uuid)->orWhere('id', $uuid))
+            ->firstOrFail();
+
+        $perPage = min(max((int) $request->integer('per_page', 10), 1), 100);
+        $search = trim((string) $request->input('search', ''));
+        $status = $request->input('status');
+        $stock = $request->input('stock');
+        $sort = $request->input('sort', 'popular');
+
+        $query = $this->buildVendorProductsQuery($vendor)
+            ->select(Product::LIST_COLUMNS)
+            ->with([
+                'primaryImage:id,product_id,image_path,is_primary',
+                'category:id,name',
+                'brand:id,name',
+            ]);
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('sku', 'like', "%{$search}%");
+            });
+        }
+
+        if (in_array($status, ['active', 'inactive', 'pending', 'draft'], true)) {
+            $query->where('status', $status);
+        }
+
+        if ($stock === 'in_stock') {
+            $query->where(fn($q) => $q->where('total_stock', '>', 0)->orWhere('stock_quantity', '>', 0));
+        } elseif ($stock === 'out_of_stock') {
+            $query->where('total_stock', '<=', 0)->where('stock_quantity', '<=', 0);
+        }
+
+        match ($sort) {
+            'latest'     => $query->orderByDesc('created_at')->orderByDesc('id'),
+            'oldest'     => $query->orderBy('created_at')->orderBy('id'),
+            'name'       => $query->orderBy('name')->orderByDesc('id'),
+            'price_desc' => $query->orderByDesc('effective_price')->orderByDesc('id'),
+            'price_asc'  => $query->orderBy('effective_price')->orderBy('id'),
+            default      => $query->orderByDesc('total_sold')->orderByDesc('created_at'),
+        };
+
+        $paginator = $query->paginate($perPage);
+        $paginator->through(function (Product $product) {
+            $isVariable = $product->type === 'variable';
+            $stockQty = $isVariable
+                ? (int) ($product->total_stock ?: $product->total_variant_stock)
+                : (int) $product->stock_quantity;
+
+            return [
+                'id'             => $product->id,
+                'uuid'           => $product->uuid,
+                'name'           => $product->name,
+                'slug'           => $product->slug,
+                'sku'            => $product->sku,
+                'type'           => $product->type,
+                'status'         => $product->status,
+                'thumbnail'      => $product->thumbnail_url,
+                'thumbnail_url'  => $product->thumbnail_url,
+                'price'          => $isVariable ? (float) ($product->min_variant_price ?? 0) : (float) $product->current_price,
+                'current_price'  => $isVariable ? (float) ($product->min_variant_price ?? 0) : (float) $product->current_price,
+                'price_range'    => $isVariable ? [
+                    'min' => $product->min_variant_price,
+                    'max' => $product->max_variant_price,
+                ] : null,
+                'stock'          => $stockQty,
+                'stock_quantity' => $stockQty,
+                'is_in_stock'    => $stockQty > 0,
+                'total_sold'     => (int) ($product->total_sold ?? 0),
+                'category_name'  => $product->relationLoaded('category') ? $product->category?->name : null,
+                'brand_name'     => $product->relationLoaded('brand') ? $product->brand?->name : null,
+            ];
+        });
+
+        return $this->paginatedResponse($paginator, 'Vendor store products retrieved.');
+    }
+
+    private function buildVendorProductsQuery(Vendor $vendor)
+    {
+        $linkedProductIds = VendorProductPrice::where('vendor_id', $vendor->id)->pluck('product_id');
+
+        return Product::query()
+            ->where(function ($q) use ($vendor, $linkedProductIds) {
+                $q->where('vendor_id', $vendor->id)
+                    ->when($linkedProductIds->isNotEmpty(), fn($sq) => $sq->orWhereIn('id', $linkedProductIds));
+            });
     }
 
     /**
