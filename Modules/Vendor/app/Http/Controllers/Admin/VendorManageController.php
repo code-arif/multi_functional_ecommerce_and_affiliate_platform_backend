@@ -5,6 +5,7 @@ namespace Modules\Vendor\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use Modules\Vendor\Models\Vendor;
 use Modules\Vendor\Models\VendorDocument;
+use Modules\Vendor\Models\VendorFollower;
 use Modules\Vendor\Http\Requests\UpdateVendorStatusRequest;
 use Modules\Vendor\Transformers\AdminVendorDocumentResource;
 use Modules\Vendor\Transformers\AdminVendorListResource;
@@ -14,6 +15,7 @@ use Modules\Vendor\Transformers\VendorDocumentResource;
 use Modules\Vendor\Http\Requests\Admin\StoreVendorRequest;
 use Modules\Vendor\Services\VendorManageService;
 use Modules\Core\Traits\ApiResponse;
+use Modules\Orders\Models\Order;
 use Modules\Product\Models\Product;
 use Modules\Product\Models\VendorProductPrice;
 use Illuminate\Http\JsonResponse;
@@ -73,6 +75,7 @@ class VendorManageController extends Controller
                 'logo',
                 'status',
                 'total_earned',
+                'followers_count',
                 'created_at',
             ])
             ->with(['user:id,name'])
@@ -90,7 +93,15 @@ class VendorManageController extends Controller
             }))
             ->when($request->date_from, fn($q, $d) => $q->whereDate('created_at', '>=', $d))
             ->when($request->date_to, fn($q, $d) => $q->whereDate('created_at', '<=', $d))
-            ->when($request->sort === 'oldest', fn($q) => $q->oldest(), fn($q) => $request->sort === 'name' ? $q->orderBy('shop_name') : $q->latest())
+            ->when(
+                $request->sort === 'oldest',
+                fn($q) => $q->oldest(),
+                fn($q) => $request->sort === 'name'
+                    ? $q->orderBy('shop_name')
+                    : ($request->sort === 'followers'
+                        ? $q->orderByDesc('followers_count')->latest()
+                        : $q->latest())
+            )
             ->paginate($request->per_page ?? 20);
 
         return $this->paginatedResponse(AdminVendorListResource::collection($vendors));
@@ -226,6 +237,71 @@ class VendorManageController extends Controller
         return $this->paginatedResponse($paginator, 'Vendor store products retrieved.');
     }
 
+    /**
+     * GET /api/v1/admin/vendors/{uuid}/followers
+     * Paginated & searchable followers list for a single vendor store.
+     */
+    public function followers(Request $request, string $uuid): JsonResponse
+    {
+        $vendor = Vendor::where(fn($q) => $q->where('uuid', $uuid)->orWhere('id', $uuid))
+            ->firstOrFail();
+
+        $perPage = min(max((int) $request->integer('per_page', 10), 1), 100);
+        $search = trim((string) $request->input('search', ''));
+        $sort = $request->input('sort', 'newest');
+
+        $query = VendorFollower::query()
+            ->select('vendor_followers.*')
+            ->join('users', 'vendor_followers.user_id', '=', 'users.id')
+            ->whereNull('users.deleted_at')
+            ->where('vendor_followers.vendor_id', $vendor->id);
+
+        if ($search !== '') {
+            $query->where(function ($q) use ($search) {
+                $q->where('users.name', 'like', "%{$search}%")
+                    ->orWhere('users.email', 'like', "%{$search}%")
+                    ->orWhere('users.phone', 'like', "%{$search}%");
+            });
+        }
+
+        match ($sort) {
+            'oldest' => $query->orderBy('vendor_followers.created_at'),
+            'name'   => $query->orderBy('users.name')->orderByDesc('vendor_followers.created_at'),
+            default  => $query->orderByDesc('vendor_followers.created_at'),
+        };
+
+        $followers = $query->with('user:id,uuid,name,email,phone,avatar,status')->paginate($perPage);
+
+        $userIds = collect($followers->items())->pluck('user_id')->unique()->values();
+        $orderCounts = $userIds->isEmpty()
+            ? collect()
+            : Order::where('vendor_id', $vendor->id)
+                ->whereIn('user_id', $userIds)
+                ->selectRaw('user_id, COUNT(*) as orders_count')
+                ->groupBy('user_id')
+                ->pluck('orders_count', 'user_id');
+
+        $followers->through(function (VendorFollower $entry) use ($orderCounts) {
+            $customer = $entry->user;
+            return [
+                'uuid'                => $entry->uuid,
+                'followed_at'         => $entry->created_at?->toIso8601String(),
+                'notify_new_products' => (bool) $entry->notify_new_products,
+                'orders_count'        => (int) ($orderCounts[$entry->user_id] ?? 0),
+                'customer'            => $customer ? [
+                    'uuid'       => $customer->uuid,
+                    'name'       => $customer->name,
+                    'email'      => $customer->email,
+                    'phone'      => $customer->phone,
+                    'avatar_url' => $customer->avatar_url,
+                    'status'     => $customer->status,
+                ] : null,
+            ];
+        });
+
+        return $this->paginatedResponse($followers, 'Vendor followers retrieved.');
+    }
+
     private function buildVendorProductsQuery(Vendor $vendor)
     {
         $linkedProductIds = VendorProductPrice::where('vendor_id', $vendor->id)->pluck('product_id');
@@ -311,6 +387,7 @@ class VendorManageController extends Controller
                 'logo',
                 'status',
                 'total_earned',
+                'followers_count',
                 'created_at',
             ])
             ->with(['user:id,name'])

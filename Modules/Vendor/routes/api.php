@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Modules\Vendor\Http\Controllers\Admin\AdminVendorFollowerController;
 use Modules\Vendor\Http\Controllers\Admin\VendorManageController;
 use Modules\Vendor\Http\Controllers\CustomerFollowerController;
 use Modules\Vendor\Http\Controllers\VendorAddressController;
@@ -90,6 +91,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/store', [VendorManageController::class, 'store'])->middleware('permission:vendors.create'); // DONE: create vendor
             Route::get('{uuid}', [VendorManageController::class, 'show']); // DONE: Vendor details
             Route::get('{uuid}/products', [VendorManageController::class, 'products']); // DONE: Paginated & searchable vendor store products
+            Route::get('{uuid}/followers', [VendorManageController::class, 'followers']); // DONE: Paginated & searchable vendor store followers
             Route::delete('{uuid}', [VendorManageController::class, 'destroy'])->middleware('permission:vendors.manage'); // DONE: vendor delete
             Route::post('{uuid}/restore', [VendorManageController::class, 'restore'])->middleware('permission:vendors.manage'); // DONE: vendor restore
             Route::delete('{uuid}/force', [VendorManageController::class, 'forceDelete'])->middleware('permission:vendors.manage'); // DONE: vendor force delete
@@ -101,5 +103,10 @@ Route::prefix('v1')->group(function () {
             Route::post('documents/{document}/verify', [VendorManageController::class, 'verifyDocument'])->middleware('permission:vendors.manage'); // DONE: verify vendor document
             Route::post('documents/{document}/reject', [VendorManageController::class, 'rejectDocument'])->middleware('permission:vendors.manage'); // DONE: reject vendor document
         });
+
+        // Admin Store Followers Monitor
+        Route::get('vendor-followers', [AdminVendorFollowerController::class, 'index'])->middleware('permission:vendors.view'); // DONE: Global admin store followers monitor
+        Route::post('vendor-followers/{uuid}/notify', [AdminVendorFollowerController::class, 'notifyCustomer'])->middleware('permission:notifications.send'); // DONE: Notify store follower (app + email)
+        Route::delete('vendor-followers/{uuid}', [AdminVendorFollowerController::class, 'destroy'])->middleware('permission:vendors.manage'); // DONE: Remove follow record & resync count
     });
 });
