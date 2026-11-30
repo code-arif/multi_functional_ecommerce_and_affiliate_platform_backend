@@ -14,9 +14,12 @@ class UpdateZoneRequest extends FormRequest
 
     public function rules(): array
     {
+        $zone = $this->route('zone');
+        $zoneId = is_object($zone) ? $zone->getKey() : $zone;
+
         return [
             'name'        => 'sometimes|string|max:100',
-            'slug'        => ['nullable', 'string', 'max:120', Rule::unique('shipping_zones', 'slug')->ignore($this->route('zone'))],
+            'slug'        => ['nullable', 'string', 'max:120', Rule::unique('shipping_zones', 'slug')->ignore($zoneId)],
             'description' => 'nullable|string|max:1000',
             'countries'   => 'nullable|array',
             'countries.*' => 'string|max:5',

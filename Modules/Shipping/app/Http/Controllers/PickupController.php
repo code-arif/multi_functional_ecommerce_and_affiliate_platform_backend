@@ -2,23 +2,22 @@
 
 namespace Modules\Shipping\Http\Controllers;
 
-use Modules\Shipping\Models\PickupRequest;
-use Modules\Shipping\Services\ShippingService;
-use Modules\Shipping\Http\Resources\PickupResource;
-use Modules\Shipping\Http\Requests\StorePickupRequest;
-use Modules\Core\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Modules\Core\Traits\ApiResponse;
+use Modules\Shipping\Http\Requests\StorePickupRequest;
+use Modules\Shipping\Transformers\PickupResource;
+use Modules\Shipping\Models\Courier;
+use Modules\Shipping\Models\PickupRequest;
+use Modules\Shipping\Services\ShippingService;
+use Modules\Vendor\Models\Vendor;
 
 class PickupController
 {
     use ApiResponse;
 
-    public function __construct(private ShippingService $shippingService) {}
+    public function __construct(private readonly ShippingService $shippingService) {}
 
-    /**
-     * List pickup requests for the authenticated vendor.
-     */
     public function index(Request $request): JsonResponse
     {
         $vendor = $request->user()->vendor;
@@ -26,18 +25,30 @@ class PickupController
             return $this->forbiddenResponse('You are not a vendor.');
         }
 
-        $pickups = PickupRequest::with('courier')
+        $perPage = min(max((int) $request->integer('per_page', 20), 1), 100);
+        $search = trim((string) $request->input('search', ''));
+
+        $pickups = PickupRequest::with([
+                'courier:id,uuid,name,display_name,slug',
+                'vendor:id,uuid,shop_name,slug',
+            ])
             ->where('vendor_id', $vendor->id)
-            ->when($request->status, fn($q, $v) => $q->where('status', $v))
+            ->when($request->status && $request->status !== 'all', fn ($q) => $q->where('status', $request->status))
+            ->when($request->courier_uuid, fn ($q, $v) => $q->where('courier_id', Courier::findByUuid($v)?->id ?? 0))
+            ->when($search !== '', function ($q) use ($search) {
+                $q->where(function ($sub) use ($search) {
+                    $sub->where('reference_code', 'like', "{$search}%")
+                        ->orWhere('contact_name', 'like', "%{$search}%")
+                        ->orWhere('contact_phone', 'like', "%{$search}%")
+                        ->orWhere('address', 'like', "%{$search}%");
+                });
+            })
             ->latest()
-            ->paginate($request->per_page ?? 20);
+            ->paginate($perPage);
 
         return $this->paginatedResponse(PickupResource::collection($pickups));
     }
 
-    /**
-     * Create a new pickup request.
-     */
     public function store(StorePickupRequest $request): JsonResponse
     {
         $vendor = $request->user()->vendor;
@@ -49,9 +60,6 @@ class PickupController
         return $this->createdResponse(new PickupResource($pickup), 'Pickup request created.');
     }
 
-    /**
-     * Cancel a pickup request.
-     */
     public function cancel(PickupRequest $pickup, Request $request): JsonResponse
     {
         $vendor = $request->user()->vendor;
@@ -68,44 +76,78 @@ class PickupController
             'cancelled_at' => now(),
         ]);
 
-        return $this->successResponse(new PickupResource($pickup->fresh()), 'Pickup cancelled.');
+        return $this->successResponse(new PickupResource($pickup->fresh(['courier', 'vendor'])), 'Pickup cancelled.');
     }
 
     /**
-     * Admin: list all pickup requests.
+     * GET /api/v1/admin/shipping/pickups
      */
     public function adminIndex(Request $request): JsonResponse
     {
-        $pickups = PickupRequest::with(['vendor', 'courier'])
-            ->when($request->status, fn($q, $v) => $q->where('status', $v))
-            ->when($request->vendor_id, fn($q, $v) => $q->where('vendor_id', $v))
+        $perPage = min(max((int) $request->integer('per_page', 20), 1), 100);
+        $search = trim((string) $request->input('search', ''));
+
+        $pickups = PickupRequest::with([
+                'vendor:id,uuid,shop_name,slug',
+                'courier:id,uuid,name,display_name,slug',
+            ])
+            ->when($request->status && $request->status !== 'all', fn ($q) => $q->where('status', $request->status))
+            ->when($request->vendor_uuid, fn ($q, $v) => $q->where('vendor_id', Vendor::findByUuid($v)?->id ?? 0))
+            ->when($request->vendor_id, fn ($q, $v) => $q->where('vendor_id', $v))
+            ->when($request->courier_uuid, fn ($q, $v) => $q->where('courier_id', Courier::findByUuid($v)?->id ?? 0))
+            ->when($request->pickup_date, fn ($q, $d) => $q->whereDate('pickup_date', $d))
+            ->when($search !== '', function ($q) use ($search) {
+                $q->where(function ($sub) use ($search) {
+                    $sub->where('reference_code', 'like', "{$search}%")
+                        ->orWhere('contact_name', 'like', "%{$search}%")
+                        ->orWhere('contact_phone', 'like', "{$search}%")
+                        ->orWhereHas('vendor', fn ($vq) => $vq->where('shop_name', 'like', "%{$search}%"));
+                });
+            })
             ->latest()
-            ->paginate($request->per_page ?? 20);
+            ->paginate($perPage);
 
         return $this->paginatedResponse(PickupResource::collection($pickups));
     }
 
     /**
-     * Admin: mark pickup as scheduled.
+     * POST /api/v1/admin/shipping/pickups/{pickup}/schedule
      */
     public function schedule(PickupRequest $pickup): JsonResponse
     {
+        if ($pickup->status !== PickupRequest::STATUS_PENDING) {
+            return $this->errorResponse("Cannot schedule a pickup that is '{$pickup->status}'.", null, 422);
+        }
+
         $pickup->update([
             'status'       => PickupRequest::STATUS_SCHEDULED,
             'scheduled_at' => now(),
         ]);
-        return $this->successResponse(new PickupResource($pickup->fresh()), 'Pickup scheduled.');
+
+        return $this->successResponse(
+            new PickupResource($pickup->fresh(['vendor', 'courier'])),
+            'Pickup scheduled.'
+        );
     }
 
     /**
-     * Admin: mark pickup as completed.
+     * POST /api/v1/admin/shipping/pickups/{pickup}/picked-up
      */
     public function markPickedUp(PickupRequest $pickup): JsonResponse
     {
+        if (!in_array($pickup->status, [PickupRequest::STATUS_PENDING, PickupRequest::STATUS_SCHEDULED], true)) {
+            return $this->errorResponse("Cannot mark pickup as collected from '{$pickup->status}'.", null, 422);
+        }
+
         $pickup->update([
             'status'       => PickupRequest::STATUS_PICKED_UP,
+            'scheduled_at' => $pickup->scheduled_at ?? now(),
             'picked_up_at' => now(),
         ]);
-        return $this->successResponse(new PickupResource($pickup->fresh()), 'Pickup marked as collected.');
+
+        return $this->successResponse(
+            new PickupResource($pickup->fresh(['vendor', 'courier'])),
+            'Pickup marked as collected.'
+        );
     }
 }

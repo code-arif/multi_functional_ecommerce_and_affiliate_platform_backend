@@ -15,9 +15,12 @@ class UpdateCourierRequest extends FormRequest
 
     public function rules(): array
     {
+        $courier = $this->route('courier');
+        $courierId = is_object($courier) ? $courier->getKey() : $courier;
+
         return [
             'name'               => 'sometimes|string|max:100',
-            'slug'               => ['nullable', 'string', 'max:120', Rule::unique('couriers', 'slug')->ignore($this->route('courier'))],
+            'slug'               => ['nullable', 'string', 'max:120', Rule::unique('couriers', 'slug')->ignore($courierId)],
             'display_name'       => 'nullable|string|max:150',
             'description'        => 'nullable|string|max:1000',
             'website'            => 'nullable|url|max:255',

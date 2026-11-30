@@ -2,13 +2,12 @@
 
 namespace Modules\Shipping\Models;
 
-use Modules\Vendor\Models\Vendor;
-use Modules\Shipping\Models\ShippingRate;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 use Modules\Core\Traits\HasUuid;
+use Modules\Shipping\Services\ShippingService;
 
 class Courier extends Model
 {
@@ -35,8 +34,6 @@ class Courier extends Model
         'sort_order'         => 'integer',
     ];
 
-    // ─── Scopes ──────────────────────────────────────────────────
-
     public function scopeActive($query)
     {
         return $query->where('is_active', true);
@@ -46,8 +43,6 @@ class Courier extends Model
     {
         return $query->orderBy('sort_order')->orderBy('name');
     }
-
-    // ─── Relationships ────────────────────────────────────────────
 
     public function rates(): HasMany
     {
@@ -59,8 +54,6 @@ class Courier extends Model
         return $this->hasMany(Shipment::class);
     }
 
-    // ─── Boot ─────────────────────────────────────────────────────
-
     protected static function boot(): void
     {
         parent::boot();
@@ -70,15 +63,17 @@ class Courier extends Model
                 $courier->slug = Str::slug($courier->name);
             }
         });
+
+        static::saved(fn () => ShippingService::clearRateCache());
+        static::deleted(fn () => ShippingService::clearRateCache());
     }
 
-    // ─── Accessors ────────────────────────────────────────────────
-
-    public function getTrackingUrlAttribute(): ?string
+    public function buildTrackingUrl(?string $trackingCode): ?string
     {
-        if (!$this->tracking_url_template || !$this->carrier_tracking_code) {
+        if (!$this->tracking_url_template || !$trackingCode) {
             return null;
         }
-        return str_replace('{tracking_number}', $this->carrier_tracking_code, $this->tracking_url_template);
+
+        return str_replace('{tracking_number}', urlencode($trackingCode), $this->tracking_url_template);
     }
 }

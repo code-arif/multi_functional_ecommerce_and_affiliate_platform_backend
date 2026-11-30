@@ -35,59 +35,65 @@ Route::middleware(['auth:sanctum', 'admin', 'banned'])
 
         // Couriers
         Route::get('couriers', [CourierController::class, 'index'])
-            ->middleware('permission:shipping.view');
+            ->middleware('permission:shipping.view'); // DONE: Admin couriers list & filter dropdowns (CouriersPage, ShipmentsPage, PickupsPage, RatesPage)
         Route::post('couriers', [CourierController::class, 'store'])
-            ->middleware('permission:shipping.manage');
+            ->middleware('permission:shipping.manage'); // DONE: Admin create courier (CouriersPage)
         Route::get('couriers/{courier}', [CourierController::class, 'show'])
             ->middleware('permission:shipping.view');
         Route::put('couriers/{courier}', [CourierController::class, 'update'])
-            ->middleware('permission:shipping.manage');
+            ->middleware('permission:shipping.manage'); // DONE: Admin update courier (CouriersPage)
         Route::delete('couriers/{courier}', [CourierController::class, 'destroy'])
-            ->middleware('permission:shipping.manage');
+            ->middleware('permission:shipping.manage'); // DONE: Admin delete courier (CouriersPage)
 
         // Zones (individual routes for granular permission control)
         Route::get('zones', [ZoneController::class, 'index'])
-            ->middleware('permission:shipping.view');
+            ->middleware('permission:shipping.view'); // DONE: Admin zones list & filter options (ZonesPage, RatesPage)
         Route::post('zones', [ZoneController::class, 'store'])
-            ->middleware('permission:shipping.manage');
+            ->middleware('permission:shipping.manage'); // DONE: Admin create shipping zone (ZonesPage)
         Route::get('zones/{zone}', [ZoneController::class, 'show'])
             ->middleware('permission:shipping.view');
         Route::put('zones/{zone}', [ZoneController::class, 'update'])
-            ->middleware('permission:shipping.manage');
+            ->middleware('permission:shipping.manage'); // DONE: Admin update shipping zone (ZonesPage)
         Route::delete('zones/{zone}', [ZoneController::class, 'destroy'])
-            ->middleware('permission:shipping.manage');
+            ->middleware('permission:shipping.manage'); // DONE: Admin delete shipping zone (ZonesPage)
 
         // Rates
         Route::get('rates', [RateController::class, 'index'])
-            ->middleware('permission:shipping.view');
+            ->middleware('permission:shipping.view'); // DONE: Admin shipping rates list & calculator options (RatesPage)
         Route::post('rates', [RateController::class, 'store'])
-            ->middleware('permission:shipping.manage');
+            ->middleware('permission:shipping.manage'); // DONE: Admin create shipping rate (RatesPage)
         Route::get('rates/{rate}', [RateController::class, 'show'])
             ->middleware('permission:shipping.view');
         Route::put('rates/{rate}', [RateController::class, 'update'])
-            ->middleware('permission:shipping.manage');
+            ->middleware('permission:shipping.manage'); // DONE: Admin update shipping rate (RatesPage)
         Route::delete('rates/{rate}', [RateController::class, 'destroy'])
-            ->middleware('permission:shipping.manage');
+            ->middleware('permission:shipping.manage'); // DONE: Admin delete shipping rate (RatesPage)
         Route::post('rates/calculate', [RateController::class, 'calculate'])
-            ->middleware('permission:shipping.view');
+            ->middleware('permission:shipping.view'); // DONE: Admin live shipping rate calculator (RatesPage)
 
-        // Shipments
+        // Shipments & SLA Summary
+        Route::get('summary', [ShipmentController::class, 'summary'])
+            ->middleware('permission:shipping.view'); // DONE: Admin shipping & pickup SLA summary KPIs (ShipmentsPage, PickupsPage)
         Route::get('shipments', [ShipmentController::class, 'index'])
-            ->middleware('permission:shipping.view');
+            ->middleware('permission:shipping.view'); // DONE: Admin shipments monitor list & filters (ShipmentsPage)
+        Route::post('shipments', [ShipmentController::class, 'store'])
+            ->middleware('permission:shipping.manage'); // DONE: Admin create shipment from order (ShipmentsPage)
+        Route::post('shipments/bulk-status', [ShipmentController::class, 'bulkStatus'])
+            ->middleware('permission:shipping.manage'); // DONE: Admin bulk shipment status update (ShipmentsPage)
         Route::get('shipments/{shipment}', [ShipmentController::class, 'show'])
-            ->middleware('permission:shipping.view');
+            ->middleware('permission:shipping.view'); // DONE: Admin shipment detail & tracking timeline (ShipmentsPage)
         Route::post('shipments/{shipment}/status', [ShipmentController::class, 'updateStatus'])
-            ->middleware('permission:shipping.manage');
+            ->middleware('permission:shipping.manage'); // DONE: Admin update shipment status (ShipmentsPage)
         Route::post('shipments/{shipment}/assign-courier', [ShipmentController::class, 'assignCourier'])
-            ->middleware('permission:shipping.manage');
+            ->middleware('permission:shipping.manage'); // DONE: Admin assign courier & tracking (ShipmentsPage)
 
         // Pickup Requests (admin view)
         Route::get('pickups', [PickupController::class, 'adminIndex'])
-            ->middleware('permission:shipping.view');
+            ->middleware('permission:shipping.view'); // DONE: Admin vendor pickup queue & filters (PickupsPage)
         Route::post('pickups/{pickup}/schedule', [PickupController::class, 'schedule'])
-            ->middleware('permission:shipping.manage');
+            ->middleware('permission:shipping.manage'); // DONE: Admin schedule vendor pickup (PickupsPage)
         Route::post('pickups/{pickup}/picked-up', [PickupController::class, 'markPickedUp'])
-            ->middleware('permission:shipping.manage');
+            ->middleware('permission:shipping.manage'); // DONE: Admin mark pickup collected (PickupsPage)
     });
 
 // ─── Vendor Routes ──────────────────────────────────────────────
@@ -95,16 +101,24 @@ Route::middleware(['auth:sanctum', 'vendor', 'banned'])
     ->prefix('vendor/shipping')
     ->group(function () {
 
+        // Active Couriers (for vendor assignment & pickup selection)
+        Route::get('couriers', [CourierController::class, 'index']); // DONE: Vendor active couriers list (ShippingPage, PickupsPage)
+
+        // Vendor Shipping SLA Summary
+        Route::get('summary', [ShipmentController::class, 'vendorSummary']); // DONE: Vendor shipping & pickup KPIs (ShippingPage, PickupsPage)
+
         // Shipments (vendor's own — auto-scoped by vendor_id)
-        Route::get('shipments', [ShipmentController::class, 'vendorIndex']);
-        Route::get('shipments/{shipment}', [ShipmentController::class, 'vendorShow']);
-        Route::post('shipments/{shipment}/status', [ShipmentController::class, 'vendorUpdateStatus']);
+        Route::get('shipments', [ShipmentController::class, 'vendorIndex']); // DONE: Vendor shipments list & filters (ShippingPage)
+        Route::post('shipments', [ShipmentController::class, 'vendorStore']); // DONE: Vendor create shipment for own order (ShippingPage)
+        Route::get('shipments/{shipment}', [ShipmentController::class, 'vendorShow']); // DONE: Vendor shipment details & timeline (ShippingPage)
+        Route::post('shipments/{shipment}/status', [ShipmentController::class, 'vendorUpdateStatus']); // DONE: Vendor update shipment status (ShippingPage)
+        Route::post('shipments/{shipment}/assign-courier', [ShipmentController::class, 'vendorAssignCourier']); // DONE: Vendor assign courier & tracking (ShippingPage)
 
         // Tracking (vendor scoped)
         Route::get('shipments/{shipment}/tracking', [ShipmentController::class, 'vendorTracking']);
 
         // Pickup Requests (vendor's own)
-        Route::get('pickups', [PickupController::class, 'index']);
-        Route::post('pickups', [PickupController::class, 'store']);
-        Route::post('pickups/{pickup}/cancel', [PickupController::class, 'cancel']);
+        Route::get('pickups', [PickupController::class, 'index']); // DONE: Vendor pickup requests list & filters (PickupsPage)
+        Route::post('pickups', [PickupController::class, 'store']); // DONE: Vendor request courier pickup (PickupsPage)
+        Route::post('pickups/{pickup}/cancel', [PickupController::class, 'cancel']); // DONE: Vendor cancel pending pickup (PickupsPage)
     });

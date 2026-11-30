@@ -73,6 +73,78 @@ class Shipment extends Model
         self::STATUS_CANCELLED,
     ];
 
+    /**
+     * Explicit state-machine transitions to protect integrity under concurrent updates/webhooks.
+     *
+     * @return array<int, string>
+     */
+    public static function allowedNextStatuses(string $currentStatus): array
+    {
+        return match ($currentStatus) {
+            self::STATUS_PENDING => [
+                self::STATUS_PENDING,
+                self::STATUS_PROCESSING,
+                self::STATUS_PICKED_UP,
+                self::STATUS_IN_TRANSIT,
+                self::STATUS_CANCELLED,
+            ],
+            self::STATUS_PROCESSING => [
+                self::STATUS_PROCESSING,
+                self::STATUS_PICKED_UP,
+                self::STATUS_IN_TRANSIT,
+                self::STATUS_OUT_FOR_DELIVERY,
+                self::STATUS_FAILED,
+                self::STATUS_CANCELLED,
+            ],
+            self::STATUS_PICKED_UP => [
+                self::STATUS_PICKED_UP,
+                self::STATUS_IN_TRANSIT,
+                self::STATUS_OUT_FOR_DELIVERY,
+                self::STATUS_DELIVERED,
+                self::STATUS_FAILED,
+                self::STATUS_RETURNED,
+            ],
+            self::STATUS_IN_TRANSIT => [
+                self::STATUS_IN_TRANSIT,
+                self::STATUS_OUT_FOR_DELIVERY,
+                self::STATUS_DELIVERED,
+                self::STATUS_FAILED,
+                self::STATUS_RETURNED,
+            ],
+            self::STATUS_OUT_FOR_DELIVERY => [
+                self::STATUS_OUT_FOR_DELIVERY,
+                self::STATUS_DELIVERED,
+                self::STATUS_FAILED,
+                self::STATUS_RETURNED,
+            ],
+            self::STATUS_FAILED => [
+                self::STATUS_FAILED,
+                self::STATUS_PROCESSING,
+                self::STATUS_IN_TRANSIT,
+                self::STATUS_OUT_FOR_DELIVERY,
+                self::STATUS_DELIVERED,
+                self::STATUS_RETURNED,
+                self::STATUS_CANCELLED,
+            ],
+            self::STATUS_DELIVERED => [
+                self::STATUS_DELIVERED,
+                self::STATUS_RETURNED,
+            ],
+            self::STATUS_RETURNED => [
+                self::STATUS_RETURNED,
+            ],
+            self::STATUS_CANCELLED => [
+                self::STATUS_CANCELLED,
+            ],
+            default => self::STATUSES,
+        };
+    }
+
+    public function canTransitionTo(string $targetStatus): bool
+    {
+        return in_array($targetStatus, self::allowedNextStatuses($this->status), true);
+    }
+
     // ─── Scopes ──────────────────────────────────────────────────
 
     public function scopeByStatus($query, string $status)

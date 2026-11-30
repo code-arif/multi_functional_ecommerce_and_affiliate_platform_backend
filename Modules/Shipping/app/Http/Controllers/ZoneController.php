@@ -2,13 +2,13 @@
 
 namespace Modules\Shipping\Http\Controllers;
 
-use Modules\Shipping\Models\ShippingZone;
-use Modules\Shipping\Http\Resources\ZoneResource;
-use Modules\Shipping\Http\Requests\StoreZoneRequest;
-use Modules\Shipping\Http\Requests\UpdateZoneRequest;
-use Modules\Core\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Modules\Core\Traits\ApiResponse;
+use Modules\Shipping\Http\Requests\StoreZoneRequest;
+use Modules\Shipping\Http\Requests\UpdateZoneRequest;
+use Modules\Shipping\Transformers\ZoneResource;
+use Modules\Shipping\Models\ShippingZone;
 
 class ZoneController
 {
@@ -16,13 +16,19 @@ class ZoneController
 
     public function index(Request $request): JsonResponse
     {
+        $perPage = min(max((int) $request->integer('per_page', 50), 1), 100);
+        $search = trim((string) $request->input('search', ''));
+        $status = $request->input('status');
+
         $zones = ShippingZone::withCount('rates')
-            ->when($request->search, fn($q, $s) =>
-                $q->where('name', 'like', "%{$s}%")
+            ->when($search !== '', fn ($q) =>
+                $q->where('name', 'like', "%{$search}%")
+                    ->orWhere('description', 'like', "%{$search}%")
             )
-            ->when($request->boolean('active_only'), fn($q) => $q->active())
+            ->when($request->boolean('active_only') || $status === 'active', fn ($q) => $q->where('is_active', true))
+            ->when($status === 'inactive', fn ($q) => $q->where('is_active', false))
             ->orderBy('name')
-            ->paginate($request->per_page ?? 50);
+            ->paginate($perPage);
 
         return $this->paginatedResponse(ZoneResource::collection($zones));
     }
@@ -48,7 +54,7 @@ class ZoneController
     public function destroy(ShippingZone $zone): JsonResponse
     {
         if ($zone->rates()->count() > 0) {
-            return $this->errorResponse('Cannot delete zone with active rates.', null, 400);
+            return $this->errorResponse('Cannot delete zone with active rates.', null, 422);
         }
         $zone->delete();
         return $this->noContentResponse('Shipping zone deleted.');

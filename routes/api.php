@@ -40,6 +40,9 @@ Route::prefix('v1')->group(base_path('Modules/Search/routes/api.php'));
 // Finance module routes (wallet, transactions, commissions, payouts, settlements)
 Route::prefix('v1')->group(base_path('Modules/Finance/routes/api.php'));
 
+// Shipping module routes (couriers, zones, rates, shipments, pickups)
+Route::prefix('v1')->group(base_path('Modules/Shipping/routes/api.php'));
+
 // Payments module routes (payment processing, refunds)
 Route::prefix('v1')->group(base_path('Modules/Payments/routes/api.php'));
 

@@ -2,12 +2,11 @@
 
 namespace Modules\Shipping\Models;
 
-use Modules\Shipping\Models\Courier;
-use Modules\Shipping\Models\ShippingZone;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Modules\Core\Traits\HasUuid;
+use Modules\Shipping\Services\ShippingService;
 
 class ShippingRate extends Model
 {
@@ -42,8 +41,6 @@ class ShippingRate extends Model
         'is_active'          => 'boolean',
     ];
 
-    // ─── Scopes ──────────────────────────────────────────────────
-
     public function scopeActive($query)
     {
         return $query->where('is_active', true);
@@ -53,8 +50,6 @@ class ShippingRate extends Model
     {
         return $query->where('method', $method);
     }
-
-    // ─── Relationships ────────────────────────────────────────────
 
     public function zone(): BelongsTo
     {
@@ -66,33 +61,41 @@ class ShippingRate extends Model
         return $this->belongsTo(Courier::class);
     }
 
-    // ─── Calculations ─────────────────────────────────────────────
-
-    /**
-     * Calculate shipping cost for given weight and item count.
-     */
-    public function calculateCost(float $weight = 0, int $itemCount = 1): float
+    protected static function boot(): void
     {
-        return $this->base_rate
-            + ($weight * $this->rate_per_kg)
-            + ($itemCount * $this->rate_per_item);
+        parent::boot();
+
+        static::saved(fn () => ShippingService::clearRateCache());
+        static::deleted(fn () => ShippingService::clearRateCache());
     }
 
     /**
-     * Check if shipping is free for a given subtotal.
+     * Calculate shipping cost for given weight, item count, and optional order subtotal.
      */
+    public function calculateCost(float $weight = 0, int $itemCount = 1, ?float $subtotal = null): float
+    {
+        if ($subtotal !== null && $this->isFreeShipping($subtotal)) {
+            return 0.0;
+        }
+
+        $cost = (float) $this->base_rate
+            + (max(0, $weight) * (float) $this->rate_per_kg)
+            + (max(0, $itemCount) * (float) $this->rate_per_item);
+
+        return round($cost, 2);
+    }
+
     public function isFreeShipping(float $subtotal): bool
     {
-        return $this->free_shipping_min !== null && $subtotal >= $this->free_shipping_min;
+        return $this->free_shipping_min !== null && $subtotal >= (float) $this->free_shipping_min;
     }
 
-    /**
-     * Get estimated delivery range as string.
-     */
     public function getEstimatedDeliveryText(): string
     {
-        if (!$this->estimated_days_min) return 'N/A';
-        if ($this->estimated_days_min === $this->estimated_days_max) {
+        if (!$this->estimated_days_min) {
+            return 'N/A';
+        }
+        if (!$this->estimated_days_max || $this->estimated_days_min === $this->estimated_days_max) {
             return "{$this->estimated_days_min} day(s)";
         }
         return "{$this->estimated_days_min}-{$this->estimated_days_max} day(s)";

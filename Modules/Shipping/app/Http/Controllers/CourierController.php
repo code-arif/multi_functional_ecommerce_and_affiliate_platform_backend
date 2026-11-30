@@ -2,13 +2,13 @@
 
 namespace Modules\Shipping\Http\Controllers;
 
-use Modules\Shipping\Models\Courier;
-use Modules\Shipping\Http\Resources\CourierResource;
-use Modules\Shipping\Http\Requests\StoreCourierRequest;
-use Modules\Shipping\Http\Requests\UpdateCourierRequest;
-use Modules\Core\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Modules\Core\Traits\ApiResponse;
+use Modules\Shipping\Http\Requests\StoreCourierRequest;
+use Modules\Shipping\Http\Requests\UpdateCourierRequest;
+use Modules\Shipping\Transformers\CourierResource;
+use Modules\Shipping\Models\Courier;
 
 class CourierController
 {
@@ -16,14 +16,22 @@ class CourierController
 
     public function index(Request $request): JsonResponse
     {
+        $perPage = min(max((int) $request->integer('per_page', 50), 1), 100);
+        $search = trim((string) $request->input('search', ''));
+        $status = $request->input('status');
+
         $couriers = Courier::withCount('rates')
-            ->when($request->search, fn($q, $s) =>
-                $q->where('name', 'like', "%{$s}%")
-                  ->orWhere('display_name', 'like', "%{$s}%")
+            ->when($search !== '', fn ($q) =>
+                $q->where(function ($sub) use ($search) {
+                    $sub->where('name', 'like', "%{$search}%")
+                        ->orWhere('display_name', 'like', "%{$search}%")
+                        ->orWhere('slug', 'like', "%{$search}%");
+                })
             )
-            ->when($request->boolean('active_only'), fn($q) => $q->active())
+            ->when($request->boolean('active_only') || $status === 'active', fn ($q) => $q->where('is_active', true))
+            ->when($status === 'inactive', fn ($q) => $q->where('is_active', false))
             ->ordered()
-            ->paginate($request->per_page ?? 50);
+            ->paginate($perPage);
 
         return $this->paginatedResponse(CourierResource::collection($couriers));
     }
@@ -49,7 +57,7 @@ class CourierController
     public function destroy(Courier $courier): JsonResponse
     {
         if ($courier->rates()->count() > 0) {
-            return $this->errorResponse('Cannot delete courier with active shipping rates.', null, 400);
+            return $this->errorResponse('Cannot delete courier with active shipping rates.', null, 422);
         }
         $courier->delete();
         return $this->noContentResponse('Courier deleted.');
