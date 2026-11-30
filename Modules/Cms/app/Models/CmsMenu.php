@@ -24,6 +24,19 @@ class CmsMenu extends Model
         'is_active' => 'boolean',
     ];
 
+    public function resolveRouteBinding($value, $field = null)
+    {
+        if ($field) {
+            return parent::resolveRouteBinding($value, $field);
+        }
+
+        if (is_numeric($value)) {
+            return $this->where('id', (int) $value)->firstOrFail();
+        }
+
+        return $this->where($this->getUuidColumn(), $value)->firstOrFail();
+    }
+
     public function scopeActive($query)
     {
         return $query->where('is_active', true);

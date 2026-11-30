@@ -32,6 +32,19 @@ class CmsPage extends Model
         'order'        => 'integer',
     ];
 
+    public function resolveRouteBinding($value, $field = null)
+    {
+        if ($field) {
+            return parent::resolveRouteBinding($value, $field);
+        }
+
+        if (is_numeric($value)) {
+            return $this->where('id', (int) $value)->firstOrFail();
+        }
+
+        return $this->where($this->getUuidColumn(), $value)->firstOrFail();
+    }
+
     // ─── Scopes ────────────────────────────────────────────────────
 
     public function scopePublished($query)

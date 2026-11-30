@@ -5,13 +5,9 @@ use Illuminate\Support\Facades\Route;
 use Modules\Affiliate\Http\Controllers\AdminAffiliateController;
 use Modules\Affiliate\Http\Controllers\AdminAffiliateProductController;
 use Modules\Cart\Http\Controllers\WishlistController;
-use Modules\Cms\Http\Controllers\AdminCmsBlockController;
-use Modules\Cms\Http\Controllers\AdminCmsMenuController;
-use Modules\Cms\Http\Controllers\AdminCmsPageController;
 use Modules\Core\Http\Controllers\DashboardController as AdminDashboardController;
 use Modules\Core\Http\Controllers\ReportController as AdminReportController;
 use Modules\Core\Http\Controllers\SettingController as AdminSettingController;
-use Modules\Promotions\Http\Controllers\AdminBannerController;
 use Modules\Promotions\Http\Controllers\AdminCouponController;
 use Modules\Promotions\Http\Controllers\AdminPromotionController;
 use Modules\Reviews\Http\Controllers\AdminReviewController;
@@ -50,29 +46,13 @@ Route::middleware(['auth:sanctum', 'admin', 'banned'])->prefix('admin')->group(f
         Route::post('reviews/{review}/reject', [AdminReviewController::class, 'reject'])->middleware('permission:reviews.moderate');
         Route::delete('reviews/{review}',   [AdminReviewController::class, 'destroy'])->middleware('permission:reviews.moderate');
 
-        // Banners
-        Route::get('banners', [AdminBannerController::class, 'index'])->middleware('permission:banners.view');
-        Route::post('banners', [AdminBannerController::class, 'store'])->middleware('permission:banners.manage');
-        Route::put('banners/{banner}', [AdminBannerController::class, 'update'])->middleware('permission:banners.manage');
-        Route::delete('banners/{banner}', [AdminBannerController::class, 'destroy'])->middleware('permission:banners.manage');
-
         // Affiliate Products
         Route::get('affiliate-products', [AdminAffiliateProductController::class, 'index'])->middleware('permission:affiliate.manage');
         Route::post('affiliate-products/store', [AdminAffiliateProductController::class, 'store'])->middleware('permission:affiliate.manage');
         Route::put('affiliate-products/{affiliate_product}/update', [AdminAffiliateProductController::class, 'update'])->middleware('permission:affiliate.manage');
         Route::delete('affiliate-products/{affiliate_product}/delete', [AdminAffiliateProductController::class, 'destroy'])->middleware('permission:affiliate.manage');
 
-        // CMS Pages
-        Route::apiResource('pages', AdminCmsPageController::class)
-            ->middleware('permission:cms.manage');
-
-        // CMS Blocks
-        Route::apiResource('blocks', AdminCmsBlockController::class)
-            ->middleware('permission:cms.manage');
-
-        // CMS Menus
-        Route::apiResource('menus', AdminCmsMenuController::class)
-            ->middleware('permission:cms.manage');
+        // CMS & Banner routes are owned by Modules/Cms/routes/api.php
 
         // Promotions
         Route::get('promotions',                    [AdminPromotionController::class, 'index'])->middleware('permission:promotions.view');

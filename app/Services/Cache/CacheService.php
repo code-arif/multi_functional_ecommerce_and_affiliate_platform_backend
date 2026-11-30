@@ -2,7 +2,6 @@
 
 namespace App\Services\Cache;
 
-use App\Models\Banner;
 use App\Models\Category;
 use App\Models\Setting;
 use Exception;

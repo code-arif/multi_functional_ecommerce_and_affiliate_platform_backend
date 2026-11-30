@@ -2,13 +2,14 @@
 
 namespace Modules\Cms\Http\Controllers;
 
+use Modules\Cms\Http\Resources\BannerResource;
+use Modules\Cms\Http\Resources\CmsBlockResource;
+use Modules\Cms\Http\Resources\CmsMenuResource;
+use Modules\Cms\Http\Resources\CmsPageResource;
+use Modules\Cms\Models\Banner;
 use Modules\Cms\Models\CmsPage;
 use Modules\Cms\Services\CmsService;
 use Modules\Cms\Services\SeoService;
-use Modules\Cms\Http\Resources\CmsPageResource;
-use Modules\Cms\Http\Resources\CmsBlockResource;
-use Modules\Cms\Http\Resources\CmsMenuResource;
-use Modules\Promotions\Models\Banner;
 use Modules\Core\Models\Setting;
 use Modules\Core\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -63,17 +64,43 @@ class CmsController
 
     public function banners(string $position): JsonResponse
     {
-        $banners = Banner::active()->byPosition($position)->orderBy('sort_order')->get();
-        return $this->successResponse($banners);
+        $banners = Banner::active()->byPosition($position)->ordered()->get();
+        return $this->successResponse(BannerResource::collection($banners));
+    }
+
+    public function allBanners(Request $request): JsonResponse
+    {
+        $query = Banner::active()->ordered();
+
+        if ($request->filled('positions')) {
+            $positions = array_filter(array_map('trim', explode(',', (string) $request->input('positions'))));
+            if (!empty($positions)) {
+                $query->whereIn('position', $positions);
+            }
+        }
+
+        $grouped = $query->get()->groupBy('position')->map(
+            fn($items) => BannerResource::collection($items)->resolve()
+        );
+
+        return $this->successResponse($grouped);
     }
 
     public function homepage(): JsonResponse
     {
         $seo = $this->seoService->getHomepageMeta();
 
+        $allActive = Banner::active()->ordered()->get()->groupBy('position');
+        $heroBanners = $allActive->get('hero_slider') ?? $allActive->get('hero') ?? collect();
+
+        $bannersByPosition = $allActive->map(
+            fn($items) => BannerResource::collection($items)->resolve()
+        );
+
         return $this->successResponse([
             'seo'          => $seo,
-            'hero_banners' => Banner::active()->byPosition('hero')->orderBy('sort_order')->get(),
+            'hero_banners' => BannerResource::collection($heroBanners)->resolve(),
+            'banners'      => $bannersByPosition,
             'settings'     => config('ecommerce'),
         ]);
     }

@@ -2,8 +2,8 @@
 
 namespace Database\Seeders;
 
-use App\Models\Banner;
 use Illuminate\Database\Seeder;
+use Modules\Cms\Models\Banner;
 
 class BannerSeeder extends Seeder
 {
@@ -14,31 +14,37 @@ class BannerSeeder extends Seeder
         $banners = [
             // hero_slider
             [
-                'title'       => 'নতুন সংগ্রহ এসে গেছে',
-                'subtitle'    => 'সেরা দামে সেরা পণ্য পাচ্ছেন। আজই অর্ডার করুন।',
-                'image'       => 'https://picsum.photos/seed/hero1/800/500',
-                'link'        => '/shop',
-                'button_text' => 'এখনই কিনুন',
+                'title'       => 'Precision 4K Aerial Drones',
+                'subtitle'    => 'High-speed quadcopters with 3-axis gimbal stabilization & smart tracking.',
+                'badge'       => 'Exclusive Deal',
+                'price_note'  => 'Starting at $275.00',
+                'image'       => 'https://picsum.photos/seed/hero1/1200/500',
+                'link'        => '/shop?category=cameras-photography',
+                'button_text' => 'Shop Drones',
                 'position'    => 'hero_slider',
                 'sort_order'  => 1,
                 'is_active'   => true,
             ],
             [
-                'title'       => 'গ্রীষ্মকালীন সেল চলছে',
-                'subtitle'    => 'সর্বোচ্চ ৫০% ছাড়ে পণ্য কিনুন।',
-                'image'       => 'https://picsum.photos/seed/hero2/800/500',
-                'link'        => '/search',
-                'button_text' => 'অফার দেখুন',
+                'title'       => 'Wireless Studio Headphones',
+                'subtitle'    => 'Immerse in pure acoustics with 40h playtime and active hybrid noise cancellation.',
+                'badge'       => 'Audio Perfection',
+                'price_note'  => 'Save 20% This Week',
+                'image'       => 'https://picsum.photos/seed/hero2/1200/500',
+                'link'        => '/shop?category=headphones-audio',
+                'button_text' => 'Discover Audio',
                 'position'    => 'hero_slider',
                 'sort_order'  => 2,
                 'is_active'   => true,
             ],
             [
-                'title'       => 'বিশেষ ঈদ অফার',
-                'subtitle'    => 'ঈদ উপলক্ষে বিশেষ ছাড় ও উপহার পাচ্ছেন।',
-                'image'       => 'https://picsum.photos/seed/hero3/800/500',
-                'link'        => '/shop?featured=1',
-                'button_text' => 'বিস্তারিত দেখুন',
+                'title'       => 'Next-Gen Smartwatches',
+                'subtitle'    => 'Always-on OLED display, comprehensive health analytics, and water resistance.',
+                'badge'       => 'Trending Wearables',
+                'price_note'  => 'Under $150.00',
+                'image'       => 'https://picsum.photos/seed/hero3/1200/500',
+                'link'        => '/shop?category=smartwatches',
+                'button_text' => 'Explore Wearables',
                 'position'    => 'hero_slider',
                 'sort_order'  => 3,
                 'is_active'   => true,
@@ -46,11 +52,12 @@ class BannerSeeder extends Seeder
 
             // homepage_middle
             [
-                'title'       => 'ফ্রি ডেলিভারি পাচ্ছেন',
-                'subtitle'    => '১০০০ টাকার উপরে সারা বাংলাদেশে ফ্রি ডেলিভারি।',
-                'image'       => 'https://picsum.photos/seed/mid1/1200/400',
+                'title'       => 'Free Nationwide Express Shipping',
+                'subtitle'    => 'Enjoy complimentary express delivery on qualifying orders across all verified vendors.',
+                'badge'       => 'Limited Time',
+                'image'       => 'https://picsum.photos/seed/mid1/1200/320',
                 'link'        => '/shop',
-                'button_text' => 'কেনাকাটা শুরু করুন',
+                'button_text' => 'Shop Now',
                 'position'    => 'homepage_middle',
                 'sort_order'  => 1,
                 'is_active'   => true,
@@ -61,6 +68,6 @@ class BannerSeeder extends Seeder
             Banner::create($banner);
         }
 
-        $this->command->info('Banners seeded: 3 hero_slider + 1 homepage_middle');
+        $this->command->info('Banners seeded inside Modules\Cms: 3 hero_slider + 1 homepage_middle');
     }
 }

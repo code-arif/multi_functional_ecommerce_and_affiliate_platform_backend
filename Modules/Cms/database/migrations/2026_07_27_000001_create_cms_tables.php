@@ -8,20 +8,42 @@ return new class extends Migration
 {
     public function up(): void
     {
-        // Fix cms_pages table — add missing columns
-        if (Schema::hasTable('cms_pages')) {
+        if (!Schema::hasTable('cms_pages')) {
+            Schema::create('cms_pages', function (Blueprint $table) {
+                $table->id();
+                $table->uuid('uuid')->unique();
+                $table->string('title', 200);
+                $table->string('slug', 200)->unique();
+                $table->longText('content')->nullable();
+                $table->string('excerpt', 500)->nullable();
+                $table->string('meta_title', 100)->nullable();
+                $table->string('meta_description', 255)->nullable();
+                $table->string('meta_keywords', 255)->nullable();
+                $table->string('og_image')->nullable();
+                $table->string('template', 50)->default('default');
+                $table->boolean('is_published')->default(false);
+                $table->timestamp('published_at')->nullable();
+                $table->integer('order')->default(0);
+                $table->timestamps();
+                $table->softDeletes();
+
+                $table->index('slug');
+                $table->index('is_published');
+                $table->index('template');
+            });
+        } else {
             Schema::table('cms_pages', function (Blueprint $table) {
                 if (!Schema::hasColumn('cms_pages', 'title')) {
-                    $table->string('title', 200)->after('id');
+                    $table->string('title', 200)->after('uuid');
                 }
                 if (!Schema::hasColumn('cms_pages', 'slug')) {
-                    $table->string('slug', 200)->unique()->nullable()->after('title');
+                    $table->string('slug', 200)->unique()->after('title');
                 }
                 if (!Schema::hasColumn('cms_pages', 'content')) {
                     $table->longText('content')->nullable()->after('slug');
                 }
                 if (!Schema::hasColumn('cms_pages', 'excerpt')) {
-                    $table->text('excerpt')->nullable()->after('content');
+                    $table->string('excerpt', 500)->nullable()->after('content');
                 }
                 if (!Schema::hasColumn('cms_pages', 'meta_title')) {
                     $table->string('meta_title', 100)->nullable()->after('excerpt');
@@ -53,16 +75,15 @@ return new class extends Migration
             });
         }
 
-        // Create cms_blocks table
         if (!Schema::hasTable('cms_blocks')) {
             Schema::create('cms_blocks', function (Blueprint $table) {
                 $table->id();
                 $table->uuid('uuid')->unique();
                 $table->string('name');
                 $table->string('slug')->unique();
-                $table->string('type', 50)->default('html'); // html, markdown, image, slider
+                $table->enum('type', ['html', 'markdown', 'image', 'slider'])->default('html');
                 $table->longText('content')->nullable();
-                $table->json('data')->nullable(); // Additional structured data per type
+                $table->json('data')->nullable();
                 $table->boolean('is_active')->default(true);
                 $table->integer('order')->default(0);
                 $table->timestamps();
@@ -70,24 +91,24 @@ return new class extends Migration
 
                 $table->index('slug');
                 $table->index('type');
+                $table->index('is_active');
             });
         }
 
-        // Create cms_menus table
         if (!Schema::hasTable('cms_menus')) {
             Schema::create('cms_menus', function (Blueprint $table) {
                 $table->id();
                 $table->uuid('uuid')->unique();
                 $table->string('name');
                 $table->string('slug')->unique();
-                $table->string('location', 50); // header, footer, sidebar, mobile
-                $table->json('items'); // Nested menu items structure
+                $table->enum('location', ['header', 'footer', 'sidebar', 'mobile'])->default('header');
+                $table->json('items')->nullable();
                 $table->boolean('is_active')->default(true);
                 $table->timestamps();
                 $table->softDeletes();
 
                 $table->index('location');
-                $table->index('slug');
+                $table->index('is_active');
             });
         }
     }
@@ -96,18 +117,6 @@ return new class extends Migration
     {
         Schema::dropIfExists('cms_menus');
         Schema::dropIfExists('cms_blocks');
-
-        Schema::table('cms_pages', function (Blueprint $table) {
-            $columns = [
-                'title', 'slug', 'content', 'excerpt', 'meta_title',
-                'meta_description', 'meta_keywords', 'og_image',
-                'template', 'is_published', 'published_at', 'order',
-            ];
-            foreach ($columns as $col) {
-                if (Schema::hasColumn('cms_pages', $col)) {
-                    $table->dropColumn($col);
-                }
-            }
-        });
+        Schema::dropIfExists('cms_pages');
     }
 };

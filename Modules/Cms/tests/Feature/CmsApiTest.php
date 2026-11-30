@@ -2,10 +2,14 @@
 
 namespace Modules\Cms\Tests\Feature;
 
-use Tests\TestCase;
-use Modules\Cms\Models\CmsPage;
+use App\Models\User;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Modules\Cms\Models\Banner;
 use Modules\Cms\Models\CmsBlock;
 use Modules\Cms\Models\CmsMenu;
+use Modules\Cms\Models\CmsPage;
+use Tests\TestCase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
 class CmsApiTest extends TestCase
@@ -144,10 +148,102 @@ class CmsApiTest extends TestCase
     /** @test */
     public function public_can_view_homepage(): void
     {
+        Banner::create([
+            'title'      => 'Hero Drone Deal',
+            'subtitle'   => 'Save big today',
+            'badge'      => 'Exclusive Deal',
+            'image'      => 'https://example.com/hero.jpg',
+            'link'       => '/shop',
+            'position'   => 'hero_slider',
+            'sort_order' => 1,
+            'is_active'  => true,
+        ]);
+
         $response = $this->getJson('/api/v1/cms/homepage');
 
         $response->assertOk()
-            ->assertJsonStructure(['data' => ['seo', 'hero_banners', 'settings']]);
+            ->assertJsonStructure(['data' => ['seo', 'hero_banners', 'banners', 'settings']])
+            ->assertJsonCount(1, 'data.hero_banners')
+            ->assertJsonPath('data.banners.hero_slider.0.title', 'Hero Drone Deal');
+    }
+
+    /** @test */
+    public function public_can_fetch_active_banners_by_position_and_filters_inactive_or_expired(): void
+    {
+        Banner::create([
+            'title'      => 'Active Mid Banner',
+            'image'      => 'https://example.com/mid.jpg',
+            'position'   => 'homepage_middle',
+            'sort_order' => 1,
+            'is_active'  => true,
+        ]);
+
+        Banner::create([
+            'title'      => 'Expired Mid Banner',
+            'image'      => 'https://example.com/expired.jpg',
+            'position'   => 'homepage_middle',
+            'sort_order' => 2,
+            'is_active'  => true,
+            'ends_at'    => now()->subDay(),
+        ]);
+
+        Banner::create([
+            'title'      => 'Inactive Mid Banner',
+            'image'      => 'https://example.com/inactive.jpg',
+            'position'   => 'homepage_middle',
+            'sort_order' => 3,
+            'is_active'  => false,
+        ]);
+
+        $response = $this->getJson('/api/v1/cms/banners/homepage_middle');
+
+        $response->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.title', 'Active Mid Banner');
+    }
+
+    /** @test */
+    public function admin_can_manage_banners(): void
+    {
+        Storage::fake('public');
+
+        $admin = User::factory()->create(['role' => 'admin']);
+        $file = UploadedFile::fake()->image('hero.jpg', 1200, 450);
+
+        $createResponse = $this->actingAs($admin)->post('/api/v1/admin/banners', [
+            'title'       => 'Summer Electronics Sale',
+            'subtitle'    => 'Up to 30% off selected laptops',
+            'badge'       => 'Hot Offer',
+            'price_note'  => 'Starting at $499',
+            'position'    => 'home_top_left',
+            'link'        => '/shop?category=laptops',
+            'button_text' => 'Shop Now',
+            'sort_order'  => 1,
+            'is_active'   => true,
+            'image'       => $file,
+        ]);
+
+        $createResponse->assertCreated()
+            ->assertJsonPath('data.position', 'home_top_left');
+
+        $bannerId = $createResponse->json('data.id');
+        $bannerUuid = $createResponse->json('data.uuid');
+
+        $this->actingAs($admin)
+            ->post("/api/v1/admin/banners/{$bannerUuid}?_method=PUT", [
+                'title' => 'Summer Electronics Flash Sale',
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.title', 'Summer Electronics Flash Sale');
+
+        $this->actingAs($admin)
+            ->postJson("/api/v1/admin/banners/{$bannerId}/toggle")
+            ->assertOk()
+            ->assertJsonPath('data.is_active', false);
+
+        $this->actingAs($admin)
+            ->deleteJson("/api/v1/admin/banners/{$bannerUuid}")
+            ->assertOk();
     }
 
     /** @test */

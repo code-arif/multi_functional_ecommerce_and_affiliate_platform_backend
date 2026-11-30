@@ -70,21 +70,22 @@ class CmsService
         if (empty($data['slug'])) {
             $data['slug'] = Str::slug($data['name']);
         }
-        Cache::tags(['cms.blocks'])->flush();
+        $this->flushTags(['cms.blocks'], ['cms.blocks.active', "cms.block.{$data['slug']}"]);
         return CmsBlock::create($data);
     }
 
     public function updateBlock(CmsBlock $block, array $data): CmsBlock
     {
         $block->update($data);
-        Cache::tags(['cms.blocks'])->flush();
+        $this->flushTags(['cms.blocks'], ['cms.blocks.active', "cms.block.{$block->slug}"]);
         return $block->fresh();
     }
 
     public function deleteBlock(CmsBlock $block): void
     {
+        $slug = $block->slug;
         $block->delete();
-        Cache::tags(['cms.blocks'])->flush();
+        $this->flushTags(['cms.blocks'], ['cms.blocks.active', "cms.block.{$slug}"]);
     }
 
     // ─── Menus ─────────────────────────────────────────────────────
@@ -109,20 +110,34 @@ class CmsService
         if (empty($data['items'])) {
             $data['items'] = [];
         }
-        Cache::tags(['cms.menus'])->flush();
+        $location = $data['location'] ?? 'header';
+        $this->flushTags(['cms.menus'], ["cms.menu.{$location}"]);
         return CmsMenu::create($data);
     }
 
     public function updateMenu(CmsMenu $menu, array $data): CmsMenu
     {
+        $oldLocation = $menu->location;
         $menu->update($data);
-        Cache::tags(['cms.menus'])->flush();
+        $this->flushTags(['cms.menus'], ["cms.menu.{$oldLocation}", "cms.menu.{$menu->location}"]);
         return $menu->fresh();
     }
 
     public function deleteMenu(CmsMenu $menu): void
     {
+        $location = $menu->location;
         $menu->delete();
-        Cache::tags(['cms.menus'])->flush();
+        $this->flushTags(['cms.menus'], ["cms.menu.{$location}"]);
+    }
+
+    private function flushTags(array $tags, array $keys = []): void
+    {
+        try {
+            Cache::tags($tags)->flush();
+        } catch (\Throwable) {
+            foreach ($keys as $key) {
+                Cache::forget($key);
+            }
+        }
     }
 }

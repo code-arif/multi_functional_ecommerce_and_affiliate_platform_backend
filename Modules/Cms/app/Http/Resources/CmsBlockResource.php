@@ -9,8 +9,9 @@ class CmsBlockResource extends JsonResource
     public function toArray($request): array
     {
         return [
-            'uuid' => $this->uuid,
-            'name'      => $this->name,
+            'id'         => $this->id,
+            'uuid'       => $this->uuid,
+            'name'       => $this->name,
             'slug'      => $this->slug,
             'type'      => $this->type,
             'content'   => $this->content,

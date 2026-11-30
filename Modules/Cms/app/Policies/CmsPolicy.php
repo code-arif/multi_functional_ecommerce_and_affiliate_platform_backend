@@ -9,36 +9,36 @@ class CmsPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->hasPermission('cms.view');
+        return $user->isAdmin() || $user->hasPermissionTo('cms.view');
     }
 
     public function view(User $user, CmsPage $page): bool
     {
-        return $user->hasPermission('cms.view');
+        return $user->isAdmin() || $user->hasPermissionTo('cms.view');
     }
 
     public function create(User $user): bool
     {
-        return $user->hasPermission('cms.create');
+        return $user->isAdmin() || $user->hasPermissionTo('cms.create');
     }
 
     public function update(User $user, CmsPage $page): bool
     {
-        return $user->hasPermission('cms.edit');
+        return $user->isAdmin() || $user->hasPermissionTo('cms.edit');
     }
 
     public function delete(User $user, CmsPage $page): bool
     {
-        return $user->hasPermission('cms.delete');
+        return $user->isAdmin() || $user->hasPermissionTo('cms.delete');
     }
 
     public function manageBlocks(User $user): bool
     {
-        return $user->hasPermission('cms.manage');
+        return $user->isAdmin() || $user->hasPermissionTo('cms.manage');
     }
 
     public function manageMenus(User $user): bool
     {
-        return $user->hasPermission('cms.manage');
+        return $user->isAdmin() || $user->hasPermissionTo('cms.manage');
     }
 }
