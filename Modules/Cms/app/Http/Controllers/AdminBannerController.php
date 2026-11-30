@@ -4,6 +4,7 @@ namespace Modules\Cms\Http\Controllers;
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Storage;
 use Modules\Cms\Http\Requests\StoreBannerRequest;
 use Modules\Cms\Http\Requests\UpdateBannerRequest;
@@ -94,6 +95,57 @@ class AdminBannerController
         return $this->successResponse(
             new BannerResource($banner->fresh()),
             $banner->is_active ? 'Banner activated.' : 'Banner deactivated.'
+        );
+    }
+
+    public function bulkStatus(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'ids'       => 'required|array|min:1',
+            'ids.*'     => 'required',
+            'is_active' => 'required|boolean',
+        ]);
+
+        $ids = collect($data['ids']);
+        $numericIds = $ids->filter(fn($v) => is_numeric($v))->map(fn($v) => (int) $v)->all();
+        $uuids = $ids->reject(fn($v) => is_numeric($v))->map(fn($v) => (string) $v)->all();
+
+        $banners = Banner::query()
+            ->where(function ($q) use ($numericIds, $uuids) {
+                if (!empty($numericIds)) {
+                    $q->orWhereIn('id', $numericIds);
+                }
+                if (!empty($uuids)) {
+                    $q->orWhereIn('uuid', $uuids);
+                }
+            })
+            ->get();
+
+        if ($banners->isEmpty()) {
+            return $this->errorResponse('No matching banners found.', null, 404);
+        }
+
+        $isActive = (bool) $data['is_active'];
+        $updatedCount = Banner::whereIn('id', $banners->pluck('id'))->update(['is_active' => $isActive]);
+
+        try {
+            Cache::tags(['banners', 'cms', 'homepage'])->flush();
+        } catch (\Throwable) {
+            // Cache store may not support tags
+        }
+        Cache::forget('cms.homepage');
+        foreach ($banners->pluck('position')->unique() as $position) {
+            Cache::forget("cms.banners.{$position}");
+        }
+
+        return $this->successResponse(
+            [
+                'updated_count' => $updatedCount,
+                'is_active'     => $isActive,
+            ],
+            $isActive
+                ? "{$updatedCount} banner(s) activated."
+                : "{$updatedCount} banner(s) deactivated."
         );
     }
 

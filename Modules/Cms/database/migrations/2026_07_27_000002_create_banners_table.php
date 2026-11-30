@@ -50,6 +50,9 @@ return new class extends Migration
                 if (!Schema::hasColumn('banners', 'ends_at')) {
                     $table->timestamp('ends_at')->nullable()->after('starts_at');
                 }
+                if (Schema::hasColumn('banners', 'position')) {
+                    $table->string('position', 60)->default('hero_slider')->change();
+                }
             });
         }
     }

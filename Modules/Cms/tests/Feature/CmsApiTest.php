@@ -242,6 +242,15 @@ class CmsApiTest extends TestCase
             ->assertJsonPath('data.is_active', false);
 
         $this->actingAs($admin)
+            ->postJson('/api/v1/admin/banners/bulk-status', [
+                'ids'       => [$bannerUuid],
+                'is_active' => true,
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.updated_count', 1)
+            ->assertJsonPath('data.is_active', true);
+
+        $this->actingAs($admin)
             ->deleteJson("/api/v1/admin/banners/{$bannerUuid}")
             ->assertOk();
     }

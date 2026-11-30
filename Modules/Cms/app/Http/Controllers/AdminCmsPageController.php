@@ -71,7 +71,57 @@ class AdminCmsPageController
 
         return $this->successResponse(
             new CmsPageResource($page->fresh()),
-            $nextState ? 'Page published.' : 'Page unpublished.'
+            $nextState ? 'Page activated.' : 'Page deactivated.'
+        );
+    }
+
+    public function bulkStatus(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'ids'          => 'required|array|min:1',
+            'ids.*'        => 'required',
+            'is_active'    => 'required_without:is_published|boolean',
+            'is_published' => 'required_without:is_active|boolean',
+        ]);
+
+        $isPublished = (bool) ($data['is_published'] ?? $data['is_active']);
+
+        $ids = collect($data['ids']);
+        $numericIds = $ids->filter(fn($v) => is_numeric($v))->map(fn($v) => (int) $v)->all();
+        $uuids = $ids->reject(fn($v) => is_numeric($v))->map(fn($v) => (string) $v)->all();
+
+        $pages = CmsPage::query()
+            ->where(function ($q) use ($numericIds, $uuids) {
+                if (!empty($numericIds)) {
+                    $q->orWhereIn('id', $numericIds);
+                }
+                if (!empty($uuids)) {
+                    $q->orWhereIn('uuid', $uuids);
+                }
+            })
+            ->get();
+
+        if ($pages->isEmpty()) {
+            return $this->errorResponse('No matching pages found.', null, 404);
+        }
+
+        $pageIds = $pages->pluck('id');
+        $updatedCount = CmsPage::whereIn('id', $pageIds)->update(['is_published' => $isPublished]);
+
+        if ($isPublished) {
+            CmsPage::whereIn('id', $pageIds)
+                ->whereNull('published_at')
+                ->update(['published_at' => now()]);
+        }
+
+        return $this->successResponse(
+            [
+                'updated_count' => $updatedCount,
+                'is_published'  => $isPublished,
+            ],
+            $isPublished
+                ? "{$updatedCount} page(s) activated."
+                : "{$updatedCount} page(s) deactivated."
         );
     }
 
