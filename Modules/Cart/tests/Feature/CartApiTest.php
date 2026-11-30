@@ -261,4 +261,150 @@ class CartApiTest extends TestCase
         $response = $this->getJson('/api/v1/wishlist');
         $response->assertStatus(401);
     }
+
+    /** @test */
+    public function authenticated_user_with_sanctum_token_and_session_header_resolves_user_cart(): void
+    {
+        $this->actingAs($this->user, 'sanctum')
+            ->withHeaders(['X-Session-ID' => 'browser-session-xyz'])
+            ->postJson('/api/v1/cart/items', [
+                'product_uuid' => $this->product->uuid,
+                'quantity'     => 2,
+            ])
+            ->assertCreated();
+
+        $this->assertDatabaseHas('carts', [
+            'user_id' => $this->user->id,
+        ]);
+
+        $this->assertDatabaseMissing('carts', [
+            'user_id'    => null,
+            'session_id' => 'browser-session-xyz',
+        ]);
+    }
+
+    /** @test */
+    public function guest_cart_merges_into_user_cart_with_stock_cap(): void
+    {
+        $guestSession = 'guest-merge-session-001';
+
+        $this->withHeaders(['X-Session-ID' => $guestSession])
+            ->postJson('/api/v1/cart/items', [
+                'product_uuid' => $this->product->uuid,
+                'quantity'     => 30,
+            ])
+            ->assertCreated();
+
+        $this->actingAs($this->user, 'sanctum')
+            ->postJson('/api/v1/cart/items', [
+                'product_uuid' => $this->product->uuid,
+                'quantity'     => 25,
+            ])
+            ->assertCreated();
+
+        $mergeRes = $this->actingAs($this->user, 'sanctum')
+            ->withHeaders(['X-Session-ID' => $guestSession])
+            ->postJson('/api/v1/cart/merge');
+
+        $mergeRes->assertOk()
+            ->assertJsonPath('data.merged_count', 1)
+            ->assertJsonPath('data.cart.item_count', 50); // capped cleanly at product stock_quantity=50
+
+        $this->assertNotEmpty($mergeRes->json('data.warnings'));
+    }
+
+    /** @test */
+    public function coupon_persists_and_recalculates_on_quantity_update(): void
+    {
+        \Modules\Promotions\Models\Coupon::create([
+            'code'       => 'SAVE10PCT',
+            'type'       => 'percentage',
+            'value'      => 10,
+            'is_active'  => true,
+        ]);
+
+        $this->actingAs($this->user, 'sanctum')
+            ->postJson('/api/v1/cart/items', [
+                'product_uuid' => $this->product->uuid,
+                'quantity'     => 2, // 200 subtotal
+            ])
+            ->assertCreated();
+
+        $this->actingAs($this->user, 'sanctum')
+            ->postJson('/api/v1/cart/coupon', ['code' => 'save10pct'])
+            ->assertOk()
+            ->assertJsonPath('data.coupon_code', 'SAVE10PCT')
+            ->assertJsonPath('data.discount_amount', 20)
+            ->assertJsonPath('data.total', 180);
+
+        $item = Cart::where('user_id', $this->user->id)->first()->items()->first();
+
+        $this->actingAs($this->user, 'sanctum')
+            ->putJson("/api/v1/cart/items/{$item->uuid}", ['quantity' => 4])
+            ->assertOk()
+            ->assertJsonPath('data.subtotal', 400)
+            ->assertJsonPath('data.discount_amount', 40)
+            ->assertJsonPath('data.total', 360);
+    }
+
+    /** @test */
+    public function validate_cart_detects_stock_drops_and_price_updates(): void
+    {
+        $this->actingAs($this->user, 'sanctum')
+            ->postJson('/api/v1/cart/items', [
+                'product_uuid' => $this->product->uuid,
+                'quantity'     => 10,
+            ])
+            ->assertCreated();
+
+        $this->product->update([
+            'stock_quantity' => 4,
+            'price'          => 125.00,
+        ]);
+
+        $res = $this->actingAs($this->user, 'sanctum')
+            ->postJson('/api/v1/cart/validate');
+
+        $res->assertOk()
+            ->assertJsonPath('data.valid', false)
+            ->assertJsonPath('data.cart.item_count', 4)
+            ->assertJsonPath('data.cart.subtotal', 500);
+
+        $this->assertCount(2, $res->json('data.warnings'));
+    }
+
+    /** @test */
+    public function admin_can_monitor_active_and_abandoned_carts(): void
+    {
+        $admin = User::factory()->create([
+            'name'   => 'Super Admin',
+            'email'  => 'admin-cart-monitor@example.com',
+            'status' => 'active',
+        ]);
+        $perm = \Modules\Users\Models\Permission::firstOrCreate([
+            'name'       => 'products.view',
+            'guard_name' => 'web',
+        ]);
+        $adminRole = \Modules\Users\Models\Role::firstOrCreate([
+            'name'       => 'admin',
+            'guard_name' => 'web',
+        ]);
+        $adminRole->givePermissionTo($perm);
+        $admin->assignRole($adminRole);
+
+        $this->actingAs($this->user, 'sanctum')
+            ->postJson('/api/v1/cart/items', [
+                'product_uuid' => $this->product->uuid,
+                'quantity'     => 2,
+            ])
+            ->assertCreated();
+
+        $res = $this->actingAs($admin, 'sanctum')
+            ->getJson('/api/v1/admin/carts');
+
+        $res->assertOk()
+            ->assertJsonPath('summary.active_carts', 1)
+            ->assertJsonPath('summary.customer_carts', 1)
+            ->assertJsonPath('summary.potential_revenue', 200);
+    }
 }

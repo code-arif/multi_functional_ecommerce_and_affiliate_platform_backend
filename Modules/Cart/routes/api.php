@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
+use Modules\Cart\Http\Controllers\AdminCartController;
 use Modules\Cart\Http\Controllers\AdminWishlistController;
 use Modules\Cart\Http\Controllers\CartController;
 use Modules\Cart\Http\Controllers\WishlistController;
@@ -13,7 +14,7 @@ use Modules\Cart\Http\Controllers\WishlistController;
 |--------------------------------------------------------------------------
 */
 
-// Cart — accessible to guests via X-Session-ID header
+// Cart — accessible to guests via X-Session-ID header or authenticated users via Sanctum Bearer token
 Route::prefix('cart')->middleware('throttle:api')->group(function () {
     Route::get('/', [CartController::class, 'index']);
     Route::post('items', [CartController::class, 'addItem']);
@@ -22,9 +23,11 @@ Route::prefix('cart')->middleware('throttle:api')->group(function () {
     Route::delete('/', [CartController::class, 'clear']);
     Route::post('coupon', [CartController::class, 'applyCoupon']);
     Route::delete('coupon', [CartController::class, 'removeCoupon']);
+    Route::post('validate', [CartController::class, 'validateCart']);
 });
 
 Route::middleware(['auth:sanctum', 'banned', 'throttle:api'])->group(function () {
+    Route::post('cart/merge', [CartController::class, 'merge']);
 
     // Wishlist (Scale-ready customer wishlist endpoints)
     Route::get('wishlist', [WishlistController::class, 'index']); // DONE: Paginated user wishlist
@@ -44,5 +47,13 @@ Route::middleware(['auth:sanctum', 'admin', 'banned', 'throttle:api'])
         Route::post('wishlists/{uuid}/notify', [AdminWishlistController::class, 'notifyCustomer'])
             ->middleware('permission:notifications.send');
         Route::delete('wishlists/{uuid}', [AdminWishlistController::class, 'destroy'])
+            ->middleware('permission:products.delete');
+
+        // Admin Cart & Abandoned Cart Recovery Monitor
+        Route::get('carts', [AdminCartController::class, 'index'])
+            ->middleware('permission:products.view');
+        Route::post('carts/{uuid}/notify', [AdminCartController::class, 'notifyCustomer'])
+            ->middleware('permission:notifications.send');
+        Route::delete('carts/{uuid}', [AdminCartController::class, 'destroy'])
             ->middleware('permission:products.delete');
     });
