@@ -3,11 +3,14 @@
 namespace Modules\Cart\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Modules\Cart\Models\Cart;
+use Modules\Cart\Models\CartItem;
 use Modules\Core\Traits\ApiResponse;
+use Modules\Notifications\Models\NotificationLog;
 use Modules\Notifications\Services\NotificationDispatchService;
 use Modules\Vendor\Models\Vendor;
 
@@ -192,36 +195,141 @@ class AdminCartController extends Controller
         }
 
         $validated = $request->validate([
-            'channel' => 'required|in:in_app,email,both',
+            'channel' => 'nullable|in:in_app,email,both',
             'title'   => 'required|string|max:160',
             'message' => 'required|string|max:2000',
         ]);
 
-        $firstProduct = $cart->items->first()?->product;
+        $channel = $validated['channel'] ?? 'both';
 
-        $log = $this->notificationDispatchService->sendToCustomer(
+        $log = $this->dispatchCartReminder(
+            cart: $cart,
+            sender: $request->user(),
+            channel: $channel,
+            rawTitle: $validated['title'],
+            rawMessage: $validated['message'],
+        );
+
+        return $this->successResponse([
+            'log_uuid'    => $log->uuid,
+            'status'      => $log->status,
+            'in_app_sent' => (bool) $log->in_app_sent,
+            'email_sent'  => (bool) $log->email_sent,
+        ], 'Cart recovery notification sent to customer.');
+    }
+
+    /**
+     * POST /api/v1/admin/carts/bulk-notify
+     * Dispatch recovery reminders (in-app + email) to multiple registered customer carts.
+     */
+    public function bulkNotify(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'cart_uuids'   => 'required|array|min:1|max:200',
+            'cart_uuids.*' => 'required|string',
+            'channel'      => 'nullable|in:in_app,email,both',
+            'title'        => 'required|string|max:160',
+            'message'      => 'required|string|max:2000',
+        ]);
+
+        $channel = $validated['channel'] ?? 'both';
+        $uuids = array_values(array_unique($validated['cart_uuids']));
+
+        $carts = Cart::with('user', 'items.product')
+            ->whereIn('uuid', $uuids)
+            ->get();
+
+        if ($carts->isEmpty()) {
+            return $this->errorResponse('No matching carts found.', null, 404);
+        }
+
+        $sentCount = 0;
+        $inAppCount = 0;
+        $emailCount = 0;
+        $skippedGuestCount = 0;
+        $failedCount = 0;
+
+        foreach ($carts as $cart) {
+            if (!$cart->user) {
+                $skippedGuestCount++;
+                continue;
+            }
+
+            $log = $this->dispatchCartReminder(
+                cart: $cart,
+                sender: $request->user(),
+                channel: $channel,
+                rawTitle: $validated['title'],
+                rawMessage: $validated['message'],
+            );
+
+            if ($log->status === 'failed') {
+                $failedCount++;
+            } else {
+                $sentCount++;
+            }
+            if ($log->in_app_sent) {
+                $inAppCount++;
+            }
+            if ($log->email_sent) {
+                $emailCount++;
+            }
+        }
+
+        if ($sentCount === 0 && $failedCount === 0 && $skippedGuestCount > 0) {
+            return $this->errorResponse(
+                'Selected carts belong to guest sessions without customer accounts.',
+                null,
+                422
+            );
+        }
+
+        return $this->successResponse([
+            'sent_count'          => $sentCount,
+            'in_app_count'        => $inAppCount,
+            'email_count'         => $emailCount,
+            'skipped_guest_count' => $skippedGuestCount,
+            'failed_count'        => $failedCount,
+            'channel'             => $channel,
+        ], "Cart recovery reminder dispatched to {$sentCount} customer(s).");
+    }
+
+    private function dispatchCartReminder(
+        Cart $cart,
+        ?User $sender,
+        string $channel,
+        string $rawTitle,
+        string $rawMessage
+    ): NotificationLog {
+        $firstProduct = $cart->items->first()?->product;
+        $replacements = [
+            '{name}'  => $cart->user->name ?: 'Customer',
+            '{count}' => (string) $cart->item_count,
+            '{total}' => number_format((float) $cart->total, 2),
+        ];
+
+        $title = strtr($rawTitle, $replacements);
+        $message = strtr($rawMessage, $replacements);
+
+        return $this->notificationDispatchService->sendToCustomer(
             recipient: $cart->user,
             payload: [
-                'title'      => $validated['title'],
-                'message'    => $validated['message'],
-                'channel'    => $validated['channel'],
+                'title'      => $title,
+                'message'    => $message,
+                'channel'    => $channel,
                 'type'       => 'cart',
                 'action_url' => '/cart',
                 'meta'       => [
                     'cart_uuid'  => $cart->uuid,
                     'item_count' => $cart->item_count,
                     'subtotal'   => $cart->subtotal,
+                    'total'      => $cart->total,
                 ],
             ],
-            sender: $request->user(),
+            sender: $sender,
             product: $firstProduct,
             context: 'abandoned_cart_recovery'
         );
-
-        return $this->successResponse([
-            'log_uuid' => $log->uuid,
-            'status'   => $log->status,
-        ], 'Cart recovery notification sent to customer.');
     }
 
     /**
@@ -239,5 +347,34 @@ class AdminCartController extends Controller
         $cart->delete();
 
         return $this->successResponse(null, 'Cart deleted successfully.');
+    }
+
+    /**
+     * POST /api/v1/admin/carts/bulk-delete
+     * Purge multiple selected active/abandoned carts cleanly in a single transaction.
+     */
+    public function bulkDestroy(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'cart_uuids'   => 'required|array|min:1|max:200',
+            'cart_uuids.*' => 'required|string',
+        ]);
+
+        $uuids = array_values(array_unique($validated['cart_uuids']));
+        $cartIds = Cart::whereIn('uuid', $uuids)->pluck('id');
+
+        if ($cartIds->isEmpty()) {
+            return $this->errorResponse('No matching carts found.', null, 404);
+        }
+
+        $deletedCount = DB::transaction(function () use ($cartIds) {
+            CartItem::whereIn('cart_id', $cartIds)->delete();
+            return Cart::whereIn('id', $cartIds)->delete();
+        });
+
+        return $this->successResponse(
+            ['deleted_count' => $deletedCount],
+            "{$deletedCount} cart(s) deleted successfully."
+        );
     }
 }

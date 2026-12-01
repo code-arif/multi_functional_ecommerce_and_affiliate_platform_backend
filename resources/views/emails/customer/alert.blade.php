@@ -1,7 +1,11 @@
 @extends('emails.layouts.master')
 
 @section('title', $title)
-@section('badge', $context === 'wishlist_outreach' ? 'Wishlist Update' : 'Customer Notice')
+@section('badge', match ($context) {
+    'wishlist_outreach' => 'Wishlist Update',
+    'abandoned_cart_recovery' => 'Cart Reminder',
+    default => 'Customer Notice',
+})
 
 @section('content')
 @php
@@ -39,7 +43,7 @@
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border: 1px solid #e2e8f0; border-radius: 4px; overflow: hidden; background-color: #ffffff;">
                 <tr style="background-color: #f1f5f9; border-bottom: 1px solid #e2e8f0;">
                     <td colspan="2" style="padding: 10px 16px; font-size: 11px; font-weight: 700; text-transform: uppercase; color: #334155; letter-spacing: 0.5px;">
-                        Wishlisted Product Highlight
+                        {{ $context === 'abandoned_cart_recovery' ? 'Item Waiting In Your Cart' : 'Wishlisted Product Highlight' }}
                     </td>
                 </tr>
                 <tr>
@@ -75,7 +79,7 @@
     <tr>
         <td style="padding-bottom: 8px;">
             <a href="{{ $actionUrl }}" target="_blank" style="display: inline-block; padding: 12px 24px; background-color: #0f172a; color: #ffffff; text-decoration: none; font-size: 13px; font-weight: 700; border-radius: 4px;">
-                View Product
+                {{ $context === 'abandoned_cart_recovery' ? 'Complete Your Order' : 'View Product' }}
             </a>
         </td>
     </tr>
