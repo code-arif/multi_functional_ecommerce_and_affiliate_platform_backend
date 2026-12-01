@@ -13,6 +13,9 @@ use Modules\Cart\Models\Cart;
 use Modules\Cart\Services\CartService;
 use Modules\Checkout\Events\CheckoutProcessed;
 use Modules\Checkout\Models\CheckoutIdempotencyKey;
+use Modules\Inventory\Services\WarehouseAllocationService;
+use Modules\Inventory\Services\WarehouseStockService;
+use Modules\Inventory\Models\InventoryLog;
 use Modules\Orders\Enums\OrderStatus;
 use Modules\Orders\Enums\PaymentStatus;
 use Modules\Orders\Models\Order;
@@ -32,7 +35,9 @@ class CheckoutService
         private CartService $cartService,
         private PaymentGatewayService $gatewayService,
         private PaymentService $paymentService,
-        private ShippingService $shippingService
+        private ShippingService $shippingService,
+        private WarehouseAllocationService $warehouseAllocationService,
+        private WarehouseStockService $warehouseStockService
     ) {}
 
     /**
@@ -372,8 +377,12 @@ class CheckoutService
 
                 $vendorTotal = round($vendorBaseTotal + $vendorPaymentFee, 2);
 
-                // Build order items + deduct stock atomically + track total_sold
+                // Allocate warehouse & reserve stock atomically + track total_sold
                 $items = [];
+                $reservedLogIds = [];
+                $primaryWarehouseId = null;
+                $vendorOwnerId = $vendorGroup['vendor_id'] > 0 ? $vendorGroup['vendor_id'] : null;
+
                 foreach ($vendorGroup['items'] as $item) {
                     /** @var Product $product */
                     $product = $item->getAttribute('locked_product');
@@ -382,10 +391,43 @@ class CheckoutService
                     $unitPrice = $item->getAttribute('authoritative_unit_price');
                     $lineTotal = $item->getAttribute('authoritative_total');
 
+                    $allocatedWarehouse = null;
+                    if ($variant || $product->manage_stock) {
+                        $allocatedWarehouse = $this->warehouseAllocationService->pickWarehouseForItem(
+                            $vendorOwnerId ?? $product->vendor_id,
+                            $product,
+                            $variant,
+                            $item->quantity,
+                            $shipping
+                        );
+                        $primaryWarehouseId ??= $allocatedWarehouse->id;
+
+                        $this->warehouseStockService->reserveForCheckout(
+                            $allocatedWarehouse,
+                            $product,
+                            $variant,
+                            $item->quantity,
+                            $vendorOwnerId ?? $product->vendor_id,
+                            null,
+                            $user
+                        );
+
+                        $latestLogId = InventoryLog::query()
+                            ->where('product_id', $product->id)
+                            ->where('warehouse_id', $allocatedWarehouse->id)
+                            ->where('type', 'reserved')
+                            ->orderByDesc('id')
+                            ->value('id');
+                        if ($latestLogId) {
+                            $reservedLogIds[] = $latestLogId;
+                        }
+                    }
+
                     $items[] = [
                         'product_id'         => $product->id,
                         'product_variant_id' => $variant?->id,
-                        'vendor_id'          => $vendorGroup['vendor_id'] > 0 ? $vendorGroup['vendor_id'] : null,
+                        'vendor_id'          => $vendorOwnerId,
+                        'warehouse_id'       => $allocatedWarehouse?->id,
                         'product_name'       => $product->name,
                         'product_sku'        => $product->sku,
                         'variant_attributes' => $variant?->attributes ?? null,
@@ -395,19 +437,15 @@ class CheckoutService
                         'subtotal'           => $lineTotal,
                     ];
 
-                    if ($variant) {
-                        $variant->decrement('stock_quantity', $item->quantity);
-                    } elseif ($product->manage_stock) {
-                        $product->decrementStock($item->quantity);
-                    }
-
                     $product->increment('total_sold', $item->quantity);
                 }
 
                 $order = $orderService->placeOrder([
-                    'user_id'                => $user->id,
-                    'vendor_id'              => $vendorGroup['vendor_id'] > 0 ? $vendorGroup['vendor_id'] : null,
-                    'group_id'               => $groupId,
+                    'user_id'                  => $user->id,
+                    'vendor_id'                => $vendorOwnerId,
+                    'warehouse_id'             => $primaryWarehouseId,
+                    'stock_reservation_status' => ! empty($reservedLogIds) ? 'reserved' : 'none',
+                    'group_id'                 => $groupId,
                     'order_number'           => Order::generateOrderNumber(),
                     'status'                 => $initialOrderStatus,
                     'confirmed_at'           => $initialOrderStatus === OrderStatus::Confirmed->value ? now() : null,
@@ -445,6 +483,13 @@ class CheckoutService
                 // Create initial Payment + Transaction record cleanly for COD / deferred gateways
                 if (! $gateway->requires_online_action) {
                     $this->paymentService->initiateCheckoutPayment($order, $gateway, $vendorPaymentFee);
+                }
+
+                if (! empty($reservedLogIds)) {
+                    InventoryLog::whereIn('id', $reservedLogIds)->update([
+                        'reference_type' => Order::class,
+                        'reference_id'   => $order->id,
+                    ]);
                 }
 
                 if ($coupon && $vendorDiscount > 0) {

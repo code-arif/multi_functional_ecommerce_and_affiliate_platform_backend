@@ -47,6 +47,8 @@ class ShipmentController
             ->with([
                 'courier:id,uuid,name,display_name,slug,tracking_url_template',
                 'vendor:id,uuid,shop_name,slug',
+                'warehouse:id,uuid,name,code,city,fulfillment_type',
+                'orderPackage:id,uuid,package_number,status',
                 'order:id,uuid,order_number,status,total_amount',
                 'shippingRate:id,uuid,name,method',
             ])
@@ -93,6 +95,8 @@ class ShipmentController
             'vendor_id'             => !empty($validated['vendor_uuid'])
                 ? Vendor::findByUuidOrFail($validated['vendor_uuid'])->id
                 : $order->vendor_id,
+            'warehouse_uuid'        => $validated['warehouse_uuid'] ?? null,
+            'order_package_uuid'    => $validated['order_package_uuid'] ?? null,
             'courier_id'            => !empty($validated['courier_uuid'])
                 ? Courier::findByUuidOrFail($validated['courier_uuid'])->id
                 : null,
@@ -104,6 +108,9 @@ class ShipmentController
             'method'                => $validated['method'] ?? $order->shipping_method ?? 'standard',
             'weight'                => $validated['weight'] ?? null,
             'shipping_cost'         => $validated['shipping_cost'] ?? $order->shipping_charge ?? 0,
+            'sender_name'           => $validated['sender_name'] ?? null,
+            'sender_phone'          => $validated['sender_phone'] ?? null,
+            'sender_address'        => $validated['sender_address'] ?? null,
             'notes'                 => $validated['notes'] ?? null,
         ];
 
@@ -165,6 +172,8 @@ class ShipmentController
         $shipments = Shipment::with([
                 'courier:id,uuid,name,display_name,slug,tracking_url_template',
                 'vendor:id,uuid,shop_name,slug',
+                'warehouse:id,uuid,name,code,city,fulfillment_type',
+                'orderPackage:id,uuid,package_number,status',
                 'order:id,uuid,order_number,status,total_amount',
                 'shippingRate:id,uuid,name,method',
             ])
@@ -208,6 +217,8 @@ class ShipmentController
 
         $payload = [
             'vendor_id'             => $vendor->id,
+            'warehouse_uuid'        => $validated['warehouse_uuid'] ?? null,
+            'order_package_uuid'    => $validated['order_package_uuid'] ?? null,
             'courier_id'            => !empty($validated['courier_uuid'])
                 ? Courier::findByUuidOrFail($validated['courier_uuid'])->id
                 : null,
@@ -219,6 +230,9 @@ class ShipmentController
             'method'                => $validated['method'] ?? $order->shipping_method ?? 'standard',
             'weight'                => $validated['weight'] ?? null,
             'shipping_cost'         => $validated['shipping_cost'] ?? $order->shipping_charge ?? 0,
+            'sender_name'           => $validated['sender_name'] ?? null,
+            'sender_phone'          => $validated['sender_phone'] ?? null,
+            'sender_address'        => $validated['sender_address'] ?? null,
             'notes'                 => $validated['notes'] ?? null,
         ];
 
@@ -261,6 +275,8 @@ class ShipmentController
         $shipment->load([
             'courier',
             'vendor:id,uuid,shop_name,slug',
+            'warehouse:id,uuid,name,code,city,fulfillment_type',
+            'orderPackage:id,uuid,package_number,status',
             'order:id,uuid,order_number,status,total_amount',
             'shippingRate:id,uuid,name,method',
             'trackingHistories' => fn ($q) => $q->latestFirst(),
@@ -306,6 +322,8 @@ class ShipmentController
         $shipment->load([
             'courier',
             'vendor:id,uuid,shop_name,slug',
+            'warehouse:id,uuid,name,code,city,fulfillment_type',
+            'orderPackage:id,uuid,package_number,status',
             'order:id,uuid,order_number,status,total_amount',
             'shippingRate:id,uuid,name,method',
             'trackingHistories' => fn ($q) => $q->latestFirst(),

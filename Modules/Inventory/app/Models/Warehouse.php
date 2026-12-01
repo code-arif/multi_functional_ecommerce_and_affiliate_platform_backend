@@ -2,22 +2,32 @@
 
 namespace Modules\Inventory\Models;
 
-use Modules\Vendor\Models\Vendor;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Modules\Core\Traits\HasUuid;
+use Modules\Vendor\Models\Vendor;
 
 class Warehouse extends Model
 {
     use HasUuid;
     use HasFactory, SoftDeletes;
 
+    public const TYPE_VENDOR = 'vendor_warehouse';
+    public const TYPE_PLATFORM_HUB = 'platform_hub';
+    public const TYPE_SORTATION_CENTER = 'sortation_center';
+
     protected $fillable = [
         'vendor_id',
         'name',
         'slug',
+        'code',
+        'fulfillment_type',
+        'priority',
+        'cutoff_time',
+        'operating_days',
         'address_line_1',
         'address_line_2',
         'city',
@@ -33,10 +43,12 @@ class Warehouse extends Model
     ];
 
     protected $casts = [
-        'latitude'    => 'decimal:7',
-        'longitude'   => 'decimal:7',
-        'is_active'   => 'boolean',
-        'is_default'  => 'boolean',
+        'priority'       => 'integer',
+        'operating_days' => 'array',
+        'latitude'       => 'decimal:7',
+        'longitude'      => 'decimal:7',
+        'is_active'      => 'boolean',
+        'is_default'     => 'boolean',
     ];
 
     public function vendor(): BelongsTo
@@ -44,7 +56,12 @@ class Warehouse extends Model
         return $this->belongsTo(Vendor::class);
     }
 
-    public function inventoryLogs()
+    public function stocks(): HasMany
+    {
+        return $this->hasMany(WarehouseStock::class);
+    }
+
+    public function inventoryLogs(): HasMany
     {
         return $this->hasMany(InventoryLog::class);
     }
@@ -64,6 +81,12 @@ class Warehouse extends Model
         return $query->where('vendor_id', $vendorId);
     }
 
+    public function scopePlatformHubs($query)
+    {
+        return $query->whereNull('vendor_id')
+            ->orWhereIn('fulfillment_type', [self::TYPE_PLATFORM_HUB, self::TYPE_SORTATION_CENTER]);
+    }
+
     public function getFullAddressAttribute(): string
     {
         $parts = array_filter([
@@ -74,6 +97,7 @@ class Warehouse extends Model
             $this->postal_code,
             $this->country,
         ]);
+
         return implode(', ', $parts);
     }
 }

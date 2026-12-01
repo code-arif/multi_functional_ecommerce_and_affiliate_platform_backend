@@ -14,7 +14,9 @@ class ShipmentResource extends JsonResource
         return [
             'uuid'                  => $this->uuid,
             'order_uuid'            => optional($this->order)?->uuid,
+            'order_package_uuid'    => optional($this->orderPackage)?->uuid,
             'vendor_uuid'           => optional($this->vendor)?->uuid,
+            'warehouse_uuid'        => optional($this->warehouse)?->uuid,
             'courier_uuid'          => optional($this->courier)?->uuid,
             'shipping_rate_uuid'    => optional($this->shippingRate)?->uuid,
             'tracking_number'       => $this->tracking_number,
@@ -37,6 +39,18 @@ class ShipmentResource extends JsonResource
             'shipped_at'            => $this->shipped_at?->toIso8601String(),
             'delivered_at'          => $this->delivered_at?->toIso8601String(),
             'courier'               => new CourierResource($this->whenLoaded('courier')),
+            'warehouse'             => $this->whenLoaded('warehouse', fn () => $this->warehouse ? [
+                'uuid'             => $this->warehouse->uuid,
+                'name'             => $this->warehouse->name,
+                'code'             => $this->warehouse->code,
+                'city'             => $this->warehouse->city,
+                'fulfillment_type' => $this->warehouse->fulfillment_type,
+            ] : null),
+            'order_package'         => $this->whenLoaded('orderPackage', fn () => $this->orderPackage ? [
+                'uuid'           => $this->orderPackage->uuid,
+                'package_number' => $this->orderPackage->package_number,
+                'status'         => $this->orderPackage->status,
+            ] : null),
             'vendor'                => $this->whenLoaded('vendor', fn () => [
                 'uuid'      => $this->vendor->uuid,
                 'shop_name' => $this->vendor->shop_name,

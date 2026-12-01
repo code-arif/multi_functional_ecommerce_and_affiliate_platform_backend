@@ -13,13 +13,17 @@ class Commission extends Model
     use HasUuid;
     protected $fillable = [
         'order_id',
+        'return_request_id',
         'vendor_id',
         'order_total',
         'commission_rate',
         'commission_type',
         'commission_amount',
+        'reversed_amount',
         'status',
         'approved_at',
+        'reversed_at',
+        'reversal_notes',
         'approved_by',
     ];
 
@@ -27,12 +31,19 @@ class Commission extends Model
         'order_total'       => 'decimal:2',
         'commission_rate'   => 'decimal:2',
         'commission_amount' => 'decimal:2',
+        'reversed_amount'   => 'decimal:2',
         'approved_at'       => 'datetime',
+        'reversed_at'       => 'datetime',
     ];
 
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);
+    }
+
+    public function returnRequest(): BelongsTo
+    {
+        return $this->belongsTo(\Modules\Orders\Models\ReturnRequest::class);
     }
 
     public function vendor(): BelongsTo

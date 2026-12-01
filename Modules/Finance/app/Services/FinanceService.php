@@ -2,10 +2,13 @@
 
 namespace Modules\Finance\Services;
 
+use Modules\Finance\Models\CodCollection;
 use Modules\Finance\Models\Commission;
 use Modules\Finance\Models\VendorPayoutRequest;
 use Modules\Finance\Models\VendorSettlement;
 use Modules\Orders\Models\Order;
+use Modules\Orders\Models\ReturnRequest;
+use Modules\Shipping\Models\Shipment;
 use Modules\Vendor\Models\Vendor;
 use Modules\Vendor\Models\VendorWalletTransaction;
 use App\Models\User;
@@ -107,6 +110,195 @@ class FinanceService
 
             return $lockedCommission->fresh();
         });
+    }
+
+    // ─── COD Collection & Financial Reversals (Phase 4) ───────────
+
+    /**
+     * Record a Cash-on-Delivery collection ledger entry when a COD order is delivered.
+     */
+    public function recordCodDelivery(Order $order, ?Shipment $shipment = null): ?CodCollection
+    {
+        if ($order->payment_method !== 'cod') {
+            return null;
+        }
+
+        return DB::transaction(function () use ($order, $shipment) {
+            $shipment ??= $order->shipments()->latest('id')->first();
+            $expected = (float) ($order->total_amount ?? 0);
+
+            return CodCollection::firstOrCreate(
+                ['order_id' => $order->id],
+                [
+                    'vendor_id'             => $order->vendor_id,
+                    'shipment_id'           => $shipment?->id,
+                    'courier_id'            => $shipment?->courier_id,
+                    'expected_amount'       => $expected,
+                    'collected_amount'      => $expected,
+                    'courier_fee'           => 0,
+                    'net_remittable_amount' => $expected,
+                    'settlement_status'     => CodCollection::STATUS_COLLECTED_BY_COURIER,
+                    'collected_at'          => $order->delivered_at ?? now(),
+                ]
+            );
+        }, 3);
+    }
+
+    /**
+     * Mark courier COD cash as remitted to the platform.
+     */
+    public function remitCodToPlatform(CodCollection $cod, array $data = []): CodCollection
+    {
+        return DB::transaction(function () use ($cod, $data) {
+            $locked = CodCollection::whereKey($cod->id)->lockForUpdate()->firstOrFail();
+
+            $collected = isset($data['collected_amount'])
+                ? (float) $data['collected_amount']
+                : (float) $locked->collected_amount;
+            $courierFee = isset($data['courier_fee'])
+                ? max(0, (float) $data['courier_fee'])
+                : (float) $locked->courier_fee;
+            $net = round(max(0, $collected - $courierFee), 2);
+
+            $locked->update([
+                'collected_amount'      => $collected,
+                'courier_fee'           => $courierFee,
+                'net_remittable_amount' => $net,
+                'settlement_status'     => CodCollection::STATUS_REMITTED_TO_PLATFORM,
+                'courier_remitted_at'   => now(),
+                'reference_code'        => $data['reference_code'] ?? $locked->reference_code,
+                'notes'                 => $data['notes'] ?? $locked->notes,
+            ]);
+
+            return $locked->fresh(['order', 'vendor', 'courier']);
+        }, 3);
+    }
+
+    /**
+     * Settle a remitted COD collection to the vendor (and approve pending commission if present).
+     */
+    public function settleCodToVendor(CodCollection $cod): CodCollection
+    {
+        return DB::transaction(function () use ($cod) {
+            $locked = CodCollection::whereKey($cod->id)->lockForUpdate()->firstOrFail();
+
+            $commission = Commission::where('order_id', $locked->order_id)->first();
+            if ($commission && $commission->status === 'pending') {
+                $this->approveCommission($commission);
+            }
+
+            $locked->update([
+                'courier_remitted_at' => $locked->courier_remitted_at ?? now(),
+                'vendor_settled_at'   => now(),
+                'settlement_status'   => CodCollection::STATUS_SETTLED_TO_VENDOR,
+            ]);
+
+            return $locked->fresh(['order', 'vendor', 'courier']);
+        }, 3);
+    }
+
+    public function getCodCollections(array $filters = [])
+    {
+        return CodCollection::with(['order:id,uuid,order_number,total_amount,status', 'vendor:id,uuid,shop_name', 'courier:id,uuid,name,display_name'])
+            ->when(! empty($filters['settlement_status']), fn ($q) => $q->where('settlement_status', $filters['settlement_status']))
+            ->when(! empty($filters['vendor_id']), fn ($q) => $q->where('vendor_id', $filters['vendor_id']))
+            ->when(! empty($filters['search']), function ($q) use ($filters) {
+                $term = trim((string) $filters['search']);
+                $q->where(function ($sub) use ($term) {
+                    $sub->where('reference_code', 'like', "{$term}%")
+                        ->orWhereHas('order', fn ($oq) => $oq->where('order_number', 'like', "{$term}%"));
+                });
+            })
+            ->latest('id')
+            ->paginate(min(max((int) ($filters['per_page'] ?? 20), 1), 100));
+    }
+
+    /**
+     * Reverse or claw back platform commission & vendor wallet balance after a verified return/refund.
+     */
+    public function reverseCommissionForReturn(
+        Order $order,
+        float $refundAmount,
+        ?ReturnRequest $rma = null,
+        ?string $reason = null
+    ): ?Commission {
+        return DB::transaction(function () use ($order, $refundAmount, $rma, $reason) {
+            // Adjust COD collection ledger if one exists
+            $cod = CodCollection::where('order_id', $order->id)->lockForUpdate()->first();
+            if ($cod) {
+                $cod->update([
+                    'net_remittable_amount' => round(max(0, (float) $cod->net_remittable_amount - $refundAmount), 2),
+                    'settlement_status'     => CodCollection::STATUS_REFUND_ADJUSTED,
+                    'notes'                 => trim(($cod->notes ? $cod->notes . ' | ' : '') . "Adjusted by ৳{$refundAmount} for RMA " . ($rma?->rma_number ?? $order->order_number)),
+                ]);
+            }
+
+            $commission = Commission::where('order_id', $order->id)->lockForUpdate()->first();
+            if (! $commission) {
+                return null;
+            }
+
+            $orderTotal = max(0.01, (float) ($commission->order_total ?: $order->total_amount));
+            $ratio = min(1.0, max(0.0, $refundAmount / $orderTotal));
+            $commissionClawback = round((float) $commission->commission_amount * $ratio, 2);
+            $vendorNetClawback = round(max(0, $refundAmount - $commissionClawback), 2);
+            $note = $reason ?: ($rma ? "RMA #{$rma->rma_number} refund adjustment" : "Order #{$order->order_number} refund adjustment");
+
+            if ($commission->status === 'pending') {
+                if ($ratio >= 0.999) {
+                    $commission->update([
+                        'status'            => 'cancelled',
+                        'reversed_amount'   => (float) $commission->commission_amount,
+                        'reversed_at'       => now(),
+                        'return_request_id' => $rma?->id ?? $commission->return_request_id,
+                        'reversal_notes'    => $note,
+                    ]);
+                } else {
+                    $commission->update([
+                        'commission_amount' => round(max(0, (float) $commission->commission_amount - $commissionClawback), 2),
+                        'reversed_amount'   => round((float) $commission->reversed_amount + $commissionClawback, 2),
+                        'reversed_at'       => now(),
+                        'return_request_id' => $rma?->id ?? $commission->return_request_id,
+                        'reversal_notes'    => $note,
+                    ]);
+                }
+
+                return $commission->fresh();
+            }
+
+            if ($commission->status === 'approved' && $vendorNetClawback > 0) {
+                $vendor = Vendor::whereKey($commission->vendor_id)->lockForUpdate()->first();
+                if ($vendor) {
+                    $before = (float) $vendor->wallet_balance;
+                    $after = round($before - $vendorNetClawback, 2);
+
+                    VendorWalletTransaction::create([
+                        'vendor_id'      => $vendor->id,
+                        'type'           => 'refund',
+                        'amount'         => -$vendorNetClawback,
+                        'balance_before' => $before,
+                        'balance_after'  => $after,
+                        'description'    => "Clawback for {$note}",
+                        'reference_type' => $rma ? 'return_request' : 'order',
+                        'reference_id'   => $rma?->id ?? $order->id,
+                        'status'         => 'completed',
+                    ]);
+
+                    $vendor->update([
+                        'wallet_balance' => $after,
+                    ]);
+                }
+
+                $commission->update([
+                    'reversed_amount'   => round((float) $commission->reversed_amount + $commissionClawback, 2),
+                    'reversed_at'       => now(),
+                    'return_request_id' => $rma?->id ?? $commission->return_request_id,
+                    'reversal_notes'    => $note,
+                ]);
+            }
+
+            return $commission->fresh();
+        }, 3);
     }
 
     /**

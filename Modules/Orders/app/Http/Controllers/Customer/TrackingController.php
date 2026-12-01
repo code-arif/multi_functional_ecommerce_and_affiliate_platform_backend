@@ -16,7 +16,15 @@ class TrackingController
      */
     public function trackGuest(string $token): JsonResponse
     {
-        $order = Order::with(['items', 'statusHistories', 'vendor'])
+        $order = Order::with([
+                'items',
+                'packages.warehouse',
+                'shipments.courier',
+                'shipments.warehouse',
+                'shipments.trackingHistories',
+                'statusHistories',
+                'vendor',
+            ])
             ->where('tracking_token', $token)
             ->first();
 

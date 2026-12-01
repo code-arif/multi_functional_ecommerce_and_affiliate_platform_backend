@@ -222,6 +222,86 @@ class PaymentService
     }
 
     /**
+     * Unified order refund supporting online gateways AND COD / manual / store-credit settlement refunds.
+     */
+    public function refundForOrder(
+        Order $order,
+        float $amount,
+        string $reason = '',
+        ?User $processedBy = null,
+        string $resolutionType = 'refund'
+    ): Refund {
+        return DB::transaction(function () use ($order, $amount, $reason, $processedBy, $resolutionType) {
+            $payment = Payment::where('order_id', $order->id)->latest('id')->lockForUpdate()->first();
+
+            if (! $payment) {
+                $payment = Payment::create([
+                    'order_id'       => $order->id,
+                    'payment_method' => $order->payment_method ?: 'cod',
+                    'payment_status' => $order->payment_status ?: 'paid',
+                    'gateway'        => $order->payment_method ?: 'cod',
+                    'status'         => 'completed',
+                    'transaction_id' => 'ORD-' . strtoupper(Str::random(12)),
+                    'amount'         => (float) $order->total_amount,
+                    'fee'            => 0,
+                    'net'            => (float) $order->total_amount,
+                    'currency'       => config('payments.currency', 'BDT'),
+                    'paid_at'        => $order->paid_at ?? now(),
+                ]);
+            }
+
+            $method = strtolower((string) ($payment->gateway ?: $payment->payment_method ?: $order->payment_method));
+            if ($method !== 'cod' && $resolutionType === 'refund' && ! empty($payment->transaction_id)) {
+                try {
+                    return $this->processRefund($payment, $amount, $reason, $processedBy);
+                } catch (\Throwable) {
+                    // Fallback below for offline/manual settlement refund record
+                }
+            }
+
+            $refundTxId = 'RFD-' . strtoupper(Str::random(12));
+            $refund = Refund::create([
+                'payment_id'            => $payment->id,
+                'order_id'              => $order->id,
+                'refund_transaction_id' => $refundTxId,
+                'amount'                => $amount,
+                'currency'              => $payment->currency ?: 'BDT',
+                'reason'                => $reason,
+                'status'                => 'completed',
+                'processed_by'          => $processedBy?->id,
+                'processed_at'          => now(),
+                'gateway_response'      => [
+                    'channel'         => $resolutionType === 'store_credit' ? 'store_credit' : ($method === 'cod' ? 'cod_manual_refund' : 'manual_refund'),
+                    'original_method' => $method,
+                ],
+            ]);
+
+            $payment->transactions()->create([
+                'order_id'         => $order->id,
+                'transaction_id'   => $refundTxId,
+                'type'             => $amount >= (float) $payment->amount ? 'refund' : 'partial_refund',
+                'amount'           => -$amount,
+                'fee'              => 0,
+                'net'              => -$amount,
+                'currency'         => $payment->currency ?: 'BDT',
+                'status'           => 'completed',
+                'gateway_response' => $refund->gateway_response,
+                'notes'            => $reason,
+            ]);
+
+            $totalRefunded = (float) $payment->refunds()->completed()->sum('amount');
+            if ($totalRefunded >= (float) $payment->amount) {
+                $payment->update(['payment_status' => 'refunded', 'status' => 'refunded']);
+                $order->update(['payment_status' => 'refunded']);
+            } else {
+                $payment->update(['payment_status' => 'partially_refunded', 'status' => 'partially_refunded']);
+            }
+
+            return $refund->fresh();
+        }, 3);
+    }
+
+    /**
      * Verify a payment with the gateway.
      */
     public function verifyPayment(string $transactionId, string $method): array

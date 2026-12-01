@@ -37,6 +37,8 @@ class OrderStatsService
             'status_counts'      => $statusCounts,
             'payment_counts'     => $paymentCounts,
             'pending_orders'     => $statusCounts['pending'] ?? 0,
+            'ready_to_ship'      => $statusCounts['ready_to_ship'] ?? 0,
+            'sla_breached'       => (clone $base)->whereNotNull('sla_breached_at')->count(),
             'today_orders'       => (clone $base)->whereDate('created_at', $today)->count(),
             'today_revenue'      => (float) (clone $base)
                 ->whereDate('created_at', $today)

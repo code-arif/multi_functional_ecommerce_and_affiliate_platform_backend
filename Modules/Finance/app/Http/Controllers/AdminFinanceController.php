@@ -3,6 +3,7 @@
 namespace Modules\Finance\Http\Controllers;
 
 use Modules\Finance\Services\FinanceService;
+use Modules\Finance\Models\CodCollection;
 use Modules\Finance\Models\Commission;
 use Modules\Finance\Models\VendorPayoutRequest;
 use Modules\Finance\Models\VendorSettlement;
@@ -125,5 +126,44 @@ class AdminFinanceController
         }
 
         return $this->paginatedResponse(SettlementResource::collection($query->latest()->paginate(20)));
+    }
+
+    // ─── COD Remittance & Settlement ──────────────────────────────
+
+    public function codCollections(Request $request): JsonResponse
+    {
+        $vendorId = $request->vendor_uuid
+            ? \Modules\Vendor\Models\Vendor::findByUuid($request->vendor_uuid)?->id
+            : null;
+
+        $collections = $this->financeService->getCodCollections([
+            'settlement_status' => $request->settlement_status,
+            'vendor_id'         => $vendorId,
+            'search'            => $request->search,
+            'per_page'          => $request->per_page ?? 20,
+        ]);
+
+        return $this->paginatedResponse($collections, 'COD collections retrieved.');
+    }
+
+    public function remitCod(Request $request, CodCollection $codCollection): JsonResponse
+    {
+        $validated = $request->validate([
+            'collected_amount' => 'nullable|numeric|min:0',
+            'courier_fee'      => 'nullable|numeric|min:0',
+            'reference_code'   => 'nullable|string|max:100',
+            'notes'            => 'nullable|string|max:1000',
+        ]);
+
+        $updated = $this->financeService->remitCodToPlatform($codCollection, $validated);
+
+        return $this->successResponse($updated, 'COD remittance marked received by platform.');
+    }
+
+    public function settleCod(CodCollection $codCollection): JsonResponse
+    {
+        $updated = $this->financeService->settleCodToVendor($codCollection);
+
+        return $this->successResponse($updated, 'COD collection settled to vendor.');
     }
 }

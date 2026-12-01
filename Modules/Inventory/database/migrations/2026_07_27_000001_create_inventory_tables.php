@@ -12,7 +12,7 @@ return new class extends Migration
         Schema::create('warehouses', function (Blueprint $table) {
             $table->id();
             $table->uuid('uuid')->unique();
-            $table->unsignedBigInteger('vendor_id');
+            $table->unsignedBigInteger('vendor_id')->nullable()->index();
             $table->string('name', 200);
             $table->string('slug', 200);
             $table->text('address_line_1')->nullable();
@@ -43,10 +43,7 @@ return new class extends Migration
             $table->unsignedBigInteger('variant_id')->nullable()->index();
             $table->unsignedBigInteger('vendor_id')->nullable();
             $table->foreignId('warehouse_id')->nullable()->constrained('warehouses')->nullOnDelete();
-            $table->enum('type', [
-                'adjustment', 'order_placed', 'order_cancelled',
-                'refund', 'transfer_in', 'transfer_out', 'initial', 'return',
-            ])->default('adjustment');
+            $table->string('type', 40)->default('adjustment');
             $table->integer('quantity');  // positive = increase, negative = decrease
             $table->integer('stock_before')->default(0);
             $table->integer('stock_after')->default(0);

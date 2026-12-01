@@ -39,8 +39,13 @@ class CancelRequestService
     /**
      * Admin (or Super Admin) approves / rejects a pending cancellation request.
      */
-    public function review(CancelRequest $cancelRequest, string $status, ?string $response, ?User $actor): CancelRequest
-    {
+    public function review(
+        CancelRequest $cancelRequest,
+        string $status,
+        ?string $response,
+        ?User $actor,
+        string $actorType = 'admin'
+    ): CancelRequest {
         if ($cancelRequest->status !== 'pending') {
             throw new \DomainException('This cancellation request has already been reviewed.');
         }
@@ -61,7 +66,7 @@ class CancelRequestService
                 $cancelRequest->order,
                 'Cancellation approved: ' . ($response ?: $cancelRequest->reason),
                 $actor,
-                'admin'
+                $actorType
             );
         }
 

@@ -2,7 +2,9 @@
 
 namespace Modules\Shipping\Models;
 
+use Modules\Inventory\Models\Warehouse;
 use Modules\Orders\Models\Order;
+use Modules\Orders\Models\OrderPackage;
 use Modules\Vendor\Models\Vendor;
 use Modules\Shipping\Models\Courier;
 use Modules\Shipping\Models\ShippingRate;
@@ -20,7 +22,9 @@ class Shipment extends Model
 
     protected $fillable = [
         'order_id',
+        'order_package_id',
         'vendor_id',
+        'warehouse_id',
         'courier_id',
         'shipping_rate_id',
         'tracking_number',
@@ -172,6 +176,16 @@ class Shipment extends Model
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);
+    }
+
+    public function orderPackage(): BelongsTo
+    {
+        return $this->belongsTo(OrderPackage::class);
+    }
+
+    public function warehouse(): BelongsTo
+    {
+        return $this->belongsTo(Warehouse::class);
     }
 
     public function vendor(): BelongsTo

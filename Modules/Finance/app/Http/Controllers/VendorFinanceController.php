@@ -102,4 +102,21 @@ class VendorFinanceController
         $settlements = $this->financeService->getVendorSettlements($vendor->id);
         return $this->paginatedResponse(SettlementResource::collection($settlements));
     }
+
+    /**
+     * GET /api/v1/vendor/finance/cod-collections
+     */
+    public function codCollections(Request $request): JsonResponse
+    {
+        $vendor = $request->user()->vendor;
+        if (!$vendor) return $this->errorResponse('Not a vendor.', null, 403);
+
+        $collections = $this->financeService->getCodCollections([
+            'vendor_id'         => $vendor->id,
+            'settlement_status' => $request->settlement_status,
+            'per_page'          => $request->per_page ?? 20,
+        ]);
+
+        return $this->paginatedResponse($collections, 'Shop COD collections retrieved.');
+    }
 }

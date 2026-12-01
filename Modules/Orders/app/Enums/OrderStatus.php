@@ -3,45 +3,48 @@
 namespace Modules\Orders\Enums;
 
 /**
- * The single source of truth for order lifecycle.
+ * Single source of truth for Daraz/Amazon-style marketplace order lifecycle.
  *
- * pending → confirmed → processing → shipped → delivered
- *     └→ cancelled   └→ cancelled    └→ cancelled    └→ refunded
+ * pending → confirmed → processing (packing) → ready_to_ship → shipped → out_for_delivery → delivered
+ *     └→ cancelled   └→ cancelled             └→ cancelled     ├→ failed_delivery → returned
+ *                                                               └→ refunded
  */
 enum OrderStatus: string
 {
     case Pending = 'pending';
     case Confirmed = 'confirmed';
     case Processing = 'processing';
+    case ReadyToShip = 'ready_to_ship';
     case Shipped = 'shipped';
+    case OutForDelivery = 'out_for_delivery';
     case Delivered = 'delivered';
+    case FailedDelivery = 'failed_delivery';
+    case Returned = 'returned';
     case Cancelled = 'cancelled';
     case Refunded = 'refunded';
 
     public function label(): string
     {
         return match ($this) {
-            self::Pending => 'Pending',
-            self::Confirmed => 'Confirmed',
-            self::Processing => 'Processing',
-            self::Shipped => 'Shipped',
-            self::Delivered => 'Delivered',
-            self::Cancelled => 'Cancelled',
-            self::Refunded => 'Refunded',
+            self::Pending        => 'Pending',
+            self::Confirmed      => 'Confirmed',
+            self::Processing     => 'Packing / Processing',
+            self::ReadyToShip    => 'Ready to Ship',
+            self::Shipped        => 'Shipped',
+            self::OutForDelivery => 'Out for Delivery',
+            self::Delivered      => 'Delivered',
+            self::FailedDelivery => 'Failed Delivery',
+            self::Returned       => 'Returned',
+            self::Cancelled      => 'Cancelled',
+            self::Refunded       => 'Refunded',
         };
     }
 
-    /**
-     * @return string[] All raw values (for validation rules).
-     */
     public static function values(): array
     {
         return array_column(self::cases(), 'value');
     }
 
-    /**
-     * @return array<string, string> value => label map.
-     */
     public static function labels(): array
     {
         $map = [];
@@ -54,7 +57,7 @@ enum OrderStatus: string
 
     public static function fromValue(?string $value): ?self
     {
-        if (!$value) {
+        if (! $value) {
             return null;
         }
 
@@ -69,13 +72,57 @@ enum OrderStatus: string
     public static function transitionsFor(OrderStatus $from): array
     {
         return match ($from) {
-            self::Pending => [self::Confirmed, self::Processing, self::Cancelled],
-            self::Confirmed => [self::Processing, self::Shipped, self::Cancelled],
-            self::Processing => [self::Shipped, self::Cancelled],
-            self::Shipped => [self::Delivered, self::Refunded],
-            self::Delivered => [self::Refunded],
+            self::Pending => [
+                self::Confirmed,
+                self::Processing,
+                self::ReadyToShip,
+                self::Cancelled,
+            ],
+            self::Confirmed => [
+                self::Processing,
+                self::ReadyToShip,
+                self::Shipped,
+                self::Cancelled,
+            ],
+            self::Processing => [
+                self::ReadyToShip,
+                self::Shipped,
+                self::Cancelled,
+            ],
+            self::ReadyToShip => [
+                self::Shipped,
+                self::OutForDelivery,
+                self::Cancelled,
+            ],
+            self::Shipped => [
+                self::OutForDelivery,
+                self::Delivered,
+                self::FailedDelivery,
+                self::Returned,
+                self::Refunded,
+            ],
+            self::OutForDelivery => [
+                self::Delivered,
+                self::FailedDelivery,
+                self::Returned,
+                self::Refunded,
+            ],
+            self::FailedDelivery => [
+                self::OutForDelivery,
+                self::Shipped,
+                self::Returned,
+                self::Cancelled,
+                self::Refunded,
+            ],
+            self::Delivered => [
+                self::Returned,
+                self::Refunded,
+            ],
+            self::Returned => [
+                self::Refunded,
+            ],
             self::Cancelled => [],
-            self::Refunded => [],
+            self::Refunded  => [],
         };
     }
 
@@ -84,21 +131,11 @@ enum OrderStatus: string
         return $this === $to || in_array($to, self::transitionsFor($this), true);
     }
 
-    /**
-     * Statuses from which an order can still be cancelled.
-     *
-     * @return OrderStatus[]
-     */
     public static function cancelableStatuses(): array
     {
-        return [self::Pending, self::Confirmed, self::Processing];
+        return [self::Pending, self::Confirmed, self::Processing, self::ReadyToShip];
     }
 
-    /**
-     * Statuses from which a *customer* may cancel / request cancellation.
-     *
-     * @return OrderStatus[]
-     */
     public static function customerCancelableStatuses(): array
     {
         return [self::Pending, self::Confirmed];
@@ -114,18 +151,15 @@ enum OrderStatus: string
         return in_array($this, self::customerCancelableStatuses(), true);
     }
 
-    /**
-     * Statuses counted as live revenue (excludes cancelled / refunded).
-     *
-     * @return string[]
-     */
     public static function liveStatusValues(): array
     {
         return [
             self::Pending->value,
             self::Confirmed->value,
             self::Processing->value,
+            self::ReadyToShip->value,
             self::Shipped->value,
+            self::OutForDelivery->value,
             self::Delivered->value,
         ];
     }

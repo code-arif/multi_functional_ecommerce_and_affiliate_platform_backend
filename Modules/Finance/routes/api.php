@@ -16,6 +16,7 @@ Route::middleware(['auth:sanctum', 'vendor', 'banned'])->prefix('vendor/finance'
     Route::post('payouts',         [VendorFinanceController::class, 'requestPayout']);
     Route::get('payouts',          [VendorFinanceController::class, 'payouts']);
     Route::get('settlements',      [VendorFinanceController::class, 'settlements']);
+    Route::get('cod-collections',  [VendorFinanceController::class, 'codCollections']); // DONE
 });
 
 /*
@@ -53,5 +54,13 @@ Route::middleware(['auth:sanctum', 'admin', 'banned'])
                 ->middleware('permission:finance.manage');
             Route::post('settlements/{settlement}/finalize', [AdminFinanceController::class, 'finalizeSettlement'])
                 ->middleware('permission:finance.manage');
+
+            // COD Collections & Remittance
+            Route::get('cod-collections',                            [AdminFinanceController::class, 'codCollections'])
+                ->middleware('permission:finance.view'); // DONE
+            Route::post('cod-collections/{codCollection}/remit',     [AdminFinanceController::class, 'remitCod'])
+                ->middleware('permission:finance.manage'); // DONE
+            Route::post('cod-collections/{codCollection}/settle',    [AdminFinanceController::class, 'settleCod'])
+                ->middleware('permission:finance.manage'); // DONE
         });
     });

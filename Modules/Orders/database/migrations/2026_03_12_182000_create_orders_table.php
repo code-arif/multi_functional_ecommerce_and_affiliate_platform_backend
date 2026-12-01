@@ -25,7 +25,7 @@ return new class extends Migration
             $table->unsignedBigInteger('vendor_id')->nullable()->index();
 
             // Order status
-            $table->enum('status', ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded'])
+            $table->string('status', 50)
                 ->default('pending')
                 ->index();
 

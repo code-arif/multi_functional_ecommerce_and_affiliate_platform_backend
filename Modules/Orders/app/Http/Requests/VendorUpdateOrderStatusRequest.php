@@ -18,9 +18,19 @@ class VendorUpdateOrderStatusRequest extends FormRequest
             'status' => [
                 'required',
                 'string',
-                Rule::in(['confirmed', 'processing', 'shipped', 'delivered', 'cancelled']),
+                Rule::in([
+                    'confirmed',
+                    'processing',
+                    'ready_to_ship',
+                    'shipped',
+                    'out_for_delivery',
+                    'delivered',
+                    'failed_delivery',
+                    'returned',
+                    'cancelled',
+                ]),
             ],
-            'note'   => 'nullable|string|max:500',
+            'note' => 'nullable|string|max:500',
         ];
     }
 }

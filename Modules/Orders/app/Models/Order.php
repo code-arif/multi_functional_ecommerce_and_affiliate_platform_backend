@@ -27,6 +27,8 @@ class Order extends Model
     protected $fillable = [
         'user_id',
         'vendor_id',
+        'warehouse_id',
+        'stock_reservation_status',
         'group_id',
         'order_number',
         'subtotal',
@@ -62,11 +64,20 @@ class Order extends Model
         'guest_email',
         'guest_token',
         'cancel_reason',
+        'cancellation_source',
         'confirmed_at',
+        'confirm_deadline_at',
+        'ship_deadline_at',
+        'sla_breached_at',
         'processed_at',
+        'packed_at',
+        'ready_to_ship_at',
         'paid_at',
         'shipped_at',
+        'out_for_delivery_at',
         'delivered_at',
+        'failed_delivery_at',
+        'returned_at',
         'cancelled_at',
         'refunded_at',
     ];
@@ -84,13 +95,21 @@ class Order extends Model
         'tax_amount'       => 'decimal:2',
         'payment_fee'      => 'decimal:2',
         'total_amount'     => 'decimal:2',
-        'confirmed_at'     => 'datetime',
-        'processed_at'     => 'datetime',
-        'paid_at'          => 'datetime',
-        'shipped_at'       => 'datetime',
-        'delivered_at'     => 'datetime',
-        'cancelled_at'     => 'datetime',
-        'refunded_at'      => 'datetime',
+        'confirmed_at'        => 'datetime',
+        'confirm_deadline_at' => 'datetime',
+        'ship_deadline_at'    => 'datetime',
+        'sla_breached_at'     => 'datetime',
+        'processed_at'        => 'datetime',
+        'packed_at'           => 'datetime',
+        'ready_to_ship_at'    => 'datetime',
+        'paid_at'             => 'datetime',
+        'shipped_at'          => 'datetime',
+        'out_for_delivery_at' => 'datetime',
+        'delivered_at'        => 'datetime',
+        'failed_delivery_at'  => 'datetime',
+        'returned_at'         => 'datetime',
+        'cancelled_at'        => 'datetime',
+        'refunded_at'         => 'datetime',
     ];
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -107,9 +126,19 @@ class Order extends Model
         return $this->belongsTo(Vendor::class);
     }
 
+    public function warehouse(): BelongsTo
+    {
+        return $this->belongsTo(\Modules\Inventory\Models\Warehouse::class);
+    }
+
     public function items(): HasMany
     {
         return $this->hasMany(OrderItem::class);
+    }
+
+    public function packages(): HasMany
+    {
+        return $this->hasMany(OrderPackage::class);
     }
 
     public function statusHistories(): HasMany
@@ -130,6 +159,36 @@ class Order extends Model
     public function invoice(): HasOne
     {
         return $this->hasOne(Invoice::class);
+    }
+
+    public function returnRequests(): HasMany
+    {
+        return $this->hasMany(ReturnRequest::class);
+    }
+
+    public function codCollection(): HasOne
+    {
+        return $this->hasOne(\Modules\Finance\Models\CodCollection::class);
+    }
+
+    public function shipments(): HasMany
+    {
+        return $this->hasMany(\Modules\Shipping\Models\Shipment::class);
+    }
+
+    public function latestShipment(): HasOne
+    {
+        return $this->hasOne(\Modules\Shipping\Models\Shipment::class)->latestOfMany();
+    }
+
+    public function pickupRequests(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    {
+        return $this->belongsToMany(
+            \Modules\Shipping\Models\PickupRequest::class,
+            'pickup_request_orders',
+            'order_id',
+            'pickup_request_id'
+        )->withPivot('order_package_id')->withTimestamps();
     }
 
     /**

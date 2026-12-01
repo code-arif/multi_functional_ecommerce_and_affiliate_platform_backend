@@ -26,6 +26,8 @@ class OrderItem extends Model
         'product_id',
         'product_variant_id',
         'vendor_id',
+        'warehouse_id',
+        'package_id',
         'product_name',
         'product_sku',
         'variant_attributes',
@@ -33,6 +35,10 @@ class OrderItem extends Model
         'unit_price',
         'quantity',
         'subtotal',
+        'fulfillment_status',
+        'packed_quantity',
+        'shipped_quantity',
+        'cancelled_quantity',
     ];
 
     protected $casts = [
@@ -40,6 +46,9 @@ class OrderItem extends Model
         'unit_price'         => 'decimal:2',
         'quantity'           => 'integer',
         'subtotal'           => 'decimal:2',
+        'packed_quantity'    => 'integer',
+        'shipped_quantity'   => 'integer',
+        'cancelled_quantity' => 'integer',
     ];
 
     public function order(): BelongsTo
@@ -60,5 +69,15 @@ class OrderItem extends Model
     public function vendor(): BelongsTo
     {
         return $this->belongsTo(Vendor::class);
+    }
+
+    public function warehouse(): BelongsTo
+    {
+        return $this->belongsTo(\Modules\Inventory\Models\Warehouse::class);
+    }
+
+    public function package(): BelongsTo
+    {
+        return $this->belongsTo(OrderPackage::class, 'package_id');
     }
 }

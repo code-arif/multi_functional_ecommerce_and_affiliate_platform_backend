@@ -31,6 +31,8 @@ class PickupController
         $pickups = PickupRequest::with([
                 'courier:id,uuid,name,display_name,slug',
                 'vendor:id,uuid,shop_name,slug',
+                'warehouse:id,uuid,name,code,city,contact_name,contact_phone',
+                'orders:id,uuid,order_number,status,total_amount',
             ])
             ->where('vendor_id', $vendor->id)
             ->when($request->status && $request->status !== 'all', fn ($q) => $q->where('status', $request->status))
@@ -90,6 +92,8 @@ class PickupController
         $pickups = PickupRequest::with([
                 'vendor:id,uuid,shop_name,slug',
                 'courier:id,uuid,name,display_name,slug',
+                'warehouse:id,uuid,name,code,city,contact_name,contact_phone',
+                'orders:id,uuid,order_number,status,total_amount',
             ])
             ->when($request->status && $request->status !== 'all', fn ($q) => $q->where('status', $request->status))
             ->when($request->vendor_uuid, fn ($q, $v) => $q->where('vendor_id', Vendor::findByUuid($v)?->id ?? 0))
@@ -125,7 +129,7 @@ class PickupController
         ]);
 
         return $this->successResponse(
-            new PickupResource($pickup->fresh(['vendor', 'courier'])),
+            new PickupResource($pickup->fresh(['vendor', 'courier', 'warehouse', 'orders'])),
             'Pickup scheduled.'
         );
     }
@@ -139,15 +143,11 @@ class PickupController
             return $this->errorResponse("Cannot mark pickup as collected from '{$pickup->status}'.", null, 422);
         }
 
-        $pickup->update([
-            'status'       => PickupRequest::STATUS_PICKED_UP,
-            'scheduled_at' => $pickup->scheduled_at ?? now(),
-            'picked_up_at' => now(),
-        ]);
+        $pickup = $this->shippingService->markPickupCollected($pickup);
 
         return $this->successResponse(
-            new PickupResource($pickup->fresh(['vendor', 'courier'])),
-            'Pickup marked as collected.'
+            new PickupResource($pickup),
+            'Pickup marked as collected and shipments updated.'
         );
     }
 }
