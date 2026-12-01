@@ -8,7 +8,12 @@ return [
     |--------------------------------------------------------------------------
     | Only API routes are CORS-enabled. Web routes are not exposed.
     */
-    'paths' => ['api/*', 'sanctum/csrf-cookie'],
+    'paths' => [
+        'api/*',
+        'sanctum/csrf-cookie',
+        'broadcasting/auth',
+        'storage/*',
+    ],
 
     /*
     |--------------------------------------------------------------------------
@@ -26,6 +31,7 @@ return [
     'allowed_origins' => array_filter([
         env('FRONTEND_URL', 'http://localhost:3000'),
         env('ADMIN_URL',    'http://localhost:3001'),
+        env('VENDOR_URL',   'http://localhost:3003'),
         'http://localhost:3000',
         'http://localhost:3001',
         'http://localhost:3002',
@@ -37,12 +43,14 @@ return [
         'http://localhost:5174',
         'http://127.0.0.1:3000',
         'http://127.0.0.1:3001',
+        'http://127.0.0.1:3003',
         'http://127.0.0.1:5173',
     ]),
 
-    'allowed_origins_patterns' => [
-        '#^https?://(localhost|127\.0\.0\.1)(:\d+)?$#',
-    ],
+    'allowed_origins_patterns' => array_filter([
+        '#^https?://(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$#',
+        env('APP_ENV', 'production') === 'local' ? '#^https?://[a-z0-9-]+\.test(:\d+)?$#' : null,
+    ]),
 
     /*
     |--------------------------------------------------------------------------
