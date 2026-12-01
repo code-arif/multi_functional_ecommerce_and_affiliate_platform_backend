@@ -1,8 +1,16 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-use Modules\Payments\Http\Controllers\PaymentController;
+use Modules\Payments\Http\Controllers\AdminPaymentGatewayController;
 use Modules\Payments\Http\Controllers\AdminRefundController;
+use Modules\Payments\Http\Controllers\PaymentController;
+
+/*
+|--------------------------------------------------------------------------
+| Public Payment Routes
+|--------------------------------------------------------------------------
+*/
+Route::get('payments/gateways', [PaymentController::class, 'gateways']); // DONE
 
 /*
 |--------------------------------------------------------------------------
@@ -24,12 +32,28 @@ Route::middleware(['auth:sanctum', 'banned'])->group(function () {
 
 /*
 |--------------------------------------------------------------------------
-| Admin Payment Routes
+| Admin Payment & Gateway Management Routes
 |--------------------------------------------------------------------------
 */
 Route::middleware(['auth:sanctum', 'admin', 'banned'])
     ->prefix('admin')
     ->group(function () {
+
+        // Admin Gateway Registry (/settings/payment)
+        Route::prefix('payments/gateways')->group(function () {
+            Route::get('/',                   [AdminPaymentGatewayController::class, 'index'])->middleware('permission:settings.view');       // DONE
+            Route::get('trashed',             [AdminPaymentGatewayController::class, 'trashed'])->middleware('permission:settings.view');     // DONE
+            Route::post('/',                  [AdminPaymentGatewayController::class, 'store'])->middleware('permission:settings.manage');     // DONE
+            Route::post('reorder',            [AdminPaymentGatewayController::class, 'reorder'])->middleware('permission:settings.manage');   // DONE
+            Route::get('{gateway}',           [AdminPaymentGatewayController::class, 'show'])->middleware('permission:settings.view');        // DONE
+            Route::put('{gateway}',           [AdminPaymentGatewayController::class, 'update'])->middleware('permission:settings.manage');    // DONE
+            Route::patch('{gateway}/toggle',  [AdminPaymentGatewayController::class, 'toggle'])->middleware('permission:settings.manage');    // DONE
+            Route::post('{gateway}/restore',  [AdminPaymentGatewayController::class, 'restore'])->middleware('permission:settings.manage');   // DONE
+            Route::delete('{gateway}',        [AdminPaymentGatewayController::class, 'destroy'])->middleware('permission:settings.manage');   // DONE
+        });
+
+        Route::get('payments/transactions', [AdminPaymentGatewayController::class, 'transactions'])
+            ->middleware('permission:payments.view');
 
         Route::post('payments/{payment}/refund', [AdminRefundController::class, 'refund'])
             ->middleware('permission:payments.refund');

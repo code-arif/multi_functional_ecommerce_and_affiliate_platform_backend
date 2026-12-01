@@ -6,6 +6,7 @@ use Illuminate\Database\Seeder;
 use Modules\Catalog\Database\Seeders\BrandSeeder as CatalogBrandSeeder;
 use Modules\Catalog\Database\Seeders\CategorySeeder;
 use Modules\Orders\Database\Seeders\OrdersDatabaseSeeder;
+use Modules\Payments\Models\PaymentGateway;
 use Modules\Product\Database\Seeders\ProductDatabaseSeeder;
 use Modules\RBAC\Database\Seeders\RBACSeeder;
 use Modules\Vendor\Database\Seeders\VendorDatabaseSeeder;
@@ -22,5 +23,7 @@ class DatabaseSeeder extends Seeder
             ProductDatabaseSeeder::class,
             OrdersDatabaseSeeder::class,
         ]);
+
+        PaymentGateway::seedDefaults();
     }
 }

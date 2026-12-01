@@ -202,4 +202,100 @@ class CheckoutApiTest extends TestCase
 
         $response->assertStatus(400);
     }
+
+    /** @test */
+    public function checkout_with_saved_address_uuid_snapshots_address_line1_and_creates_cod_payment(): void
+    {
+        $address = \Modules\Auth\Models\Address::create([
+            'user_id'        => $this->user->id,
+            'label'          => 'home',
+            'recipient_name' => 'Test Recipient',
+            'phone'          => '01712345678',
+            'address_line1'  => 'Road 11, House 42',
+            'city'           => 'Dhaka',
+            'country'        => 'Bangladesh',
+            'is_default'     => true,
+        ]);
+
+        $response = $this->actingAs($this->user, 'sanctum')
+            ->postJson('/api/v1/checkout', [
+                'address_uuid'   => $address->uuid,
+                'payment_method' => 'cod',
+            ]);
+
+        $response->assertCreated()
+            ->assertJsonPath('data.payment_method', 'cod')
+            ->assertJsonPath('data.payment_status', 'pending');
+
+        $order = \Modules\Orders\Models\Order::first();
+        $this->assertNotNull($order);
+        $this->assertEquals('Test Recipient', $order->shipping_name);
+        $this->assertEquals('01712345678', $order->shipping_phone);
+        $this->assertEquals('Road 11, House 42', $order->shipping_address_line1);
+
+        $this->assertDatabaseHas('payments', [
+            'order_id'       => $order->id,
+            'gateway'        => 'cod',
+            'payment_method' => 'cod',
+            'payment_status' => 'pending',
+        ]);
+        $this->assertEquals(2, $this->product->fresh()->total_sold);
+    }
+
+    /** @test */
+    public function checkout_idempotency_key_replays_response_without_duplicate_order_or_double_stock_deduction(): void
+    {
+        $initialStock = $this->product->stock_quantity;
+        $key = 'chk-replay-test-123';
+
+        $first = $this->actingAs($this->user, 'sanctum')
+            ->withHeader('Idempotency-Key', $key)
+            ->postJson('/api/v1/checkout', [
+                'shipping_address' => '123 Test St',
+                'payment_method'   => 'cod',
+            ]);
+
+        $first->assertCreated();
+        $firstOrderNumber = $first->json('data.orders.0.order_number');
+
+        $second = $this->actingAs($this->user, 'sanctum')
+            ->withHeader('Idempotency-Key', $key)
+            ->postJson('/api/v1/checkout', [
+                'shipping_address' => '123 Test St',
+                'payment_method'   => 'cod',
+            ]);
+
+        $second->assertOk()
+            ->assertJsonPath('data.idempotent_replay', true)
+            ->assertJsonPath('data.orders.0.order_number', $firstOrderNumber);
+
+        $this->assertEquals(1, \Modules\Orders\Models\Order::count());
+        $this->assertEquals($initialStock - 2, $this->product->fresh()->stock_quantity);
+    }
+
+    /** @test */
+    public function checkout_rejects_disabled_payment_gateway_and_enforces_cod_limits(): void
+    {
+        // Stripe is disabled by default
+        $disabledRes = $this->actingAs($this->user, 'sanctum')
+            ->postJson('/api/v1/checkout', [
+                'shipping_address' => '123 Test St',
+                'payment_method'   => 'stripe',
+            ]);
+        $disabledRes->assertStatus(422);
+
+        // Enforce low COD maximum limit via gateway config
+        app(\Modules\Payments\Services\PaymentGatewayService::class)->ensureDefaultsSeeded();
+        \Modules\Payments\Models\PaymentGateway::where('code', 'cod')->update([
+            'max_order_amount' => 50.00,
+        ]);
+        \Illuminate\Support\Facades\Cache::forget(\Modules\Payments\Models\PaymentGateway::CACHE_KEY_PUBLIC);
+
+        $overLimitRes = $this->actingAs($this->user, 'sanctum')
+            ->postJson('/api/v1/checkout', [
+                'shipping_address' => '123 Test St',
+                'payment_method'   => 'cod',
+            ]);
+        $overLimitRes->assertStatus(422);
+    }
 }

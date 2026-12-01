@@ -2,6 +2,7 @@
 
 namespace Modules\Payments\Http\Controllers;
 
+use Modules\Payments\Services\PaymentGatewayService;
 use Modules\Payments\Services\PaymentService;
 use Modules\Payments\Http\Resources\PaymentResource;
 use Modules\Payments\Http\Resources\TransactionResource;
@@ -13,7 +14,24 @@ class PaymentController
 {
     use ApiResponse;
 
-    public function __construct(private PaymentService $paymentService) {}
+    public function __construct(
+        private PaymentService $paymentService,
+        private PaymentGatewayService $gatewayService
+    ) {}
+
+    /**
+     * GET /api/v1/payments/gateways
+     * Public active payment gateways list for storefront checkout.
+     */
+    public function gateways(Request $request): JsonResponse
+    {
+        $amount = $request->has('amount') ? (float) $request->query('amount') : null;
+        $currency = $request->query('currency');
+
+        $gateways = $this->gatewayService->getPublicGateways($amount, $currency);
+
+        return $this->successResponse($gateways);
+    }
 
     /**
      * POST /api/v1/payments/process
@@ -23,8 +41,8 @@ class PaymentController
     {
         $validated = $request->validate([
             'order_uuid'     => 'required|exists:orders,uuid',
-            'payment_method' => 'required|string|in:cod,stripe',
-            'token'          => 'required_if:payment_method,stripe|string',
+            'payment_method' => 'required|string|max:50',
+            'token'          => 'nullable|string',
         ]);
 
         $order = \Modules\Orders\Models\Order::where('uuid', $validated['order_uuid'])

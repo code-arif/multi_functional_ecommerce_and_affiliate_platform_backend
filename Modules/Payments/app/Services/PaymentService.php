@@ -3,6 +3,7 @@
 namespace Modules\Payments\Services;
 
 use Modules\Payments\Models\Payment;
+use Modules\Payments\Models\PaymentGateway;
 use Modules\Payments\Models\Transaction;
 use Modules\Payments\Models\Refund;
 use Modules\Payments\Models\PaymentMethod;
@@ -10,12 +11,13 @@ use Modules\Orders\Models\Order;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 class PaymentService
 {
     protected array $gateways = [];
 
-    public function __construct()
+    public function __construct(private PaymentGatewayService $gatewayService)
     {
         $this->gateways = [
             'cod'    => app(CodGateway::class),
@@ -24,44 +26,124 @@ class PaymentService
     }
 
     /**
+     * Create an initial pending Payment + Transaction ledger row during checkout
+     * for offline / deferred methods such as COD or Direct Bank Transfer.
+     */
+    public function initiateCheckoutPayment(Order $order, PaymentGateway $gateway, float $gatewayFee = 0): Payment
+    {
+        $existing = Payment::where('order_id', $order->id)->first();
+        if ($existing) {
+            return $existing;
+        }
+
+        $transactionId = strtoupper($gateway->code) . '-' . strtoupper(Str::random(12));
+        $currency = config('ecommerce.currency', 'BDT');
+        $amount = (float) $order->total_amount;
+        $net = max(0, round($amount - $gatewayFee, 2));
+
+        $gatewayResponse = [
+            'success'        => true,
+            'status'         => 'pending',
+            'driver'         => $gateway->driver,
+            'transaction_id' => $transactionId,
+            'message'        => $gateway->requires_online_action
+                ? "Awaiting online payment confirmation via {$gateway->name}."
+                : ($gateway->code === 'cod'
+                    ? 'Cash on delivery order placed.'
+                    : "Awaiting manual verification for {$gateway->name}."),
+        ];
+
+        $payment = Payment::create([
+            'order_id'         => $order->id,
+            'payment_method'   => $gateway->code,
+            'payment_status'   => 'pending',
+            'transaction_id'   => $transactionId,
+            'gateway'          => $gateway->code,
+            'status'           => 'pending',
+            'amount'           => $amount,
+            'fee'              => $gatewayFee,
+            'net'              => $net,
+            'currency'         => $currency,
+            'gateway_response' => $gatewayResponse,
+            'paid_at'          => null,
+        ]);
+
+        $payment->transactions()->create([
+            'order_id'         => $order->id,
+            'transaction_id'   => $transactionId,
+            'type'             => 'payment',
+            'amount'           => $amount,
+            'fee'              => $gatewayFee,
+            'net'              => $net,
+            'currency'         => $currency,
+            'status'           => 'pending',
+            'gateway_response' => $gatewayResponse,
+            'notes'            => "Initialized via checkout ({$gateway->name}).",
+        ]);
+
+        return $payment;
+    }
+
+    /**
      * Process a payment for an order.
      */
     public function processPayment(Order $order, string $method, array $data = []): Payment
     {
-        $gateway = $this->resolveGateway($method);
+        $orderTotal = (float) ($order->total_amount ?? $order->total ?? 0);
+
+        $gatewayConfig = $this->gatewayService->resolveActiveGatewayOrFail(
+            $method,
+            $orderTotal,
+            config('ecommerce.currency', 'BDT')
+        );
+
+        if (! $gatewayConfig->requires_online_action && ! isset($this->gateways[$gatewayConfig->driver])) {
+            return DB::transaction(fn () => $this->initiateCheckoutPayment(
+                $order,
+                $gatewayConfig,
+                (float) ($order->payment_fee ?? 0)
+            ));
+        }
+
+        $gateway = $this->resolveGateway($gatewayConfig->driver);
 
         $result = $gateway->charge(array_merge($data, [
-            'amount'   => $order->total,
+            'amount'   => $orderTotal,
             'currency' => config('ecommerce.currency', 'BDT'),
             'order_id' => $order->id,
         ]));
 
-        return DB::transaction(function () use ($order, $method, $data, $result) {
-            $status = $result['status'] === 'completed' ? 'completed' : 'pending';
+        return DB::transaction(function () use ($order, $method, $gatewayConfig, $result, $orderTotal) {
+            $status = ($result['status'] ?? 'pending') === 'completed' ? 'completed' : 'pending';
+            $fee = (float) ($result['fee'] ?? $order->payment_fee ?? 0);
+            $amount = $orderTotal;
+            $net = max(0, round($amount - $fee, 2));
 
             $payment = Payment::create([
-                'order_id'        => $order->id,
-                'payment_method'  => $method,
-                'payment_status'  => $status,
-                'transaction_id'  => $result['transaction_id'] ?? null,
-                'gateway'         => $method,
-                'status'          => $status,
-                'amount'          => $order->total,
-                'currency'        => config('ecommerce.currency', 'BDT'),
+                'order_id'         => $order->id,
+                'payment_method'   => $gatewayConfig->code,
+                'payment_status'   => $status === 'completed' ? 'paid' : 'pending',
+                'transaction_id'   => $result['transaction_id'] ?? null,
+                'gateway'          => $gatewayConfig->code,
+                'status'           => $status,
+                'amount'           => $amount,
+                'fee'              => $fee,
+                'net'              => $net,
+                'currency'         => config('ecommerce.currency', 'BDT'),
                 'gateway_response' => $result,
-                'paid_at'         => $status === 'completed' ? now() : null,
+                'paid_at'          => $status === 'completed' ? now() : null,
             ]);
 
             // Log transaction
             $payment->transactions()->create([
-                'order_id'       => $order->id,
-                'transaction_id' => $result['transaction_id'] ?? null,
-                'type'           => 'payment',
-                'amount'         => $order->total,
-                'fee'            => $result['fee'] ?? 0,
-                'net'            => $order->total - ($result['fee'] ?? 0),
-                'currency'       => config('ecommerce.currency', 'BDT'),
-                'status'         => $status,
+                'order_id'         => $order->id,
+                'transaction_id'   => $result['transaction_id'] ?? null,
+                'type'             => 'payment',
+                'amount'           => $amount,
+                'fee'              => $fee,
+                'net'              => $net,
+                'currency'         => config('ecommerce.currency', 'BDT'),
+                'status'           => $status,
                 'gateway_response' => $result,
             ]);
 

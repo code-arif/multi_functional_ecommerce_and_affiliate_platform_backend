@@ -14,6 +14,7 @@ class Address extends Model
         'label',
         'recipient_name',
         'phone',
+        'email',
         'address_line1',
         'address_line2',
         'city',
@@ -34,5 +35,17 @@ class Address extends Model
     public function user()
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function getFullAddressAttribute(): string
+    {
+        return implode(', ', array_filter([
+            $this->address_line1,
+            $this->address_line2,
+            $this->city,
+            $this->state,
+            $this->postal_code,
+            $this->country,
+        ]));
     }
 }

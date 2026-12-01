@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
+use Modules\Auth\Models\Address;
 use Modules\Cart\Models\Cart;
 use Modules\Cart\Models\Wishlist;
 use Modules\Core\Traits\HasUuid;

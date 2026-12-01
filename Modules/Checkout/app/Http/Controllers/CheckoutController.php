@@ -2,12 +2,13 @@
 
 namespace Modules\Checkout\Http\Controllers;
 
-use Modules\Checkout\Services\CheckoutService;
-use Modules\Checkout\Http\Requests\CheckoutRequest;
-use Modules\Cart\Services\CartService;
-use Modules\Core\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use InvalidArgumentException;
+use Modules\Cart\Services\CartService;
+use Modules\Checkout\Http\Requests\CheckoutRequest;
+use Modules\Checkout\Services\CheckoutService;
+use Modules\Core\Traits\ApiResponse;
 
 class CheckoutController
 {
@@ -20,7 +21,7 @@ class CheckoutController
 
     /**
      * POST /api/v1/checkout/preview
-     * Get order preview/summary before placing order.
+     * Get authoritative order preview/summary before placing order.
      */
     public function preview(Request $request): JsonResponse
     {
@@ -33,7 +34,7 @@ class CheckoutController
         $preview = $this->checkoutService->preview(
             $cart,
             $request->user(),
-            $request->only(['address_uuid', 'shipping_address', 'shipping_method'])
+            $request->only(['address_uuid', 'shipping_address', 'shipping_method', 'shipping_rate_uuid', 'payment_method'])
         );
 
         return $this->successResponse($preview, 'Order preview generated.');
@@ -41,7 +42,7 @@ class CheckoutController
 
     /**
      * POST /api/v1/checkout
-     * Place an order (process checkout).
+     * Place an order (process checkout with idempotency support).
      */
     public function process(CheckoutRequest $request): JsonResponse
     {
@@ -51,23 +52,29 @@ class CheckoutController
             return $this->errorResponse('Your cart is empty.', null, 400);
         }
 
-        $orders = $this->checkoutService->processCheckout(
-            $cart,
-            $request->user(),
-            $request->validated()
-        );
+        $idempotencyKey = $request->header('Idempotency-Key')
+            ?? $request->header('X-Idempotency-Key')
+            ?? $request->validated('idempotency_key');
 
-        return $this->createdResponse([
-            'orders'         => collect($orders)->map(fn($o) => [
-                'order_number'  => $o->order_number,
-                'group_id'      => $o->group_id,
-                'total'         => $o->total_amount,
-                'tracking_token' => $o->tracking_token,
-            ]),
-            'message' => count($orders) > 1
-                ? count($orders) . ' orders placed successfully.'
-                : 'Order placed successfully.',
-        ]);
+        try {
+            $result = $this->checkoutService->processCheckoutWithIdempotency(
+                $cart,
+                $request->user(),
+                $request->validated(),
+                $idempotencyKey
+            );
+        } catch (InvalidArgumentException $e) {
+            return $this->errorResponse($e->getMessage(), null, 422);
+        }
+
+        if (! empty($result['replayed'])) {
+            return $this->successResponse(
+                $result['payload'],
+                $result['payload']['message'] ?? 'Order already processed.'
+            );
+        }
+
+        return $this->createdResponse($result['payload']);
     }
 
     /**
@@ -82,7 +89,8 @@ class CheckoutController
             return $this->errorResponse('Your cart is empty.', null, 400);
         }
 
-        $options = $this->checkoutService->getShippingOptions($cart);
+        $address = $request->only(['country', 'state', 'city']);
+        $options = $this->checkoutService->getShippingOptions($cart, $address);
 
         return $this->successResponse($options);
     }
@@ -99,6 +107,7 @@ class CheckoutController
 
         $cost = collect($options)->sum(function ($group) use ($method) {
             $matched = collect($group['methods'])->firstWhere('id', $method) ?? $group['methods'][0] ?? null;
+
             return $matched['cost'] ?? 0;
         });
 
@@ -127,8 +136,8 @@ class CheckoutController
         );
 
         return $this->successResponse([
-            'subtotal'  => $cart->subtotal,
-            'tax_rate'  => $this->getTaxRateForCountry($validated['country'] ?? ''),
+            'subtotal'   => $cart->subtotal,
+            'tax_rate'   => $this->getTaxRateForCountry($validated['country'] ?? ''),
             'tax_amount' => $taxAmount,
         ]);
     }
@@ -144,6 +153,7 @@ class CheckoutController
             'UK'         => 0.20,
             'GB'         => 0.20,
         ];
+
         return $rates[$country ?? ''] ?? 0.0;
     }
 }

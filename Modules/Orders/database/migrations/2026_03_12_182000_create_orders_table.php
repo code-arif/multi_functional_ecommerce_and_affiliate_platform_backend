@@ -42,8 +42,9 @@ return new class extends Migration
             $table->string('coupon_code')->nullable();
 
             // Payment
-            $table->enum('payment_method', ['cod', 'bkash', 'nagad', 'sslcommerz', 'card'])->default('cod');
+            $table->string('payment_method', 50)->default('cod');
             $table->enum('payment_status', ['pending', 'paid', 'failed', 'refunded'])->default('pending')->index();
+            $table->decimal('payment_fee', 12, 2)->default(0);
             $table->string('shipping_method', 50)->nullable();
 
             // Shipping address (structured snapshot at order time)
@@ -69,6 +70,7 @@ return new class extends Migration
             $table->string('tracking_number')->nullable();
             $table->string('shipping_carrier')->nullable();
             $table->string('tracking_token', 64)->nullable()->unique();
+            $table->string('idempotency_key', 120)->nullable()->index();
 
             // Guest identification
             $table->string('guest_email')->nullable();

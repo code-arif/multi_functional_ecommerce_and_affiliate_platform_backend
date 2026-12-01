@@ -18,13 +18,18 @@ class Payment extends Model
         'status',
         'transaction_id',
         'amount',
+        'fee',
+        'net',
         'currency',
         'gateway_response',
+        'payment_method_details',
         'paid_at',
     ];
 
     protected $casts = [
         'amount'           => 'decimal:2',
+        'fee'              => 'decimal:2',
+        'net'              => 'decimal:2',
         'gateway_response' => 'array',
         'paid_at'          => 'datetime',
     ];

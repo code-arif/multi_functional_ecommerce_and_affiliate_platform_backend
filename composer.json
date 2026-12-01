@@ -44,6 +44,7 @@
             "Modules\\Checkout\\": "Modules/Checkout/app/",
             "Modules\\Orders\\": "Modules/Orders/app/",
             "Modules\\Payments\\": "Modules/Payments/app/",
+            "Modules\\Payments\\Database\\Seeders\\": "Modules/Payments/database/seeders/",
             "Modules\\Finance\\": "Modules/Finance/app/",
             "Modules\\Shipping\\": "Modules/Shipping/app/",
             "Modules\\Reviews\\": "Modules/Reviews/app/",
