@@ -19,6 +19,7 @@ Route::middleware(['auth:sanctum', 'admin', 'banned'])->prefix('admin')->group(f
     Route::post('products/upload-image', [ProductController::class, 'uploadImage'])->middleware('permission:products.create'); // DONE: Upload product image/thumbnail (ProductFormPage)
     Route::post('products/upload-video', [ProductController::class, 'uploadVideo'])->middleware('permission:products.create'); // DONE: Upload product video/poster (ProductFormPage)
     Route::post('products/import', [ProductController::class, 'import'])->middleware('permission:products.create,products.manage'); // Bulk import — rows always created as drafts for review
+    Route::post('products/submit-for-review', [ProductController::class, 'bulkSubmitForReview'])->middleware('permission:products.edit,products.approve'); // Bulk queue drafts for review
     Route::get('products/{product:uuid}', [ProductController::class, 'show'])->middleware('permission:products.view'); // DONE: Admin product details (ProductDetail, ProductFormPage)
     Route::put('products/{product:uuid}', [ProductController::class, 'update'])->middleware('permission:products.edit'); // DONE: Admin update product (ProductFormPage)
     Route::patch('products/{product:uuid}/status', [ProductController::class, 'updateStatus'])->middleware('permission:products.edit'); // DONE: Admin quick status update (ProductsPage)

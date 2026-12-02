@@ -274,6 +274,56 @@ class ProductModerationWorkflowTest extends TestCase
         $this->assertContains($product->id, Product::active()->pluck('id')->all());
     }
 
+    public function test_admin_bulk_submit_queues_eligible_drafts_and_reports_partial_failures(): void
+    {
+        $ready = $this->withImage($this->makeProduct(['name' => 'Ready Import', 'status' => Product::STATUS_DRAFT]));
+        $noImage = $this->makeProduct(['name' => 'No Image Import', 'status' => Product::STATUS_DRAFT]);
+        $live = $this->withImage($this->makeProduct(['name' => 'Already Live', 'status' => Product::STATUS_ACTIVE]));
+        $unknownUuid = (string) Str::uuid();
+
+        $response = $this->actingAs($this->admin, 'sanctum')
+            ->postJson('/api/v1/admin/products/submit-for-review', [
+                'uuids' => [$ready->uuid, $noImage->uuid, $live->uuid, $unknownUuid],
+            ]);
+
+        $response->assertOk()
+            ->assertJsonPath('data.submitted', 1)
+            ->assertJsonPath('data.skipped', 3);
+
+        $this->assertSame(Product::STATUS_PENDING_REVIEW, $ready->fresh()->status);
+        $this->assertNotNull($ready->fresh()->submitted_at);
+
+        // The incomplete row is untouched, not half-submitted.
+        $this->assertSame(Product::STATUS_DRAFT, $noImage->fresh()->status);
+        $this->assertNull($noImage->fresh()->submitted_at);
+
+        // The live row is left alone rather than demoted or re-queued.
+        $this->assertSame(Product::STATUS_ACTIVE, $live->fresh()->status);
+
+        $results = collect($response->json('data.results'))->keyBy('uuid');
+
+        $this->assertTrue($results[$ready->uuid]['submitted']);
+        $this->assertStringContainsString('image', strtolower($results[$noImage->uuid]['message']));
+        $this->assertStringContainsString('already active', strtolower($results[$live->uuid]['message']));
+        $this->assertSame('Product not found.', $results[$unknownUuid]['message']);
+
+        // Queued is not live: the batch still has to be approved.
+        $this->assertNotContains($ready->id, Product::active()->pluck('id')->all());
+
+        $this->assertDatabaseHas('product_moderation_events', [
+            'product_id' => $ready->id,
+            'to_status' => Product::STATUS_PENDING_REVIEW,
+            'actor_id' => $this->admin->id,
+        ]);
+    }
+
+    public function test_bulk_submit_rejects_an_empty_selection(): void
+    {
+        $this->actingAs($this->admin, 'sanctum')
+            ->postJson('/api/v1/admin/products/submit-for-review', ['uuids' => []])
+            ->assertStatus(422);
+    }
+
     public function test_vendor_product_list_exposes_the_rejection_reason(): void
     {
         $reason = 'Thumbnail is too dark and the description is missing the lamp dimensions.';

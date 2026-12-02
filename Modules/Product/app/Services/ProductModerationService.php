@@ -8,6 +8,7 @@ use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 use Modules\Product\Models\Product;
 use Modules\Product\Models\ProductModerationEvent;
+use Throwable;
 
 /**
  * Single source of truth for the product moderation state machine.
@@ -218,6 +219,64 @@ class ProductModerationService
      *
      * @return array<string, string> field => message
      */
+    /**
+     * Queue a batch of listings for review. Every product is evaluated on its own
+     * so one incomplete or ineligible row never blocks the rest of the batch.
+     *
+     * @param  iterable<Product>  $products
+     * @return array<int, array{uuid: string, name: ?string, submitted: bool, status: ?string, message: string}>
+     */
+    public function bulkSubmitForReview(iterable $products, User $actor): array
+    {
+        $results = [];
+
+        // Bulk submit only queues listings waiting for a first decision. A live or
+        // already-queued product is never pulled back into review in bulk, even
+        // though a targeted content edit could legally send it there.
+        $eligible = [self::DRAFT, self::REJECTED];
+
+        foreach ($products as $product) {
+            $result = fn (bool $submitted, string $message) => [
+                'uuid' => $product->uuid,
+                'name' => $product->name,
+                'submitted' => $submitted,
+                'status' => $product->status,
+                'message' => $message,
+            ];
+
+            if (! in_array($product->status, $eligible, true)
+                || ! $this->canTransition($product->status, self::PENDING_REVIEW)) {
+                $results[] = $result(false, "Already {$product->status} — nothing to submit.");
+
+                continue;
+            }
+
+            $missing = $this->missingRequirements($product);
+
+            if ($missing !== []) {
+                $results[] = $result(false, 'Not submitted: '.implode(' ', $missing));
+
+                continue;
+            }
+
+            try {
+                $this->transition($product, self::PENDING_REVIEW, $actor, 'admin', 'Bulk submitted for review.');
+
+                $results[] = [
+                    'uuid' => $product->uuid,
+                    'name' => $product->name,
+                    'submitted' => true,
+                    'status' => $product->fresh()->status,
+                    'message' => 'Submitted for review.',
+                ];
+            } catch (Throwable $e) {
+                $results[] = $result(false, $e->getMessage());
+            }
+        }
+
+        return $results;
+    }
+
     public function missingRequirements(Product $product): array
     {
         $missing = [];

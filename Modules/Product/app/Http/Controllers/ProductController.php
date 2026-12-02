@@ -244,6 +244,7 @@ class ProductController extends Controller
         $skipped = 0;
         $errors = [];
         $seenSkus = [];
+        $uuids = [];
 
         foreach ($validated['products'] as $index => $row) {
             $sku = trim((string) ($row['sku'] ?? ''));
@@ -255,7 +256,7 @@ class ProductController extends Controller
             }
 
             try {
-                $this->productService->createProduct([
+                $product = $this->productService->createProduct([
                     'name' => $row['name'],
                     'sku' => $sku !== '' ? $sku : null,
                     'type' => $row['type'] ?? 'simple',
@@ -273,6 +274,7 @@ class ProductController extends Controller
                 ]);
 
                 $seenSkus[$sku] = true;
+                $uuids[] = $product->uuid;
                 $created++;
             } catch (Throwable $e) {
                 $errors[] = ['row' => $index + 1, 'message' => $e->getMessage()];
@@ -283,7 +285,46 @@ class ProductController extends Controller
             'created' => $created,
             'skipped' => $skipped,
             'errors' => $errors,
+            // Drafts created by this batch, so the panel can queue them for review in one call.
+            'uuids' => $uuids,
         ], "Import finished: {$created} product(s) created as drafts awaiting review.");
+    }
+
+    /**
+     * POST /api/v1/admin/products/submit-for-review
+     *
+     * Queue a batch of drafts (for example a whole import) for review in one
+     * step. Rows are judged individually, so partial failures are reported per
+     * product instead of failing the request.
+     */
+    public function bulkSubmitForReview(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'uuids' => ['required', 'array', 'min:1', 'max:500'],
+            'uuids.*' => ['required', 'string'],
+        ]);
+
+        $products = Product::whereIn('uuid', $validated['uuids'])->orderBy('id')->get();
+
+        $results = $this->moderationService->bulkSubmitForReview($products, $request->user());
+
+        foreach (array_diff($validated['uuids'], $products->pluck('uuid')->all()) as $unknownUuid) {
+            $results[] = [
+                'uuid' => $unknownUuid,
+                'name' => null,
+                'submitted' => false,
+                'status' => null,
+                'message' => 'Product not found.',
+            ];
+        }
+
+        $submitted = count(array_filter($results, fn ($result) => $result['submitted']));
+
+        return $this->successResponse([
+            'submitted' => $submitted,
+            'skipped' => count($results) - $submitted,
+            'results' => array_values($results),
+        ], "{$submitted} product(s) queued for review.");
     }
 
     private function importCategoryId(?string $name): ?int
