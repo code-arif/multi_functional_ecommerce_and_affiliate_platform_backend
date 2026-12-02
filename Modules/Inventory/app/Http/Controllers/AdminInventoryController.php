@@ -111,7 +111,7 @@ class AdminInventoryController
         $data['vendor_id'] = $vendor?->id;
         $data['fulfillment_type'] = $data['fulfillment_type'] ?? ($vendor ? Warehouse::TYPE_VENDOR : Warehouse::TYPE_PLATFORM_HUB);
         $data['slug'] = Str::slug($data['name']) . '-' . ($vendor?->id ?? 'hub') . '-' . Str::lower(Str::random(4));
-        $data['code'] = $data['code'] ?: ('HUB-' . strtoupper(Str::random(5)));
+        $data['code'] = ($data['code'] ?? null) ?: ('HUB-' . strtoupper(Str::random(5)));
 
         $warehouse = Warehouse::create($data);
 

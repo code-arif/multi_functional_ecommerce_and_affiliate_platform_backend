@@ -49,10 +49,11 @@ class VendorPassLessAuthController extends Controller
         }
 
         try {
-            $code = $this->passwordlessAuth->sendOtp($user, 'vendor_passwordless');
+            $this->passwordlessAuth->sendOtp($user, 'vendor_passwordless');
 
+            // Never return the code: it is delivered by email only.
             return $this->successResponse(
-                ['email' => $user->email, 'code' => $code->code],
+                ['email' => $user->email],
                 'Verification code sent to your email.'
             );
         } catch (Exception $e) {

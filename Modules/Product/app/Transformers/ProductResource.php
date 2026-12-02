@@ -48,6 +48,9 @@ class ProductResource extends JsonResource
             'meta_description'     => $this->meta_description,
             'meta_keywords'        => $this->meta_keywords,
             'status'               => $this->status,
+            'rejection_reason'     => $this->rejection_reason,
+            'submitted_at'         => $this->submitted_at?->toDateTimeString(),
+            'reviewed_at'          => $this->reviewed_at?->toDateTimeString(),
             'owner_type'           => $this->vendor_id ? 'vendor' : 'platform',
             'created_by'           => $this->created_by,
             'updated_by'           => $this->updated_by,
@@ -86,6 +89,13 @@ class ProductResource extends JsonResource
                 'name'  => $this->updater->name,
                 'email' => $this->updater->email,
             ] : null),
+            'moderation_events' => $this->whenLoaded('moderationEvents', fn() => $this->moderationEvents->map(fn($e) => [
+                'from_status' => $e->from_status,
+                'to_status'   => $e->to_status,
+                'actor_type'  => $e->actor_type,
+                'reason'      => $e->reason,
+                'created_at'  => $e->created_at?->toDateTimeString(),
+            ])),
             'images'    => $this->whenLoaded(
                 'images',
                 fn() =>

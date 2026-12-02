@@ -13,6 +13,9 @@ return [
     'store_email'    => env('STORE_EMAIL', 'info@zshop.com'),
     'store_phone'    => env('STORE_PHONE', '+8801700000000'),
     'frontend_url'   => env('FRONTEND_URL', 'http://localhost:3000'),
+
+    // When an active product's content (not price/stock) changes, send it back for review.
+    'require_moderation_on_content_change' => env('CATALOG_REQUIRE_MODERATION_ON_CONTENT_CHANGE', true),
     'vendor_url'     => env('VENDOR_URL', 'http://localhost:3003'),
     'admin_url'      => env('ADMIN_URL', 'http://localhost:3001'),
     'admin_email'    => env('ADMIN_EMAIL', 'admin@gmail.com'),

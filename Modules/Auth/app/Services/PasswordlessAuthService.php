@@ -51,7 +51,8 @@ class PasswordlessAuthService
 
         $this->sendEmail($user, $otp);
 
-        Log::info("Passwordless OTP sent to {$user->email}: {$otp->code} (type: {$type})");
+        // Never log the code itself: log files are readable by more people than the mailbox.
+        Log::info("Passwordless OTP sent to {$user->email} (type: {$type})");
 
         return $otp;
     }

@@ -97,7 +97,10 @@ class Shipment extends Model
                 self::STATUS_PICKED_UP,
                 self::STATUS_IN_TRANSIT,
                 self::STATUS_OUT_FOR_DELIVERY,
+                // Couriers regularly skip intermediate scans and post a single terminal event.
+                self::STATUS_DELIVERED,
                 self::STATUS_FAILED,
+                self::STATUS_RETURNED,
                 self::STATUS_CANCELLED,
             ],
             self::STATUS_PICKED_UP => [

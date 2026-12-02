@@ -72,7 +72,7 @@ class WarehouseController
         $data['vendor_id'] = $vendor->id;
         $data['fulfillment_type'] = Warehouse::TYPE_VENDOR;
         $data['slug'] = Str::slug($data['name']) . '-' . $vendor->id . '-' . Str::lower(Str::random(4));
-        $data['code'] = $data['code'] ?: ('WH-' . $vendor->id . '-' . str_pad((string) (Warehouse::byVendor($vendor->id)->count() + 1), 2, '0', STR_PAD_LEFT));
+        $data['code'] = ($data['code'] ?? null) ?: ('WH-' . $vendor->id . '-' . str_pad((string) (Warehouse::byVendor($vendor->id)->count() + 1), 2, '0', STR_PAD_LEFT));
 
         if ($data['is_default'] ?? false) {
             Warehouse::byVendor($vendor->id)->update(['is_default' => false]);

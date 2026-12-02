@@ -36,6 +36,7 @@ class PaymentGatewayService
                 ->active()
                 ->ordered()
                 ->get()
+                ->filter(fn (PaymentGateway $gw) => $this->isSellable($gw))
                 ->map(fn (PaymentGateway $gw) => [
                     'uuid'                   => $gw->uuid,
                     'code'                   => $gw->code,
@@ -113,6 +114,10 @@ class PaymentGatewayService
             throw new InvalidArgumentException("Payment method '{$code}' is currently unavailable.");
         }
 
+        if (! $this->isSellable($gateway)) {
+            throw new InvalidArgumentException("Payment method '{$gateway->name}' is not available yet.");
+        }
+
         $currencyCode = strtoupper($currency ?: config('ecommerce.currency', 'BDT'));
         if (! $gateway->supportsCurrency($currencyCode)) {
             throw new InvalidArgumentException("{$gateway->name} does not support {$currencyCode}.");
@@ -123,6 +128,23 @@ class PaymentGatewayService
         }
 
         return $gateway;
+    }
+
+    /**
+     * Whether a gateway can actually collect money right now.
+     *
+     * Offline methods (COD, manual bank transfer) need no charge driver; every gateway
+     * that requires an online action must have a concrete driver registered on
+     * PaymentService. This stops an admin toggle from exposing a gateway that would
+     * fail at capture time.
+     */
+    public function isSellable(PaymentGateway $gateway): bool
+    {
+        if (! $gateway->requires_online_action) {
+            return true;
+        }
+
+        return array_key_exists($gateway->driver, PaymentService::driverClasses());
     }
 
     public function listForAdmin(): array

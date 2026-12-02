@@ -10,12 +10,15 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 use Modules\Core\Traits\ApiResponse;
 use Modules\Notifications\Notifications\ProductSubmittedNotification;
 use Modules\Product\Emails\NewProductAdminAlertMail;
 use Modules\Product\Emails\VendorProductUpdatedAdminMail;
 use Modules\Product\Models\Product;
 use Modules\Product\Models\VendorProductPrice;
+use Modules\Product\Services\ProductModerationService;
 use Modules\Product\Services\ProductService;
 use Modules\Product\Transformers\ProductListResource;
 use Modules\Product\Transformers\ProductResource;
@@ -144,11 +147,15 @@ class VendorProductController
             return $this->successResponse($data, 'Product linked to your shop.');
         }
 
-        // Create a new vendor-owned product (initially inactive until admin review)
+        // Create a new vendor-owned product as a draft, then submit it when requested.
+        // Existing clients create a listing in one call without media, so a create is a
+        // draft unless the caller explicitly asks to enter the review queue.
+        $submit = $request->boolean('submit', false);
         $data = $validated;
+        unset($data['submit']);
         $data['type'] = $data['type'] ?? 'simple';
         $data['vendor_id'] = $vendor->id;
-        $data['status'] = 'inactive';
+        $data['status'] = Product::STATUS_DRAFT;
 
         if ($request->hasFile('thumbnail')) {
             $data['thumbnail'] = $this->productService->uploadThumbnail($request->file('thumbnail'));
@@ -172,13 +179,21 @@ class VendorProductController
             ]
         );
 
-        $this->notifyAdminsOfSubmittedProduct($product, $vendor, $request->user());
+        if ($submit) {
+            $product = app(ProductModerationService::class)->submit($product, $request->user());
+            $this->notifyAdminsOfSubmittedProduct($product, $vendor, $request->user());
+        }
 
         $responseData = (new ProductResource($product->load(['vendor', 'vendorProductPrices'])))->toArray($request);
         $responseData['is_owner'] = true;
         $responseData['vendor_pricing'] = $vendorPrice->only(self::VENDOR_PRICING_FIELDS);
 
-        return $this->createdResponse($responseData, 'Product created successfully and submitted for review.');
+        return $this->createdResponse(
+            $responseData,
+            $submit
+                ? 'Product submitted for review.'
+                : 'Draft saved. Submit it for review when you are ready.'
+        );
     }
 
     /**
@@ -248,14 +263,22 @@ class VendorProductController
 
             // Option 1 (Daraz-style Smart Re-Approval): price/stock changes apply immediately,
             // while content, media, taxonomy, or variant edits on an active product require admin review.
-            $wasActive = $product->status === 'active';
-            $requiresReapproval = $wasActive && $this->hasContentChangesRequiringApproval($product, $data, $request);
-
-            if ($requiresReapproval) {
-                $data['status'] = 'inactive';
-            }
+            $wasActive = $product->status === Product::STATUS_ACTIVE;
+            $requiresReapproval = $wasActive
+                && $this->hasContentChangesRequiringApproval($product, $data, $request)
+                && (bool) config('ecommerce.require_moderation_on_content_change', true);
 
             $product = $this->productService->updateProduct($product, $data);
+
+            if ($requiresReapproval) {
+                $product = app(ProductModerationService::class)->transition(
+                    $product,
+                    ProductModerationService::PENDING_REVIEW,
+                    $request->user(),
+                    'vendor',
+                    'Content changed on a live product; re-approval required.'
+                );
+            }
 
             $pricingPayload = array_intersect_key($validated, array_flip(self::VENDOR_PRICING_FIELDS));
             $vendorPrice = VendorProductPrice::updateOrCreate(
@@ -292,6 +315,73 @@ class VendorProductController
             'is_owner'       => false,
             'vendor_pricing' => $vendorPrice->fresh()->only(self::VENDOR_PRICING_FIELDS),
         ], 'Product pricing updated.');
+    }
+
+    /**
+     * POST /api/v1/vendor/products/{product}/submit
+     * Move a draft, rejected or paused product into the admin review queue.
+     */
+    public function submit(Request $request, Product $product): JsonResponse
+    {
+        $vendor = $request->user()->vendor;
+
+        if (! $vendor || ! $product->isOwnedByVendor($vendor->id)) {
+            return $this->errorResponse('You do not have permission to submit this product.', null, 403);
+        }
+
+        try {
+            $product = app(ProductModerationService::class)->submit($product, $request->user());
+        } catch (ValidationException $e) {
+            return $this->errorResponse('This product is not ready for review.', $e->errors(), 422);
+        } catch (InvalidArgumentException $e) {
+            return $this->errorResponse($e->getMessage(), null, 422);
+        }
+
+        $this->notifyAdminsOfSubmittedProduct($product, $vendor, $request->user());
+
+        return $this->successResponse((new ProductResource($product))->toArray($request), 'Product submitted for review.');
+    }
+
+    /**
+     * POST /api/v1/vendor/products/{product}/withdraw
+     * Pull a pending submission back to draft so it can be edited.
+     */
+    public function withdraw(Request $request, Product $product): JsonResponse
+    {
+        $vendor = $request->user()->vendor;
+
+        if (! $vendor || ! $product->isOwnedByVendor($vendor->id)) {
+            return $this->errorResponse('You do not have permission to update this product.', null, 403);
+        }
+
+        try {
+            $product = app(ProductModerationService::class)->withdraw($product, $request->user());
+        } catch (InvalidArgumentException $e) {
+            return $this->errorResponse($e->getMessage(), null, 422);
+        }
+
+        return $this->successResponse((new ProductResource($product))->toArray($request), 'Product withdrawn from review.');
+    }
+
+    /**
+     * POST /api/v1/vendor/products/{product}/pause
+     * Take a live product off the storefront without deleting it.
+     */
+    public function pause(Request $request, Product $product): JsonResponse
+    {
+        $vendor = $request->user()->vendor;
+
+        if (! $vendor || ! $product->isOwnedByVendor($vendor->id)) {
+            return $this->errorResponse('You do not have permission to update this product.', null, 403);
+        }
+
+        try {
+            $product = app(ProductModerationService::class)->pause($product, $request->user());
+        } catch (InvalidArgumentException $e) {
+            return $this->errorResponse($e->getMessage(), null, 422);
+        }
+
+        return $this->successResponse((new ProductResource($product))->toArray($request), 'Product paused and removed from the storefront.');
     }
 
     /**

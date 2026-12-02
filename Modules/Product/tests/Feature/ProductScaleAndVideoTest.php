@@ -418,30 +418,24 @@ class ProductScaleAndVideoTest extends TestCase
                 ],
             ])
             ->assertStatus(201)
-            ->assertJsonPath('data.status', 'inactive')
+            ->assertJsonPath('data.status', 'draft')
             ->assertJsonPath('data.type', 'variable')
             ->assertJsonCount(2, 'data.variants');
 
         $productUuid = $response->json('data.uuid');
         $product = Product::where('uuid', $productUuid)->firstOrFail();
 
-        $this->assertEquals('inactive', $product->status);
+        $this->assertEquals('draft', $product->status);
         $this->assertEquals(120.00, (float) $product->min_price);
         $this->assertEquals(135.00, (float) $product->max_price);
         $this->assertEquals(15, $product->total_stock);
 
-        // In-app database notification stored for admin (matching Category & Brand workflow)
+        // A create is a draft now, so admins are notified on submission, not on save.
         $this->assertEquals(
-            1,
+            0,
             $this->admin->notifications()->where('type', ProductSubmittedNotification::class)->count()
         );
-
-        // Queued admin email alert using emails.admin.new-product-alert template
-        Mail::assertQueued(NewProductAdminAlertMail::class, function (NewProductAdminAlertMail $mail) use ($product) {
-            return $mail->hasTo($this->admin->email)
-                && $mail->product->id === $product->id
-                && str_contains($mail->render(), $product->name);
-        });
+        Mail::assertNotQueued(NewProductAdminAlertMail::class);
 
         // Admin single status change API transitions active/inactive/draft and notifies vendor in-app + email
         foreach (['active', 'inactive', 'draft'] as $newStatus) {
@@ -506,7 +500,7 @@ class ProductScaleAndVideoTest extends TestCase
                 'price' => 29,
             ])
             ->assertOk()
-            ->assertJsonPath('data.status', 'inactive')
+            ->assertJsonPath('data.status', 'pending_review')
             ->assertJsonPath('data.reapproval_required', true);
 
         Mail::assertQueued(VendorProductUpdatedAdminMail::class, function (VendorProductUpdatedAdminMail $mail) use ($simpleUuid) {
@@ -577,7 +571,7 @@ class ProductScaleAndVideoTest extends TestCase
             ])
             ->assertOk()
             ->assertJsonCount(1, 'data.images')
-            ->assertJsonPath('data.status', 'inactive')
+            ->assertJsonPath('data.status', 'pending_review')
             ->assertJsonPath('data.reapproval_required', true);
     }
 

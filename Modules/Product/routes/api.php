@@ -10,9 +10,15 @@ use Modules\Vendor\Http\Controllers\VendorQuestionController;
 
 Route::middleware(['auth:sanctum', 'admin', 'banned'])->prefix('admin')->group(function () {
     Route::get('products', [ProductController::class, 'index'])->middleware('permission:products.view'); // DONE: Admin product list & filters (ProductsPage, ProductFormPage)
+
+    // Moderation queue — MUST stay above products/{product:uuid} so "moderation" is not bound as a uuid
+    Route::get('products/moderation', [ProductController::class, 'moderation'])->middleware('permission:products.approve');
+    Route::post('products/{product:uuid}/approve', [ProductController::class, 'approveProduct'])->middleware('permission:products.approve');
+    Route::post('products/{product:uuid}/reject', [ProductController::class, 'rejectProduct'])->middleware('permission:products.approve');
     Route::post('products', [ProductController::class, 'store'])->middleware('permission:products.create'); // DONE: Admin create product (ProductFormPage)
     Route::post('products/upload-image', [ProductController::class, 'uploadImage'])->middleware('permission:products.create'); // DONE: Upload product image/thumbnail (ProductFormPage)
     Route::post('products/upload-video', [ProductController::class, 'uploadVideo'])->middleware('permission:products.create'); // DONE: Upload product video/poster (ProductFormPage)
+    Route::post('products/import', [ProductController::class, 'import'])->middleware('permission:products.create,products.manage'); // Bulk import — rows always created as drafts for review
     Route::get('products/{product:uuid}', [ProductController::class, 'show'])->middleware('permission:products.view'); // DONE: Admin product details (ProductDetail, ProductFormPage)
     Route::put('products/{product:uuid}', [ProductController::class, 'update'])->middleware('permission:products.edit'); // DONE: Admin update product (ProductFormPage)
     Route::patch('products/{product:uuid}/status', [ProductController::class, 'updateStatus'])->middleware('permission:products.edit'); // DONE: Admin quick status update (ProductsPage)
@@ -35,6 +41,11 @@ Route::middleware(['auth:sanctum', 'vendor', 'banned'])->prefix('vendor')->group
     Route::put('products/{product:uuid}', [VendorProductController::class, 'update']); // DONE: Vendor update product pricing (ProductFormPage)
     Route::delete('products/{product:uuid}', [VendorProductController::class, 'destroy']); // DONE: Vendor remove product (ProductsPage)
 
+    // Moderation actions on vendor-owned products
+    Route::post('products/{product:uuid}/submit', [VendorProductController::class, 'submit']);
+    Route::post('products/{product:uuid}/withdraw', [VendorProductController::class, 'withdraw']);
+    Route::post('products/{product:uuid}/pause', [VendorProductController::class, 'pause']);
+
     // Vendor Q&A inbox & answer
     Route::get('questions', [VendorQuestionController::class, 'index']);
     Route::post('questions/{uuid}/answer', [VendorQuestionController::class, 'answer']);
@@ -42,16 +53,16 @@ Route::middleware(['auth:sanctum', 'vendor', 'banned'])->prefix('vendor')->group
 
 // Products — public browsing & Q&A
 Route::prefix('products')->middleware('throttle:api')->group(function () {
-    Route::get('/',                     [NewProductController::class, 'index']);
-    Route::get('filters',               [NewProductController::class, 'filters']); // DONE: Dynamic facets & ranges for /shop super filters
-    Route::get('featured',              [NewProductController::class, 'featured']);
-    Route::get('new-arrivals',          [NewProductController::class, 'newArrivals']);
-    Route::get('bestsellers',           [NewProductController::class, 'bestsellers']);
-    Route::get('{slug}/questions',      [ProductQuestionController::class, 'index']);
+    Route::get('/', [NewProductController::class, 'index']);
+    Route::get('filters', [NewProductController::class, 'filters']); // DONE: Dynamic facets & ranges for /shop super filters
+    Route::get('featured', [NewProductController::class, 'featured']);
+    Route::get('new-arrivals', [NewProductController::class, 'newArrivals']);
+    Route::get('bestsellers', [NewProductController::class, 'bestsellers']);
+    Route::get('{slug}/questions', [ProductQuestionController::class, 'index']);
     // Route::get('{slug}/reviews/stats',  [ReviewController::class, 'stats']);
     // Route::get('{slug}/reviews',        [ReviewController::class, 'index']);
-    Route::get('{slug}/related',        [NewProductController::class, 'related']); // DONE: Related products for storefront PDP
-    Route::get('{slug}',                [NewProductController::class, 'show']); // DONE: Public single product details for storefront PDP
+    Route::get('{slug}/related', [NewProductController::class, 'related']); // DONE: Related products for storefront PDP
+    Route::get('{slug}', [NewProductController::class, 'show']); // DONE: Public single product details for storefront PDP
 });
 
 Route::post('products/{slug}/questions', [ProductQuestionController::class, 'store'])
@@ -59,4 +70,3 @@ Route::post('products/{slug}/questions', [ProductQuestionController::class, 'sto
 
 Route::post('product-questions/{uuid}/helpful', [ProductQuestionController::class, 'helpful'])
     ->middleware('throttle:api');
-

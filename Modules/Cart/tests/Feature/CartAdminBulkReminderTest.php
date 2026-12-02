@@ -97,8 +97,9 @@ class CartAdminBulkReminderTest extends TestCase
         });
         Notification::assertSentTo($bob, CustomerAlertNotification::class);
 
-        Mail::assertSent(CustomerAlertMail::class, fn ($m) => $m->hasTo('alice@example.com') && $m->context === 'abandoned_cart_recovery');
-        Mail::assertSent(CustomerAlertMail::class, fn ($m) => $m->hasTo('bob@example.com') && $m->context === 'abandoned_cart_recovery');
+        // CustomerAlertMail implements ShouldQueue, so it is queued rather than sent inline.
+        Mail::assertQueued(CustomerAlertMail::class, fn ($m) => $m->hasTo('alice@example.com') && $m->context === 'abandoned_cart_recovery');
+        Mail::assertQueued(CustomerAlertMail::class, fn ($m) => $m->hasTo('bob@example.com') && $m->context === 'abandoned_cart_recovery');
 
         $this->assertEquals(2, NotificationLog::where('context', 'abandoned_cart_recovery')->count());
     }

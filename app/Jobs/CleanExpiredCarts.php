@@ -2,7 +2,7 @@
 
 namespace App\Jobs;
 
-use App\Models\Cart;
+use Modules\Cart\Models\Cart;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;

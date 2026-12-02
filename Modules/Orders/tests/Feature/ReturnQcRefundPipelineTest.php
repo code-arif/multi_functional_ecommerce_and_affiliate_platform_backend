@@ -167,7 +167,12 @@ class ReturnQcRefundPipelineTest extends TestCase
 
         // Deliver COD order -> records CodCollection + calculates Commission
         app(OrderService::class)->updateStatus($order, 'delivered', 'Delivered COD parcel', $this->admin, 'admin');
-        $commission = app(FinanceService::class)->calculateCommission($order->fresh());
+
+        // CalculateCommissionOnDelivered already creates the pending commission, so only
+        // fall back to calculating it when the listener did not run for this order.
+        $commission = Commission::where('order_id', $order->id)->where('status', 'pending')->first()
+            ?? app(FinanceService::class)->calculateCommission($order->fresh());
+
         if ($commission) {
             app(FinanceService::class)->approveCommission($commission);
         }

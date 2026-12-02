@@ -3,13 +3,6 @@
 namespace Modules\Product\Models;
 
 use App\Models\User;
-use Modules\Cart\Models\Wishlist;
-use Modules\Catalog\Models\Brand;
-use Modules\Catalog\Models\Category;
-use Modules\Catalog\Traits\HasSlug;
-use Modules\Reviews\Models\Review;
-use Modules\Orders\Models\OrderItem;
-use Modules\Vendor\Models\Vendor;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -18,14 +11,21 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
+use Modules\Cart\Models\Wishlist;
+use Modules\Catalog\Models\Brand;
+use Modules\Catalog\Models\Category;
+use Modules\Catalog\Traits\HasSlug;
 use Modules\Core\Traits\HasUuid;
+use Modules\Orders\Models\OrderItem;
 use Modules\Product\Database\Factories\ProductFactory;
+use Modules\Reviews\Models\Review;
+use Modules\Vendor\Models\Vendor;
 
 class Product extends Model
 {
     use HasFactory;
-    use HasUuid;
     use HasSlug, SoftDeletes;
+    use HasUuid;
 
     protected static function newFactory(): ProductFactory
     {
@@ -56,6 +56,9 @@ class Product extends Model
         'total_stock',
         'stock_status',
         'thumbnail',
+        'rejection_reason',
+        'submitted_at',
+        'reviewed_at',
         'has_video',
         'average_rating',
         'total_reviews',
@@ -66,6 +69,28 @@ class Product extends Model
         'is_bestseller',
         'status',
         'created_at',
+    ];
+
+    /**
+     * Moderation states. Kept as string constants (never native enums) so the column
+     * stays portable across MySQL and SQLite.
+     */
+    public const STATUS_DRAFT = 'draft';
+
+    public const STATUS_PENDING_REVIEW = 'pending_review';
+
+    public const STATUS_ACTIVE = 'active';
+
+    public const STATUS_REJECTED = 'rejected';
+
+    public const STATUS_INACTIVE = 'inactive';
+
+    public const STATUSES = [
+        self::STATUS_DRAFT,
+        self::STATUS_PENDING_REVIEW,
+        self::STATUS_ACTIVE,
+        self::STATUS_REJECTED,
+        self::STATUS_INACTIVE,
     ];
 
     protected $fillable = [
@@ -108,28 +133,34 @@ class Product extends Model
         'meta_keywords',
         'status',
         'published_at',
+        'submitted_at',
+        'reviewed_at',
+        'reviewed_by',
+        'rejection_reason',
     ];
 
     protected $casts = [
-        'vendor_id'           => 'integer',
-        'created_by'          => 'integer',
-        'updated_by'          => 'integer',
-        'price'               => 'decimal:2',
-        'sale_price'          => 'decimal:2',
-        'cost_price'          => 'decimal:2',
-        'effective_price'     => 'decimal:2',
-        'min_price'           => 'decimal:2',
-        'max_price'           => 'decimal:2',
-        'total_stock'         => 'integer',
-        'wishlist_count'      => 'integer',
-        'has_video'           => 'boolean',
-        'average_rating'      => 'decimal:2',
-        'manage_stock'        => 'boolean',
-        'is_featured'         => 'boolean',
-        'is_new'              => 'boolean',
-        'is_bestseller'       => 'boolean',
-        'tags'                => 'array',
-        'published_at'        => 'datetime',
+        'vendor_id' => 'integer',
+        'created_by' => 'integer',
+        'updated_by' => 'integer',
+        'price' => 'decimal:2',
+        'sale_price' => 'decimal:2',
+        'cost_price' => 'decimal:2',
+        'effective_price' => 'decimal:2',
+        'min_price' => 'decimal:2',
+        'max_price' => 'decimal:2',
+        'total_stock' => 'integer',
+        'wishlist_count' => 'integer',
+        'has_video' => 'boolean',
+        'average_rating' => 'decimal:2',
+        'manage_stock' => 'boolean',
+        'is_featured' => 'boolean',
+        'is_new' => 'boolean',
+        'is_bestseller' => 'boolean',
+        'tags' => 'array',
+        'published_at' => 'datetime',
+        'submitted_at' => 'datetime',
+        'reviewed_at' => 'datetime',
     ];
 
     protected static function booted(): void
@@ -156,6 +187,11 @@ class Product extends Model
                 $product->total_stock = (int) ($product->stock_quantity ?? 0);
             }
         });
+    }
+
+    public function moderationEvents(): HasMany
+    {
+        return $this->hasMany(ProductModerationEvent::class)->latest('id');
     }
 
     public function category(): BelongsTo
@@ -263,7 +299,7 @@ class Product extends Model
 
     public function isOwnedByVendor(?int $vendorId): bool
     {
-        return !is_null($vendorId) && (int) $this->vendor_id === $vendorId;
+        return ! is_null($vendorId) && (int) $this->vendor_id === $vendorId;
     }
 
     public function scopePlatform($query)
@@ -278,23 +314,20 @@ class Product extends Model
 
     public function scopeActive($query)
     {
-        return $query->where('status', 'active');
+        return $query->where('status', self::STATUS_ACTIVE);
     }
 
     /**
-     * Products pending admin approval.
+     * Products currently waiting for admin review.
      */
     public function scopePending($query)
     {
-        return $query->where('status', 'pending');
+        return $query->where('status', self::STATUS_PENDING_REVIEW);
     }
 
-    /**
-     * Products that need admin attention (pending review).
-     */
     public function scopeNeedsApproval($query)
     {
-        return $query->whereIn('status', ['pending']);
+        return $query->where('status', self::STATUS_PENDING_REVIEW);
     }
 
     public function scopeFeatured($query)
@@ -319,10 +352,13 @@ class Product extends Model
 
     public function getThumbnailUrlAttribute(): ?string
     {
-        if (!$this->thumbnail) return null;
+        if (! $this->thumbnail) {
+            return null;
+        }
+
         return str_starts_with($this->thumbnail, 'http')
             ? $this->thumbnail
-            : asset('storage/' . $this->thumbnail);
+            : asset('storage/'.$this->thumbnail);
     }
 
     public function getCurrentPriceAttribute()
@@ -332,12 +368,15 @@ class Product extends Model
 
     public function getIsOnSaleAttribute(): bool
     {
-        return !is_null($this->sale_price) && $this->sale_price < $this->price;
+        return ! is_null($this->sale_price) && $this->sale_price < $this->price;
     }
 
     public function getDiscountPercentageAttribute(): int
     {
-        if (!$this->is_on_sale) return 0;
+        if (! $this->is_on_sale) {
+            return 0;
+        }
+
         return (int) round((($this->price - $this->sale_price) / $this->price) * 100);
     }
 
@@ -353,54 +392,70 @@ class Product extends Model
 
     public function getMinVariantPriceAttribute(): ?float
     {
-        if ($this->type !== 'variable') return null;
-        if (!is_null($this->attributes['min_price'] ?? null)) {
+        if ($this->type !== 'variable') {
+            return null;
+        }
+        if (! is_null($this->attributes['min_price'] ?? null)) {
             return (float) $this->attributes['min_price'];
         }
         $variants = $this->relationLoaded('variants')
             ? $this->variants
             : $this->variants()->get();
-        if ($variants->isEmpty()) return null;
-        $prices = $variants->map(fn($v) => $v->sale_price ?? $v->price);
+        if ($variants->isEmpty()) {
+            return null;
+        }
+        $prices = $variants->map(fn ($v) => $v->sale_price ?? $v->price);
+
         return (float) $prices->min();
     }
 
     public function getMaxVariantPriceAttribute(): ?float
     {
-        if ($this->type !== 'variable') return null;
-        if (!is_null($this->attributes['max_price'] ?? null)) {
+        if ($this->type !== 'variable') {
+            return null;
+        }
+        if (! is_null($this->attributes['max_price'] ?? null)) {
             return (float) $this->attributes['max_price'];
         }
         $variants = $this->relationLoaded('variants')
             ? $this->variants
             : $this->variants()->get();
-        if ($variants->isEmpty()) return null;
-        $prices = $variants->map(fn($v) => $v->sale_price ?? $v->price);
+        if ($variants->isEmpty()) {
+            return null;
+        }
+        $prices = $variants->map(fn ($v) => $v->sale_price ?? $v->price);
+
         return (float) $prices->max();
     }
 
     public function getTotalVariantStockAttribute(): int
     {
-        if ($this->type !== 'variable') return $this->stock_quantity;
-        if (array_key_exists('total_stock', $this->attributes) && ($this->attributes['total_stock'] > 0 || !$this->relationLoaded('variants'))) {
+        if ($this->type !== 'variable') {
+            return $this->stock_quantity;
+        }
+        if (array_key_exists('total_stock', $this->attributes) && ($this->attributes['total_stock'] > 0 || ! $this->relationLoaded('variants'))) {
             return (int) $this->attributes['total_stock'];
         }
         $variants = $this->relationLoaded('variants')
             ? $this->variants
             : $this->variants()->get();
+
         return (int) $variants->sum('stock_quantity');
     }
 
     public function getVariantIsInStockAttribute(): bool
     {
-        if ($this->type !== 'variable') return $this->is_in_stock;
-        if (array_key_exists('total_stock', $this->attributes) && !$this->relationLoaded('variants')) {
+        if ($this->type !== 'variable') {
+            return $this->is_in_stock;
+        }
+        if (array_key_exists('total_stock', $this->attributes) && ! $this->relationLoaded('variants')) {
             return (int) $this->attributes['total_stock'] > 0;
         }
         $variants = $this->relationLoaded('variants')
             ? $this->variants
             : $this->variants()->get();
-        return $variants->contains(fn($v) => $v->stock_quantity > 0);
+
+        return $variants->contains(fn ($v) => $v->stock_quantity > 0);
     }
 
     /**
@@ -421,11 +476,11 @@ class Product extends Model
         $totalStock = (int) ($stats->total_s ?? 0);
 
         $this->updateQuietly([
-            'min_price'       => $minPrice,
-            'max_price'       => $maxPrice,
+            'min_price' => $minPrice,
+            'max_price' => $maxPrice,
             'effective_price' => $minPrice ?? 0,
-            'total_stock'     => $totalStock,
-            'stock_status'    => $totalStock > 0 ? 'in_stock' : 'out_of_stock',
+            'total_stock' => $totalStock,
+            'stock_status' => $totalStock > 0 ? 'in_stock' : 'out_of_stock',
         ]);
     }
 
@@ -440,11 +495,11 @@ class Product extends Model
 
     public function recalculateRating(): void
     {
-        $avg   = $this->reviews()->avg('rating') ?? 0;
+        $avg = $this->reviews()->avg('rating') ?? 0;
         $total = $this->reviews()->count();
         $this->update([
             'average_rating' => round($avg, 2),
-            'total_reviews'  => $total,
+            'total_reviews' => $total,
         ]);
     }
 
@@ -453,12 +508,12 @@ class Product extends Model
         $baseSlug = Str::slug($name) ?: 'product';
 
         $existing = static::withTrashed()
-            ->where('slug', 'like', $baseSlug . '%')
-            ->when($ignoreId, fn($q) => $q->where('id', '!=', $ignoreId))
+            ->where('slug', 'like', $baseSlug.'%')
+            ->when($ignoreId, fn ($q) => $q->where('id', '!=', $ignoreId))
             ->pluck('slug')
             ->flip();
 
-        if (!$existing->has($baseSlug)) {
+        if (! $existing->has($baseSlug)) {
             return $baseSlug;
         }
 
@@ -476,18 +531,22 @@ class Product extends Model
     public function approve(): void
     {
         $this->update([
-            'status'       => 'active',
+            'status' => self::STATUS_ACTIVE,
             'published_at' => $this->published_at ?? now(),
+            'reviewed_at' => now(),
+            'rejection_reason' => null,
         ]);
     }
 
     /**
-     * Reject a pending product.
+     * Reject a pending product, preserving the reason for the vendor.
      */
     public function reject(?string $reason = null): void
     {
         $this->update([
-            'status' => 'inactive',
+            'status' => self::STATUS_REJECTED,
+            'reviewed_at' => now(),
+            'rejection_reason' => $reason,
         ]);
     }
 }

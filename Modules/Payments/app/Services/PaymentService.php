@@ -19,9 +19,24 @@ class PaymentService
 
     public function __construct(private PaymentGatewayService $gatewayService)
     {
-        $this->gateways = [
-            'cod'    => app(CodGateway::class),
-            'stripe' => app(StripeGateway::class),
+        foreach (self::driverClasses() as $name => $class) {
+            $this->gateways[$name] = app($class);
+        }
+    }
+
+    /**
+     * Authoritative list of drivers that can actually move money.
+     *
+     * A payment gateway row whose `driver` is absent here (bKash, Nagad, SSLCommerz today)
+     * has no implementation, so it must never be offered or accepted at checkout.
+     *
+     * @return array<string, class-string<PaymentGatewayInterface>>
+     */
+    public static function driverClasses(): array
+    {
+        return [
+            'cod'    => CodGateway::class,
+            'stripe' => StripeGateway::class,
         ];
     }
 
