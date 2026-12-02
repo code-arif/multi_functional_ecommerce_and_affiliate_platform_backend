@@ -47,39 +47,75 @@ class CheckoutService
     {
         $this->ensureCartOwnership($cart, $user);
 
+        $cart->loadMissing(['items.product.vendors', 'items.variant']);
         $itemsByVendor = $this->cartService->getItemsGroupedByVendor($cart);
         $shippingAddress = $this->resolveAddress($data, $user);
         $shippingMethod = $data['shipping_method'] ?? 'standard';
         $shippingRateUuid = $data['shipping_rate_uuid'] ?? null;
         $paymentCode = strtolower((string) ($data['payment_method'] ?? 'cod'));
 
-        $coupon = $this->resolveValidCoupon($cart->coupon_code, $cart->subtotal, $user);
-        $couponDiscount = $coupon ? $this->computeCouponDiscount($coupon, $cart->subtotal) : 0.0;
+        $authoritativeSubtotal = 0.0;
+        foreach ($itemsByVendor as &$vendorGroup) {
+            $groupSubtotal = 0.0;
+            $groupWeight = 0.0;
+            $groupItemCount = 0;
+
+            foreach ($vendorGroup['items'] as $item) {
+                $product = $item->product;
+                $variant = $item->variant;
+                $unitPrice = $variant
+                    ? (float) ($variant->sale_price ?? $variant->price ?? $product?->current_price ?? $item->unit_price)
+                    : (float) ($product?->current_price ?? $item->unit_price);
+
+                $groupSubtotal += round($unitPrice * $item->quantity, 2);
+                $groupWeight += (float) ($product?->weight ?? 0) * $item->quantity;
+                $groupItemCount += (int) $item->quantity;
+            }
+
+            $vendorGroup['authoritative_subtotal'] = round($groupSubtotal, 2);
+            $vendorGroup['total_weight'] = round($groupWeight, 2);
+            $vendorGroup['item_count'] = $groupItemCount;
+            $authoritativeSubtotal += $vendorGroup['authoritative_subtotal'];
+        }
+        unset($vendorGroup);
+        $authoritativeSubtotal = round($authoritativeSubtotal, 2);
+
+        $coupon = $this->resolveValidCoupon($cart->coupon_code, $authoritativeSubtotal, $user);
+        $couponDiscount = $coupon ? $this->computeCouponDiscount($coupon, $authoritativeSubtotal) : 0.0;
         $taxRate = $this->getTaxRate($shippingAddress);
 
         $groups = [];
         $preFeeTotal = 0.0;
+        $remainingDiscount = $couponDiscount;
+        $groupCount = count($itemsByVendor);
 
-        foreach ($itemsByVendor as $vendorGroup) {
-            $vendorSubtotal = collect($vendorGroup['items'])->sum(fn ($item) => (float) $item->total);
+        foreach ($itemsByVendor as $index => $vendorGroup) {
+            $vendorSubtotal = $vendorGroup['authoritative_subtotal'];
             $vendorShipping = $this->resolveShippingCost(
                 $vendorSubtotal,
                 $vendorGroup['vendor_id'],
                 $shippingAddress,
                 $shippingMethod,
-                $shippingRateUuid
+                $shippingRateUuid,
+                $vendorGroup['total_weight'],
+                $vendorGroup['item_count']
             );
             $vendorTax = round($vendorSubtotal * $taxRate, 2);
-            $vendorDiscount = $couponDiscount > 0
-                ? round($couponDiscount * ($vendorSubtotal / max((float) $cart->subtotal, 1)), 2)
-                : 0.0;
+            $vendorDiscount = $this->allocateProportionalAmount(
+                $couponDiscount,
+                $remainingDiscount,
+                $vendorSubtotal,
+                $authoritativeSubtotal,
+                $index,
+                $groupCount
+            );
             $vendorTotal = round(max(0, $vendorSubtotal + $vendorShipping + $vendorTax - $vendorDiscount), 2);
 
             $groups[] = [
                 'vendor_id'     => $vendorGroup['vendor_id'],
                 'vendor_name'   => $vendorGroup['vendor_name'],
                 'items'         => $vendorGroup['items'],
-                'subtotal'      => round($vendorSubtotal, 2),
+                'subtotal'      => $vendorSubtotal,
                 'shipping_cost' => $vendorShipping,
                 'tax_amount'    => $vendorTax,
                 'discount'      => $vendorDiscount,
@@ -98,7 +134,7 @@ class CheckoutService
 
         return [
             'items_by_vendor'           => $groups,
-            'subtotal'                  => round((float) $cart->subtotal, 2),
+            'subtotal'                  => $authoritativeSubtotal,
             'shipping_total'            => round(collect($groups)->sum('shipping_cost'), 2),
             'tax_total'                 => round(collect($groups)->sum('tax_amount'), 2),
             'discount_total'            => round($couponDiscount, 2),
@@ -140,12 +176,15 @@ class CheckoutService
 
         $idempotencyKey = trim($idempotencyKey);
         $requestHash = hash('sha256', json_encode([
-            'user_id'          => $user->id,
-            'address_uuid'     => $data['address_uuid'] ?? null,
-            'shipping_address' => $data['shipping_address'] ?? null,
-            'shipping_method'  => $data['shipping_method'] ?? 'standard',
-            'payment_method'   => $data['payment_method'] ?? 'cod',
-            'notes'            => $data['notes'] ?? null,
+            'user_id'            => $user->id,
+            'cart_uuid'          => $cart->uuid,
+            'coupon_code'        => $cart->coupon_code,
+            'address_uuid'       => $data['address_uuid'] ?? null,
+            'shipping_address'   => $data['shipping_address'] ?? null,
+            'shipping_method'    => $data['shipping_method'] ?? 'standard',
+            'shipping_rate_uuid' => $data['shipping_rate_uuid'] ?? null,
+            'payment_method'     => $data['payment_method'] ?? 'cod',
+            'notes'              => $data['notes'] ?? null,
         ]));
 
         // Fast replay check
@@ -156,6 +195,10 @@ class CheckoutService
 
         if ($existing) {
             if ($existing->status === 'completed' && ! empty($existing->response_payload)) {
+                if ($existing->request_hash && $existing->request_hash !== $requestHash) {
+                    throw new InvalidArgumentException('Idempotency key cannot be reused with different checkout parameters.');
+                }
+
                 $payload = $existing->response_payload;
                 $payload['idempotent_replay'] = true;
 
@@ -167,11 +210,18 @@ class CheckoutService
             }
 
             if ($existing->status === 'processing') {
-                throw new HttpException(409, 'Checkout is already in progress. Please wait a moment.');
+                // Recover from crashed worker locks older than 5 minutes; otherwise reject in-flight duplicate
+                if (! $existing->created_at || $existing->created_at->gte(now()->subMinutes(5))) {
+                    throw new HttpException(409, 'Checkout is already in progress. Please wait a moment.');
+                }
             }
 
-            // Failed previously -> allow re-reserving the same key
+            // Failed or stale processing record -> allow clean retry with the same key
             $existing->delete();
+        }
+
+        if ($cart->isEmpty) {
+            abort(400, 'Your cart is empty.');
         }
 
         try {
@@ -265,6 +315,9 @@ class CheckoutService
             $authoritativeSubtotal = 0.0;
             foreach ($itemsByVendor as &$vendorGroup) {
                 $groupSubtotal = 0.0;
+                $groupWeight = 0.0;
+                $groupItemCount = 0;
+
                 foreach ($vendorGroup['items'] as $item) {
                     /** @var Product $product */
                     $product = $lockedProducts[$item->product_id];
@@ -293,31 +346,46 @@ class CheckoutService
                     $item->setAttribute('authoritative_unit_price', $unitPrice);
                     $item->setAttribute('authoritative_total', $lineTotal);
                     $groupSubtotal += $lineTotal;
+                    $groupWeight += (float) ($product->weight ?? 0) * $item->quantity;
+                    $groupItemCount += (int) $item->quantity;
                 }
                 $vendorGroup['authoritative_subtotal'] = round($groupSubtotal, 2);
+                $vendorGroup['total_weight'] = round($groupWeight, 2);
+                $vendorGroup['item_count'] = $groupItemCount;
                 $authoritativeSubtotal += $vendorGroup['authoritative_subtotal'];
             }
             unset($vendorGroup);
+            $authoritativeSubtotal = round($authoritativeSubtotal, 2);
 
-            $coupon = $this->resolveValidCoupon($lockedCart->coupon_code, $authoritativeSubtotal, $user, lock: true);
+            $coupon = $this->resolveValidCoupon($lockedCart->coupon_code, $authoritativeSubtotal, $user);
             $couponDiscount = $coupon ? $this->computeCouponDiscount($coupon, $authoritativeSubtotal) : 0.0;
             $taxRate = $this->getTaxRate($shippingAddress);
 
-            // First compute per-vendor shipping, tax, discount & pre-fee totals
+            // First compute per-vendor shipping, tax, discount (without rounding drift) & pre-fee totals
             $preFeeGrandTotal = 0.0;
-            foreach ($itemsByVendor as &$vendorGroup) {
+            $remainingDiscount = $couponDiscount;
+            $groupCount = count($itemsByVendor);
+
+            foreach ($itemsByVendor as $index => &$vendorGroup) {
                 $vendorSubtotal = $vendorGroup['authoritative_subtotal'];
                 $vendorShipping = $this->resolveShippingCost(
                     $vendorSubtotal,
                     $vendorGroup['vendor_id'],
                     $shippingAddress,
                     $shippingMethod,
-                    $shippingRateUuid
+                    $shippingRateUuid,
+                    $vendorGroup['total_weight'],
+                    $vendorGroup['item_count']
                 );
                 $vendorTax = round($vendorSubtotal * $taxRate, 2);
-                $vendorDiscount = $couponDiscount > 0
-                    ? round($couponDiscount * ($vendorSubtotal / max($authoritativeSubtotal, 1)), 2)
-                    : 0.0;
+                $vendorDiscount = $this->allocateProportionalAmount(
+                    $couponDiscount,
+                    $remainingDiscount,
+                    $vendorSubtotal,
+                    $authoritativeSubtotal,
+                    $index,
+                    $groupCount
+                );
                 $vendorBaseTotal = round(max(0, $vendorSubtotal + $vendorShipping + $vendorTax - $vendorDiscount), 2);
 
                 $vendorGroup['computed_shipping'] = $vendorShipping;
@@ -348,16 +416,12 @@ class CheckoutService
                 ? OrderStatus::Confirmed->value
                 : OrderStatus::Pending->value;
 
-            if ($coupon && $couponDiscount > 0) {
-                $coupon->increment('used_count');
-            }
-
             /** @var OrderService $orderService */
             $orderService = app(OrderService::class);
             $groupId = Order::generateGroupId();
             $orders = [];
             $remainingFee = $totalGatewayFee;
-            $groupCount = count($itemsByVendor);
+            $skusToSync = [];
 
             foreach ($itemsByVendor as $index => $vendorGroup) {
                 $vendorSubtotal = $vendorGroup['authoritative_subtotal'];
@@ -402,25 +466,20 @@ class CheckoutService
                         );
                         $primaryWarehouseId ??= $allocatedWarehouse->id;
 
-                        $this->warehouseStockService->reserveForCheckout(
+                        $reservation = $this->warehouseStockService->reserveForCheckoutWithLog(
                             $allocatedWarehouse,
                             $product,
                             $variant,
                             $item->quantity,
                             $vendorOwnerId ?? $product->vendor_id,
                             null,
-                            $user
+                            $user,
+                            syncTotals: false
                         );
+                        $reservedLogIds[] = $reservation['log']->id;
 
-                        $latestLogId = InventoryLog::query()
-                            ->where('product_id', $product->id)
-                            ->where('warehouse_id', $allocatedWarehouse->id)
-                            ->where('type', 'reserved')
-                            ->orderByDesc('id')
-                            ->value('id');
-                        if ($latestLogId) {
-                            $reservedLogIds[] = $latestLogId;
-                        }
+                        $skuKey = $product->id . ':' . ($variant?->id ?? 0);
+                        $skusToSync[$skuKey] = [$product, $variant];
                     }
 
                     $items[] = [
@@ -446,38 +505,38 @@ class CheckoutService
                     'warehouse_id'             => $primaryWarehouseId,
                     'stock_reservation_status' => ! empty($reservedLogIds) ? 'reserved' : 'none',
                     'group_id'                 => $groupId,
-                    'order_number'           => Order::generateOrderNumber(),
-                    'status'                 => $initialOrderStatus,
-                    'confirmed_at'           => $initialOrderStatus === OrderStatus::Confirmed->value ? now() : null,
-                    'subtotal'               => $vendorSubtotal,
-                    'shipping_charge'        => $vendorShipping,
-                    'discount_amount'        => $vendorDiscount,
-                    'coupon_discount'        => $vendorDiscount,
-                    'tax_amount'             => $vendorTax,
-                    'payment_fee'            => $vendorPaymentFee,
-                    'total_amount'           => $vendorTotal,
-                    'coupon_id'              => $coupon?->id,
-                    'coupon_code'            => $coupon?->code,
-                    'payment_method'         => $gateway->code,
-                    'payment_status'         => PaymentStatus::Pending->value,
-                    'shipping_method'        => $shippingMethod,
-                    'shipping_name'          => $shippingName,
-                    'shipping_phone'         => $shippingPhone,
-                    'shipping_email'         => $shippingEmail,
-                    'shipping_address_line1' => $shipping['address_line1'] ?? $shipping['address_line'] ?? $shipping['full'] ?? '',
-                    'shipping_address_line2' => $shipping['address_line2'] ?? null,
-                    'shipping_city'          => $shipping['city'] ?? '',
-                    'shipping_state'         => $shipping['state'] ?? null,
-                    'shipping_postal_code'   => $shipping['postal_code'] ?? null,
-                    'shipping_country'       => $shipping['country'] ?? 'Bangladesh',
-                    'shipping_address'       => $shippingAddrJson,
-                    'billing_address'        => $billingAddrJson,
-                    'customer_note'          => $notes,
-                    'tracking_token'         => Str::random(32),
-                    'idempotency_key'        => $idempotencyKey,
-                    'items'                  => $items,
-                    'actor_type'             => 'customer',
-                    'actor_name'             => $user->name,
+                    'order_number'             => Order::generateOrderNumber(),
+                    'status'                   => $initialOrderStatus,
+                    'confirmed_at'             => $initialOrderStatus === OrderStatus::Confirmed->value ? now() : null,
+                    'subtotal'                 => $vendorSubtotal,
+                    'shipping_charge'          => $vendorShipping,
+                    'discount_amount'          => $vendorDiscount,
+                    'coupon_discount'          => $vendorDiscount,
+                    'tax_amount'               => $vendorTax,
+                    'payment_fee'              => $vendorPaymentFee,
+                    'total_amount'             => $vendorTotal,
+                    'coupon_id'                => $coupon?->id,
+                    'coupon_code'              => $coupon?->code,
+                    'payment_method'           => $gateway->code,
+                    'payment_status'           => PaymentStatus::Pending->value,
+                    'shipping_method'          => $shippingMethod,
+                    'shipping_name'            => $shippingName,
+                    'shipping_phone'           => $shippingPhone,
+                    'shipping_email'           => $shippingEmail,
+                    'shipping_address_line1'   => $shipping['address_line1'] ?? $shipping['address_line'] ?? $shipping['full'] ?? '',
+                    'shipping_address_line2'   => $shipping['address_line2'] ?? null,
+                    'shipping_city'            => $shipping['city'] ?? '',
+                    'shipping_state'           => $shipping['state'] ?? null,
+                    'shipping_postal_code'     => $shipping['postal_code'] ?? null,
+                    'shipping_country'         => $shipping['country'] ?? 'Bangladesh',
+                    'shipping_address'         => $shippingAddrJson,
+                    'billing_address'          => $billingAddrJson,
+                    'customer_note'            => $notes,
+                    'tracking_token'           => Str::random(32),
+                    'idempotency_key'          => $idempotencyKey,
+                    'items'                    => $items,
+                    'actor_type'               => 'customer',
+                    'actor_name'               => $user->name,
                 ]);
 
                 // Create initial Payment + Transaction record cleanly for COD / deferred gateways
@@ -492,16 +551,33 @@ class CheckoutService
                     ]);
                 }
 
-                if ($coupon && $vendorDiscount > 0) {
-                    CouponUsage::create([
-                        'coupon_id'       => $coupon->id,
-                        'user_id'         => $user->id,
-                        'order_id'        => $order->id,
-                        'discount_amount' => $vendorDiscount,
-                    ]);
+                $orders[] = $order;
+            }
+
+            // Sync catalog stock totals once per unique SKU after all reservations complete
+            foreach ($skusToSync as [$syncProduct, $syncVariant]) {
+                $this->warehouseStockService->syncCatalogTotals($syncProduct, $syncVariant);
+            }
+
+            // Atomic conditional coupon increment avoids holding a global row lock across the entire checkout
+            if ($coupon && $couponDiscount > 0 && ! empty($orders)) {
+                $affected = Coupon::query()
+                    ->whereKey($coupon->id)
+                    ->where('is_active', true)
+                    ->where(fn ($q) => $q->whereNull('usage_limit')->orWhereColumn('used_count', '<', 'usage_limit'))
+                    ->increment('used_count');
+
+                if ($affected === 0) {
+                    throw new InvalidArgumentException('This coupon has reached its usage limit.');
                 }
 
-                $orders[] = $order;
+                CouponUsage::create([
+                    'coupon_id'       => $coupon->id,
+                    'user_id'         => $user->id,
+                    'order_id'        => $orders[0]->id,
+                    'group_id'        => $groupId,
+                    'discount_amount' => $couponDiscount,
+                ]);
             }
 
             $lockedCart->items()->delete();
@@ -558,13 +634,16 @@ class CheckoutService
 
     public function getShippingOptions(Cart $cart, ?array $shippingAddress = null): array
     {
+        $cart->loadMissing(['items.product.vendors', 'items.variant']);
         $itemsByVendor = $this->cartService->getItemsGroupedByVendor($cart);
         $options = [];
         $freeOver = (float) config('ecommerce.shipping.free_over', 1000);
         $baseCharge = (float) config('ecommerce.shipping.default_charge', 60);
 
         foreach ($itemsByVendor as $vendorGroup) {
-            $vendorSubtotal = collect($vendorGroup['items'])->sum(fn ($item) => (float) $item->total);
+            $vendorSubtotal = collect($vendorGroup['items'])->sum(fn ($item) => (float) ($item->total_price ?? $item->total ?? 0));
+            $vendorWeight = collect($vendorGroup['items'])->sum(fn ($item) => (float) ($item->product?->weight ?? 0) * $item->quantity);
+            $vendorCount = max(1, (int) collect($vendorGroup['items'])->sum('quantity'));
             $methods = [];
 
             // Query dynamic shipping zones/rates when destination country/city exists
@@ -573,16 +652,21 @@ class CheckoutService
                     $shippingAddress['country'] ?? 'Bangladesh',
                     $shippingAddress['state'] ?? null,
                     $shippingAddress['city'] ?? null,
+                    $vendorWeight,
+                    $vendorCount,
+                    $shippingAddress['postal_code'] ?? null,
                     $vendorSubtotal
                 );
 
                 foreach ($zoneRates as $rate) {
                     $methods[] = [
-                        'id'             => $rate->uuid,
-                        'rate_uuid'      => $rate->uuid,
-                        'name'           => $rate->name,
-                        'cost'           => round((float) $rate->calculated_cost, 2),
-                        'estimated_days' => $rate->estimated_days ?? '3-5 business days',
+                        'id'             => $rate['uuid'],
+                        'rate_uuid'      => $rate['uuid'],
+                        'name'           => $rate['name'],
+                        'method'         => $rate['method'] ?? 'standard',
+                        'cost'           => round((float) ($rate['cost'] ?? 0), 2),
+                        'estimated_days' => $rate['estimated_days'] ?? '3-5 business days',
+                        'courier'        => $rate['courier'] ?? null,
                     ];
                 }
             }
@@ -622,6 +706,32 @@ class CheckoutService
         return round($subtotal * $rate, 2);
     }
 
+    private function allocateProportionalAmount(
+        float $totalAmount,
+        float &$remaining,
+        float $partBase,
+        float $totalBase,
+        int $index,
+        int $groupCount
+    ): float {
+        if ($totalAmount <= 0 || $groupCount <= 0) {
+            return 0.0;
+        }
+
+        if ($index === $groupCount - 1) {
+            $allocated = round(max(0.0, $remaining), 2);
+            $remaining = 0.0;
+
+            return $allocated;
+        }
+
+        $share = $totalBase > 0 ? ($partBase / $totalBase) : (1 / $groupCount);
+        $allocated = round(min($remaining, $totalAmount * $share), 2);
+        $remaining = round(max(0.0, $remaining - $allocated), 2);
+
+        return $allocated;
+    }
+
     private function ensureCartOwnership(Cart $cart, User $user): void
     {
         if ($cart->user_id !== $user->id) {
@@ -629,19 +739,15 @@ class CheckoutService
         }
     }
 
-    private function resolveValidCoupon(?string $code, float $subtotal, User $user, bool $lock = false): ?Coupon
+    private function resolveValidCoupon(?string $code, float $subtotal, User $user): ?Coupon
     {
         if (! $code) {
             return null;
         }
 
-        $query = Coupon::where('code', $code);
-        if ($lock) {
-            $query->lockForUpdate();
-        }
-        $coupon = $query->first();
+        $coupon = Coupon::where('code', $code)->first();
 
-        if (! $coupon || ! $coupon->isValid()) {
+        if (! $coupon || ! $coupon->isValid) {
             return null;
         }
 
@@ -680,18 +786,23 @@ class CheckoutService
         int $vendorId,
         array $address,
         string $shippingMethod = 'standard',
-        ?string $shippingRateUuid = null
+        ?string $shippingRateUuid = null,
+        float $weight = 0.0,
+        int $itemCount = 1
     ): float {
         if ($shippingRateUuid && (! empty($address['country']) || ! empty($address['city']))) {
             $rates = $this->shippingService->findRatesForDestination(
                 $address['country'] ?? 'Bangladesh',
                 $address['state'] ?? null,
                 $address['city'] ?? null,
+                $weight,
+                max(1, $itemCount),
+                $address['postal_code'] ?? null,
                 $subtotal
             );
             $matched = $rates->firstWhere('uuid', $shippingRateUuid);
             if ($matched) {
-                return round((float) $matched->calculated_cost, 2);
+                return round((float) ($matched['cost'] ?? 0), 2);
             }
         }
 

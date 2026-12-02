@@ -5,6 +5,7 @@ namespace Modules\Orders\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Modules\Core\Services\SequenceService;
 use Modules\Core\Traits\HasUuid;
 use Modules\Inventory\Models\Warehouse;
 
@@ -64,13 +65,18 @@ class OrderPackage extends Model
 
     public static function generatePackageNumber(): string
     {
-        $prefix = 'PKG-' . now()->format('Y') . '-';
-        $last = static::where('package_number', 'like', $prefix . '%')
-            ->orderByDesc('id')
-            ->value('package_number');
+        $year = now()->format('Y');
+        $prefix = 'PKG-' . $year . '-';
+        $sequenceService = app(SequenceService::class);
 
-        $seq = $last ? ((int) substr($last, -6)) + 1 : 1;
+        $sequence = $sequenceService->next("packages:{$year}", function () use ($prefix) {
+            $last = static::where('package_number', 'like', $prefix . '%')
+                ->orderByDesc('id')
+                ->value('package_number');
 
-        return sprintf('%s%06d', $prefix, $seq);
+            return SequenceService::extractTrailingNumber($last);
+        });
+
+        return $sequenceService->formatDocumentNumber($prefix, $sequence, 6);
     }
 }

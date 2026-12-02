@@ -148,6 +148,34 @@ class WarehouseStockService
         ?int $orderId = null,
         ?User $actor = null
     ): WarehouseStock {
+        return $this->reserveForCheckoutWithLog(
+            $warehouse,
+            $product,
+            $variant,
+            $quantity,
+            $vendorId,
+            $orderId,
+            $actor,
+            true
+        )['stock'];
+    }
+
+    /**
+     * Reserve inventory at checkout and return both the updated stock row and the created InventoryLog,
+     * allowing multi-item checkouts to batch catalog total synchronization once per SKU.
+     *
+     * @return array{stock: WarehouseStock, log: InventoryLog}
+     */
+    public function reserveForCheckoutWithLog(
+        Warehouse $warehouse,
+        Product $product,
+        ?ProductVariant $variant,
+        int $quantity,
+        ?int $vendorId = null,
+        ?int $orderId = null,
+        ?User $actor = null,
+        bool $syncTotals = true
+    ): array {
         $row = $this->lockOrCreateStockRow($warehouse, $product, $variant, $vendorId);
         $availableBefore = $row->available_quantity;
 
@@ -158,7 +186,7 @@ class WarehouseStockService
         $row->increment('reserved_quantity', $quantity);
         $availableAfter = max(0, $availableBefore - $quantity);
 
-        InventoryLog::create([
+        $log = InventoryLog::create([
             'product_id'     => $product->id,
             'variant_id'     => $variant?->id,
             'vendor_id'      => $vendorId ?? $warehouse->vendor_id ?? $product->vendor_id,
@@ -173,9 +201,14 @@ class WarehouseStockService
             'created_by'     => $actor?->id,
         ]);
 
-        $this->syncCatalogTotals($product, $variant);
+        if ($syncTotals) {
+            $this->syncCatalogTotals($product, $variant);
+        }
 
-        return $row->fresh();
+        return [
+            'stock' => $row->fresh(),
+            'log'   => $log,
+        ];
     }
 
     /**
@@ -535,24 +568,30 @@ class WarehouseStockService
      */
     public function syncCatalogTotals(Product $product, ?ProductVariant $variant = null): void
     {
+        $availableExpr = 'COALESCE(SUM(CASE WHEN warehouse_stocks.on_hand_quantity > warehouse_stocks.reserved_quantity THEN warehouse_stocks.on_hand_quantity - warehouse_stocks.reserved_quantity ELSE 0 END), 0)';
+
         if ($variant) {
             $variantAvailable = (int) WarehouseStock::query()
-                ->where('product_id', $product->id)
-                ->where('variant_key', $variant->id)
-                ->whereHas('warehouse', fn ($q) => $q->where('is_active', true))
-                ->get()
-                ->sum(fn (WarehouseStock $row) => $row->available_quantity);
+                ->join('warehouses', 'warehouses.id', '=', 'warehouse_stocks.warehouse_id')
+                ->where('warehouse_stocks.product_id', $product->id)
+                ->where('warehouse_stocks.variant_key', $variant->id)
+                ->where('warehouses.is_active', true)
+                ->whereNull('warehouses.deleted_at')
+                ->selectRaw("{$availableExpr} as available_sum")
+                ->value('available_sum');
 
             $variant->update(['stock_quantity' => $variantAvailable]);
 
             $productTotalAvailable = (int) $product->variants()->sum('stock_quantity');
         } else {
             $productTotalAvailable = (int) WarehouseStock::query()
-                ->where('product_id', $product->id)
-                ->where('variant_key', 0)
-                ->whereHas('warehouse', fn ($q) => $q->where('is_active', true))
-                ->get()
-                ->sum(fn (WarehouseStock $row) => $row->available_quantity);
+                ->join('warehouses', 'warehouses.id', '=', 'warehouse_stocks.warehouse_id')
+                ->where('warehouse_stocks.product_id', $product->id)
+                ->where('warehouse_stocks.variant_key', 0)
+                ->where('warehouses.is_active', true)
+                ->whereNull('warehouses.deleted_at')
+                ->selectRaw("{$availableExpr} as available_sum")
+                ->value('available_sum');
         }
 
         $product->update([
@@ -561,20 +600,37 @@ class WarehouseStockService
             'stock_status'   => $productTotalAvailable > 0 ? 'in_stock' : 'out_of_stock',
         ]);
 
-        // Also mirror sellable stock onto VendorProductPrice listings if any exist
-        VendorProductPrice::where('product_id', $product->id)->each(function (VendorProductPrice $vpp) use ($product) {
-            $vendorAvailable = (int) WarehouseStock::query()
-                ->where('product_id', $product->id)
-                ->whereHas('warehouse', fn ($q) => $q->where('is_active', true)->where('vendor_id', $vpp->vendor_id))
-                ->get()
-                ->sum(fn (WarehouseStock $row) => $row->available_quantity);
+        // Batch-aggregate sellable stock per vendor in a single query (avoids N+1 on multi-vendor offers)
+        $vendorListings = VendorProductPrice::where('product_id', $product->id)->get();
+        if ($vendorListings->isEmpty()) {
+            return;
+        }
 
-            if ($vendorAvailable > 0 || WarehouseStock::where('product_id', $product->id)->where('vendor_id', $vpp->vendor_id)->exists()) {
+        $vendorIdsWithStocks = WarehouseStock::query()
+            ->where('product_id', $product->id)
+            ->whereNotNull('vendor_id')
+            ->distinct()
+            ->pluck('vendor_id')
+            ->flip();
+
+        $activeVendorTotals = WarehouseStock::query()
+            ->join('warehouses', 'warehouses.id', '=', 'warehouse_stocks.warehouse_id')
+            ->where('warehouse_stocks.product_id', $product->id)
+            ->where('warehouses.is_active', true)
+            ->whereNull('warehouses.deleted_at')
+            ->whereNotNull('warehouses.vendor_id')
+            ->groupBy('warehouses.vendor_id')
+            ->selectRaw("warehouses.vendor_id as vendor_id, {$availableExpr} as available_sum")
+            ->pluck('available_sum', 'vendor_id');
+
+        foreach ($vendorListings as $vpp) {
+            $vendorAvailable = (int) ($activeVendorTotals[$vpp->vendor_id] ?? 0);
+            if ($vendorAvailable > 0 || $vendorIdsWithStocks->has($vpp->vendor_id)) {
                 $vpp->update([
                     'stock_quantity' => $vendorAvailable,
                     'stock_status'   => $vendorAvailable > 0 ? 'in_stock' : 'out_of_stock',
                 ]);
             }
-        });
+        }
     }
 }

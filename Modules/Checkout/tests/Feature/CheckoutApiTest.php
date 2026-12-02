@@ -3,11 +3,15 @@
 namespace Modules\Checkout\Tests\Feature;
 
 use App\Models\User;
-use Modules\Product\Models\Product;
-use Tests\TestCase;
-use Modules\Cart\Models\Cart;
-use Modules\Cart\Models\CartItem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Modules\Auth\Models\Address;
+use Modules\Cart\Models\Cart;
+use Modules\Payments\Models\PaymentGateway;
+use Modules\Payments\Services\PaymentGatewayService;
+use Modules\Product\Models\Product;
+use PHPUnit\Framework\Attributes\Test;
+use Tests\TestCase;
 
 class CheckoutApiTest extends TestCase
 {
@@ -24,24 +28,24 @@ class CheckoutApiTest extends TestCase
         $this->user = User::factory()->create([
             'name'   => 'Checkout User',
             'email'  => 'checkout@example.com',
+            'phone'  => '01700000000',
             'status' => 'active',
         ]);
 
         $this->product = Product::create([
-            'name'               => 'Checkout Test Product',
-            'slug'               => 'checkout-test',
-            'sku'                => 'CHK-001',
-            'type'               => 'simple',
-            'price'              => 100.00,
-            'sale_price'         => null,
-            'stock_quantity'     => 50,
-            'low_stock_threshold'=> 5,
-            'manage_stock'       => true,
-            'stock_status'       => 'in_stock',
-            'status'             => 'active',
+            'name'                => 'Checkout Test Product',
+            'slug'                => 'checkout-test',
+            'sku'                 => 'CHK-001',
+            'type'                => 'simple',
+            'price'               => 100.00,
+            'sale_price'          => null,
+            'stock_quantity'      => 50,
+            'low_stock_threshold' => 5,
+            'manage_stock'        => true,
+            'stock_status'        => 'in_stock',
+            'status'              => 'active',
         ]);
 
-        // Create cart directly (avoid auto-discovery issues with module-intersecting factories)
         $this->cart = Cart::create([
             'user_id' => $this->user->id,
         ]);
@@ -54,7 +58,7 @@ class CheckoutApiTest extends TestCase
         ]);
     }
 
-    /** @test */
+    #[Test]
     public function authenticated_user_can_preview_order(): void
     {
         $response = $this->actingAs($this->user, 'sanctum')
@@ -67,7 +71,7 @@ class CheckoutApiTest extends TestCase
             ]);
     }
 
-    /** @test */
+    #[Test]
     public function authenticated_user_can_process_checkout(): void
     {
         $response = $this->actingAs($this->user, 'sanctum')
@@ -84,7 +88,7 @@ class CheckoutApiTest extends TestCase
             ->assertJsonPath('success', true);
     }
 
-    /** @test */
+    #[Test]
     public function checkout_requires_shipping_address(): void
     {
         $response = $this->actingAs($this->user, 'sanctum')
@@ -95,7 +99,7 @@ class CheckoutApiTest extends TestCase
         $response->assertStatus(422);
     }
 
-    /** @test */
+    #[Test]
     public function empty_cart_returns_error(): void
     {
         $this->cart->items()->delete();
@@ -109,7 +113,7 @@ class CheckoutApiTest extends TestCase
         $response->assertStatus(400);
     }
 
-    /** @test */
+    #[Test]
     public function unauthenticated_user_cannot_checkout(): void
     {
         $response = $this->postJson('/api/v1/checkout', [
@@ -119,7 +123,7 @@ class CheckoutApiTest extends TestCase
         $response->assertStatus(401);
     }
 
-    /** @test */
+    #[Test]
     public function user_can_get_shipping_options(): void
     {
         $response = $this->actingAs($this->user, 'sanctum')
@@ -128,7 +132,7 @@ class CheckoutApiTest extends TestCase
         $response->assertOk();
     }
 
-    /** @test */
+    #[Test]
     public function user_can_calculate_tax(): void
     {
         $response = $this->actingAs($this->user, 'sanctum')
@@ -142,7 +146,7 @@ class CheckoutApiTest extends TestCase
             ]);
     }
 
-    /** @test */
+    #[Test]
     public function order_clears_cart_after_checkout(): void
     {
         $this->actingAs($this->user, 'sanctum')
@@ -156,7 +160,7 @@ class CheckoutApiTest extends TestCase
         ]);
     }
 
-    /** @test */
+    #[Test]
     public function checkout_decrements_product_stock(): void
     {
         $initialStock = $this->product->stock_quantity;
@@ -173,7 +177,7 @@ class CheckoutApiTest extends TestCase
         );
     }
 
-    /** @test */
+    #[Test]
     public function checkout_ignores_manipulated_cart_item_price_and_uses_db_price(): void
     {
         $this->cart->items()->update(['unit_price' => 0.01, 'total_price' => 0.02]);
@@ -189,7 +193,7 @@ class CheckoutApiTest extends TestCase
         $this->assertEquals(200.00, (float) $order->subtotal);
     }
 
-    /** @test */
+    #[Test]
     public function checkout_fails_when_product_stock_is_insufficient(): void
     {
         $this->product->update(['stock_quantity' => 1]);
@@ -203,10 +207,10 @@ class CheckoutApiTest extends TestCase
         $response->assertStatus(400);
     }
 
-    /** @test */
+    #[Test]
     public function checkout_with_saved_address_uuid_snapshots_address_line1_and_creates_cod_payment(): void
     {
-        $address = \Modules\Auth\Models\Address::create([
+        $address = Address::create([
             'user_id'        => $this->user->id,
             'label'          => 'home',
             'recipient_name' => 'Test Recipient',
@@ -242,7 +246,7 @@ class CheckoutApiTest extends TestCase
         $this->assertEquals(2, $this->product->fresh()->total_sold);
     }
 
-    /** @test */
+    #[Test]
     public function checkout_idempotency_key_replays_response_without_duplicate_order_or_double_stock_deduction(): void
     {
         $initialStock = $this->product->stock_quantity;
@@ -273,10 +277,9 @@ class CheckoutApiTest extends TestCase
         $this->assertEquals($initialStock - 2, $this->product->fresh()->stock_quantity);
     }
 
-    /** @test */
+    #[Test]
     public function checkout_rejects_disabled_payment_gateway_and_enforces_cod_limits(): void
     {
-        // Stripe is disabled by default
         $disabledRes = $this->actingAs($this->user, 'sanctum')
             ->postJson('/api/v1/checkout', [
                 'shipping_address' => '123 Test St',
@@ -284,12 +287,11 @@ class CheckoutApiTest extends TestCase
             ]);
         $disabledRes->assertStatus(422);
 
-        // Enforce low COD maximum limit via gateway config
-        app(\Modules\Payments\Services\PaymentGatewayService::class)->ensureDefaultsSeeded();
-        \Modules\Payments\Models\PaymentGateway::where('code', 'cod')->update([
+        app(PaymentGatewayService::class)->ensureDefaultsSeeded();
+        PaymentGateway::where('code', 'cod')->update([
             'max_order_amount' => 50.00,
         ]);
-        \Illuminate\Support\Facades\Cache::forget(\Modules\Payments\Models\PaymentGateway::CACHE_KEY_PUBLIC);
+        Cache::forget(PaymentGateway::CACHE_KEY_PUBLIC);
 
         $overLimitRes = $this->actingAs($this->user, 'sanctum')
             ->postJson('/api/v1/checkout', [

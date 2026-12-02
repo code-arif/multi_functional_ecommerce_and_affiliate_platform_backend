@@ -19,7 +19,7 @@ class CartService
         return $cart->load([
             'coupon:id,code,type,value,minimum_order_amount,maximum_discount,is_active,starts_at,expires_at,usage_limit,used_count',
             'items' => fn ($q) => $q->orderBy('created_at'),
-            'items.product:id,uuid,vendor_id,name,slug,sku,price,sale_price,manage_stock,stock_quantity,stock_status,status,thumbnail',
+            'items.product:id,uuid,vendor_id,name,slug,sku,price,sale_price,weight,manage_stock,stock_quantity,stock_status,status,thumbnail',
             'items.product.vendor:id,uuid,shop_name,slug,logo',
             'items.product.vendors:id,uuid,shop_name,slug,logo',
             'items.variant:id,uuid,product_id,sku,name,attributes,price,sale_price,stock_quantity,image,is_active',

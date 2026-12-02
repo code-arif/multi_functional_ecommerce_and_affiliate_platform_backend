@@ -4,6 +4,7 @@ namespace Modules\Orders\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Modules\Core\Services\SequenceService;
 use Modules\Core\Traits\HasUuid;
 
 class Invoice extends Model
@@ -41,13 +42,18 @@ class Invoice extends Model
 
     public static function generateInvoiceNumber(): string
     {
-        $prefix = config('orders.invoice_number_prefix', 'INV') . '-' . now()->format('Y') . '-';
-        $last = static::where('invoice_number', 'like', $prefix . '%')
-            ->orderByDesc('id')
-            ->value('invoice_number');
+        $year = now()->format('Y');
+        $prefix = config('orders.invoice_number_prefix', 'INV') . '-' . $year . '-';
+        $sequenceService = app(SequenceService::class);
 
-        $sequence = $last ? ((int) substr($last, -6)) + 1 : 1;
+        $sequence = $sequenceService->next("invoices:{$year}", function () use ($prefix) {
+            $last = static::where('invoice_number', 'like', $prefix . '%')
+                ->orderByDesc('id')
+                ->value('invoice_number');
 
-        return sprintf('%s%06d', $prefix, $sequence);
+            return SequenceService::extractTrailingNumber($last);
+        });
+
+        return $sequenceService->formatDocumentNumber($prefix, $sequence, 6);
     }
 }

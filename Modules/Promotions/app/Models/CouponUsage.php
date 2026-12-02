@@ -9,7 +9,7 @@ class CouponUsage extends Model
 {
     use HasUuid;
 
-    protected $fillable = ['coupon_id', 'user_id', 'order_id', 'discount_amount'];
+    protected $fillable = ['coupon_id', 'user_id', 'order_id', 'group_id', 'discount_amount'];
 
     protected $casts = [
         'discount_amount' => 'decimal:2',

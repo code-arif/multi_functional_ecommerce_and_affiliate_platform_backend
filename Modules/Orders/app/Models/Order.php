@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
+use Modules\Core\Services\SequenceService;
 use Modules\Core\Traits\HasUuid;
 use Modules\Orders\Database\Factories\OrderFactory;
 use Modules\Orders\Enums\OrderStatus;
@@ -81,6 +82,15 @@ class Order extends Model
         'cancelled_at',
         'refunded_at',
     ];
+
+    protected static function booted(): void
+    {
+        static::creating(function (Order $order): void {
+            if (empty($order->order_number)) {
+                $order->order_number = static::generateOrderNumber();
+            }
+        });
+    }
 
     protected static function newFactory(): OrderFactory
     {
@@ -232,15 +242,21 @@ class Order extends Model
 
     public function scopeSearch(Builder $query, ?string $term): Builder
     {
-        if (!$term) {
+        $term = trim((string) $term);
+        if ($term === '') {
             return $query;
         }
 
+        // Prefix match on formatted order numbers leverages the B-tree unique index at 1M+ rows
+        if (preg_match('/^[A-Za-z]+-\d{4}-/', $term)) {
+            return $query->where('order_number', 'like', "{$term}%");
+        }
+
         return $query->where(function (Builder $q) use ($term) {
-            $q->where('order_number', 'like', "%{$term}%")
-                ->orWhere('shipping_name', 'like', "%{$term}%")
-                ->orWhere('shipping_phone', 'like', "%{$term}%")
-                ->orWhere('guest_email', 'like', "%{$term}%");
+            $q->where('order_number', 'like', "{$term}%")
+                ->orWhere('shipping_phone', 'like', "{$term}%")
+                ->orWhere('guest_email', 'like', "{$term}%")
+                ->orWhere('shipping_name', 'like', "%{$term}%");
         });
     }
 
@@ -289,15 +305,20 @@ class Order extends Model
 
     public static function generateOrderNumber(): string
     {
-        $prefix = config('orders.order_number_prefix', 'ORD') . '-' . now()->format('Y') . '-';
-        $last = static::withTrashed()
-            ->where('order_number', 'like', $prefix . '%')
-            ->orderByDesc('id')
-            ->value('order_number');
+        $year = now()->format('Y');
+        $prefix = config('orders.order_number_prefix', 'ORD') . '-' . $year . '-';
+        $sequenceService = app(SequenceService::class);
 
-        $sequence = $last ? ((int) substr($last, -6)) + 1 : 1;
+        $sequence = $sequenceService->next("orders:{$year}", function () use ($prefix) {
+            $last = static::withTrashed()
+                ->where('order_number', 'like', $prefix . '%')
+                ->orderByDesc('id')
+                ->value('order_number');
 
-        return sprintf('%s%06d', $prefix, $sequence);
+            return SequenceService::extractTrailingNumber($last);
+        });
+
+        return $sequenceService->formatDocumentNumber($prefix, $sequence, 6);
     }
 
     public static function generateGroupId(): string

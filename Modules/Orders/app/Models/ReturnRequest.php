@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Modules\Core\Services\SequenceService;
 use Modules\Core\Traits\HasUuid;
 use Modules\Inventory\Models\Warehouse;
 use Modules\Shipping\Models\Shipment;
@@ -117,14 +118,19 @@ class ReturnRequest extends Model
 
     public static function generateRmaNumber(): string
     {
-        $prefix = 'RMA-' . now()->format('Y') . '-';
-        $last = static::withTrashed()
-            ->where('rma_number', 'like', $prefix . '%')
-            ->orderByDesc('id')
-            ->value('rma_number');
+        $year = now()->format('Y');
+        $prefix = 'RMA-' . $year . '-';
+        $sequenceService = app(SequenceService::class);
 
-        $seq = $last ? ((int) substr($last, -6)) + 1 : 1;
+        $sequence = $sequenceService->next("rma:{$year}", function () use ($prefix) {
+            $last = static::withTrashed()
+                ->where('rma_number', 'like', $prefix . '%')
+                ->orderByDesc('id')
+                ->value('rma_number');
 
-        return sprintf('%s%06d', $prefix, $seq);
+            return SequenceService::extractTrailingNumber($last);
+        });
+
+        return $sequenceService->formatDocumentNumber($prefix, $sequence, 6);
     }
 }

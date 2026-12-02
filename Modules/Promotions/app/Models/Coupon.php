@@ -50,7 +50,9 @@ class Coupon extends Model
     public function scopeActive($query)
     {
         return $query->where('is_active', true)
-            ->where('starts_at', '<=', now())
+            ->where(function ($q) {
+                $q->whereNull('starts_at')->orWhere('starts_at', '<=', now());
+            })
             ->where(function ($q) {
                 $q->whereNull('expires_at')->orWhere('expires_at', '>', now());
             });
@@ -59,7 +61,7 @@ class Coupon extends Model
     public function getIsValidAttribute(): bool
     {
         return $this->is_active
-            && $this->starts_at <= now()
+            && ($this->starts_at === null || $this->starts_at <= now())
             && ($this->expires_at === null || $this->expires_at > now())
             && ($this->usage_limit === null || $this->used_count < $this->usage_limit);
     }

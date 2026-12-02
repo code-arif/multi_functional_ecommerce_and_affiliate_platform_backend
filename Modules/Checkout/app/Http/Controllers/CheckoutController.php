@@ -48,13 +48,13 @@ class CheckoutController
     {
         $cart = $this->cartService->getCart($request->user(), null);
 
-        if ($cart->isEmpty) {
-            return $this->errorResponse('Your cart is empty.', null, 400);
-        }
-
         $idempotencyKey = $request->header('Idempotency-Key')
             ?? $request->header('X-Idempotency-Key')
             ?? $request->validated('idempotency_key');
+
+        if ($cart->isEmpty && ! $idempotencyKey) {
+            return $this->errorResponse('Your cart is empty.', null, 400);
+        }
 
         try {
             $result = $this->checkoutService->processCheckoutWithIdempotency(
@@ -89,7 +89,7 @@ class CheckoutController
             return $this->errorResponse('Your cart is empty.', null, 400);
         }
 
-        $address = $request->only(['country', 'state', 'city']);
+        $address = $request->only(['country', 'state', 'city', 'postal_code']);
         $options = $this->checkoutService->getShippingOptions($cart, $address);
 
         return $this->successResponse($options);

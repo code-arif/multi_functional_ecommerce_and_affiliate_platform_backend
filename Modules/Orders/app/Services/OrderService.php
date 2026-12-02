@@ -108,12 +108,13 @@ class OrderService
 
         $order = Order::create($payload);
 
+        $createdItems = collect();
         foreach ($items as $item) {
-            $order->items()->create($item);
+            $createdItems->push($order->items()->create($item));
         }
 
         // Initial status history entry
-        OrderStatusHistory::create([
+        $history = OrderStatusHistory::create([
             'order_id'         => $order->id,
             'old_status'       => null,
             'new_status'       => $order->status,
@@ -125,10 +126,14 @@ class OrderService
         ]);
 
         // Generate the invoice
-        $this->invoiceService->generateFor($order);
+        $invoice = $this->invoiceService->generateFor($order);
 
         // Audit trail (Super Admin monitoring)
         $this->logActivity($order, 'created', [], ['status' => $order->status], $order->user_id);
+
+        $order->setRelation('items', $createdItems);
+        $order->setRelation('statusHistories', collect([$history]));
+        $order->setRelation('invoice', $invoice);
 
         event(new OrderPlaced($order));
 
@@ -138,7 +143,7 @@ class OrderService
             'total'        => $order->total_amount,
         ]);
 
-        return $order->load(['items', 'statusHistories', 'invoice']);
+        return $order;
     }
 
     // ─────────────────────────────────────────────────────────────────────────

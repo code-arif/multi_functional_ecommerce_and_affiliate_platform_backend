@@ -6,6 +6,7 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Modules\Core\Services\SequenceService;
 use Modules\Core\Traits\HasUuid;
 use Modules\Vendor\Models\Vendor;
 
@@ -72,13 +73,18 @@ class StockTransfer extends Model
 
     public static function generateTransferNumber(): string
     {
-        $prefix = 'TRF-' . now()->format('Y') . '-';
-        $last = static::where('transfer_number', 'like', $prefix . '%')
-            ->orderByDesc('id')
-            ->value('transfer_number');
+        $year = now()->format('Y');
+        $prefix = 'TRF-' . $year . '-';
+        $sequenceService = app(SequenceService::class);
 
-        $seq = $last ? ((int) substr($last, -6)) + 1 : 1;
+        $sequence = $sequenceService->next("transfers:{$year}", function () use ($prefix) {
+            $last = static::where('transfer_number', 'like', $prefix . '%')
+                ->orderByDesc('id')
+                ->value('transfer_number');
 
-        return sprintf('%s%06d', $prefix, $seq);
+            return SequenceService::extractTrailingNumber($last);
+        });
+
+        return $sequenceService->formatDocumentNumber($prefix, $sequence, 6);
     }
 }
