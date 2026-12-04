@@ -3,12 +3,14 @@
 namespace Modules\Vendor\Http\Controllers;
 
 use Modules\Vendor\Models\Vendor;
+use Modules\Orders\Enums\OrderStatus;
 use Modules\Orders\Models\Order;
 use Modules\Product\Models\Product;
 use Modules\Product\Models\VendorProductPrice;
 use Modules\Reviews\Models\Review;
 use Modules\Core\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Http\Request;
 
 class VendorDashboardController
@@ -39,7 +41,7 @@ class VendorDashboardController
     {
         $totalOrders = Order::where('vendor_id', $vendor->id)->count();
         $totalRevenue = Order::where('vendor_id', $vendor->id)
-            ->whereIn('status', ['delivered', 'shipped', 'confirmed'])
+            ->whereIn('status', OrderStatus::committedRevenueStatusValues())
             ->sum('total_amount');
         $pendingOrders = Order::where('vendor_id', $vendor->id)
             ->where('status', 'pending')->count();
@@ -97,13 +99,20 @@ class VendorDashboardController
 
     private function getMonthlyRevenueTrend(Vendor $vendor): array
     {
-        $raw = Order::selectRaw('
-                DATE_FORMAT(created_at, "%Y-%m") as month,
+        // DATE_FORMAT is MySQL-only; strftime is SQLite's equivalent. The suite runs on
+        // sqlite :memory: (phpunit.xml) and production on MySQL, so the expression has to
+        // be chosen per driver or this endpoint cannot be tested at all.
+        $month = DB::connection()->getDriverName() === 'sqlite'
+            ? "strftime('%Y-%m', orders.created_at)"
+            : "DATE_FORMAT(orders.created_at, '%Y-%m')";
+
+        $raw = Order::selectRaw("
+                {$month} as month,
                 SUM(total_amount) as revenue,
                 COUNT(*) as order_count
-            ')
+            ")
             ->where('vendor_id', $vendor->id)
-            ->whereIn('status', ['delivered', 'shipped', 'confirmed'])
+            ->whereIn('status', OrderStatus::committedRevenueStatusValues())
             ->where('created_at', '>=', now()->subMonths(6)->startOfMonth())
             ->groupBy('month')
             ->orderBy('month')
@@ -119,6 +128,16 @@ class VendorDashboardController
 
     private function getTopProducts(Vendor $vendor): array
     {
+        // Two things this query must not get wrong:
+        //
+        // 1. Attribution. The same catalogue product is sold by several vendors, so
+        //    joining order_items on product_id alone credits this vendor with every
+        //    other vendor's sales of it. Only its own lines count.
+        //
+        // 2. The status filter's position. Inside a LEFT JOIN's ON clause it only
+        //    decides which `orders` rows match, and since nothing is selected from
+        //    `orders`, it filters nothing at all — every status was being summed.
+        //    As a WHERE on the joined table it restricts the lines actually counted.
         return Product::select('products.id', 'products.name', 'products.slug', 'products.thumbnail')
             ->selectRaw('COUNT(order_items.id) as total_sold')
             ->selectRaw('COALESCE(SUM(order_items.subtotal), 0) as revenue')
@@ -127,11 +146,12 @@ class VendorDashboardController
                     ->where('vendor_product_prices.vendor_id', $vendor->id)
                     ->where('vendor_product_prices.is_active', true);
             })
-            ->leftJoin('order_items', 'products.id', '=', 'order_items.product_id')
-            ->leftJoin('orders', function ($join) {
-                $join->on('order_items.order_id', '=', 'orders.id')
-                    ->whereIn('orders.status', ['delivered', 'shipped', 'confirmed']);
+            ->leftJoin('order_items', function ($join) use ($vendor) {
+                $join->on('products.id', '=', 'order_items.product_id')
+                    ->where('order_items.vendor_id', $vendor->id);
             })
+            ->leftJoin('orders', 'orders.id', '=', 'order_items.order_id')
+            ->whereIn('orders.status', OrderStatus::committedRevenueStatusValues())
             ->groupBy('products.id', 'products.name', 'products.slug', 'products.thumbnail')
             ->orderByDesc('total_sold')
             ->limit(10)

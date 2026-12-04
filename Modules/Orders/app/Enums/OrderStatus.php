@@ -163,4 +163,26 @@ enum OrderStatus: string
             self::Delivered->value,
         ];
     }
+
+    /**
+     * Statuses whose order value counts as revenue.
+     *
+     * Committed money: the order survived confirmation and has not been cancelled,
+     * returned, refunded or failed. `pending` is excluded because the order is not
+     * confirmed yet, so it is demand, not revenue. This is the single definition
+     * every revenue figure must use — before it existed, three different sets were
+     * in use (live statuses for stats, three statuses on the vendor dashboard, no
+     * filter at all in the admin reports) and they disagreed.
+     */
+    public static function committedRevenueStatusValues(): array
+    {
+        return [
+            self::Confirmed->value,
+            self::Processing->value,
+            self::ReadyToShip->value,
+            self::Shipped->value,
+            self::OutForDelivery->value,
+            self::Delivered->value,
+        ];
+    }
 }
