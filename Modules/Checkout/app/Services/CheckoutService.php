@@ -361,7 +361,10 @@ class CheckoutService
 
             $coupon = $this->resolveValidCoupon($lockedCart->coupon_code, $authoritativeSubtotal, $user);
             $couponDiscount = $coupon ? $this->computeCouponDiscount($coupon, $authoritativeSubtotal) : 0.0;
-            $taxRate = $this->taxCalculator->rateFor($shippingAddress);
+
+            // Same rate the preview quotes, plus the class it resolved from so every line
+            // can record what it was taxed under (null when only the configured default applied).
+            ['rate' => $taxRate, 'tax_class_id' => $taxClassId] = $this->taxCalculator->rateWithClassFor($shippingAddress);
 
             // First compute per-vendor shipping, tax, discount (without rounding drift) & pre-fee totals
             $preFeeGrandTotal = 0.0;
@@ -449,7 +452,15 @@ class CheckoutService
                 $primaryWarehouseId = null;
                 $vendorOwnerId = $vendorGroup['vendor_id'] > 0 ? $vendorGroup['vendor_id'] : null;
 
-                foreach ($vendorGroup['items'] as $item) {
+                // Split this order's tax across its lines in integer cents (remainder on the
+                // last line) so SUM(order_items.tax_amount) equals orders.tax_amount exactly.
+                $groupItems = array_values($vendorGroup['items']);
+                $lineTaxes = $this->allocateTaxAcrossLines(
+                    $vendorTax,
+                    array_map(fn ($line) => (float) $line->getAttribute('authoritative_total'), $groupItems)
+                );
+
+                foreach ($groupItems as $lineIndex => $item) {
                     /** @var Product $product */
                     $product = $item->getAttribute('locked_product');
                     /** @var ProductVariant|null $variant */
@@ -496,6 +507,10 @@ class CheckoutService
                         'unit_price'         => $unitPrice,
                         'quantity'           => $item->quantity,
                         'subtotal'           => $lineTotal,
+                        'tax_class_id'       => $taxClassId,
+                        'tax_rate'           => $taxRate,
+                        'taxable_amount'     => $lineTotal,
+                        'tax_amount'         => $lineTaxes[$lineIndex] ?? 0.0,
                     ];
 
                     $product->increment('total_sold', $item->quantity);
@@ -515,6 +530,7 @@ class CheckoutService
                     'discount_amount'          => $vendorDiscount,
                     'coupon_discount'          => $vendorDiscount,
                     'tax_amount'               => $vendorTax,
+                    'tax_rate'                 => $taxRate,
                     'payment_fee'              => $vendorPaymentFee,
                     'total_amount'             => $vendorTotal,
                     'coupon_id'                => $coupon?->id,
@@ -710,6 +726,42 @@ class CheckoutService
     public function taxRateFor(array $address, ?int $categoryId = null): float
     {
         return $this->taxCalculator->rateFor($address, $categoryId);
+    }
+
+    /**
+     * Split an order's tax across its lines without rounding drift.
+     *
+     * Every non-final line is floored to the cent and the last line absorbs the remainder,
+     * so the sum is exactly the order total by construction. Same rule the T1 backfill uses.
+     *
+     * @param  array<int, float>  $lineSubtotals  line merchandise totals, in order
+     * @return array<int, float> tax per line, indexed like $lineSubtotals
+     */
+    private function allocateTaxAcrossLines(float $orderTax, array $lineSubtotals): array
+    {
+        $count = count($lineSubtotals);
+
+        if ($count === 0) {
+            return [];
+        }
+
+        $taxCents = (int) round($orderTax * 100);
+        $lineCents = array_map(fn ($subtotal) => (int) round(((float) $subtotal) * 100), $lineSubtotals);
+        $lineCentsTotal = array_sum($lineCents);
+        $lastIndex = $count - 1;
+        $allocated = 0;
+        $shares = [];
+
+        foreach ($lineCents as $index => $cents) {
+            $share = $index === $lastIndex
+                ? $taxCents - $allocated
+                : ($lineCentsTotal > 0 ? intdiv($taxCents * $cents, $lineCentsTotal) : 0);
+
+            $allocated += $share;
+            $shares[$index] = round($share / 100, 2);
+        }
+
+        return $shares;
     }
 
     private function allocateProportionalAmount(
