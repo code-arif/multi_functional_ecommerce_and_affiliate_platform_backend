@@ -87,7 +87,12 @@ return new class extends Migration
         }
     }
 
-    private function backfill(): void
+    /**
+     * Public so the regression test can drive exactly the code a deploy runs; the
+     * migration itself is the only production caller. Re-running it is safe: it
+     * recomputes from the stored order figures and rewrites the same values.
+     */
+    public function backfill(): void
     {
         if (! Schema::hasTable('orders') || ! Schema::hasTable('order_items')) {
             return;

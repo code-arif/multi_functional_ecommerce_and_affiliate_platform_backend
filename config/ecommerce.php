@@ -63,6 +63,19 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Tax
+    |--------------------------------------------------------------------------
+    |
+    | Rates live in `tax_rates` (see TaxSeeder). The default below only answers when
+    | no active rate matches a destination: 0.00 reproduces what the old hardcoded
+    | map returned for an unknown country, so a missing rate never invents a charge.
+    */
+    'tax' => [
+        'default_rate' => env('TAX_DEFAULT_RATE', 0.0),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Images
     |--------------------------------------------------------------------------
     */

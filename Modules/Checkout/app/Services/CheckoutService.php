@@ -13,6 +13,7 @@ use Modules\Cart\Models\Cart;
 use Modules\Cart\Services\CartService;
 use Modules\Checkout\Events\CheckoutProcessed;
 use Modules\Checkout\Models\CheckoutIdempotencyKey;
+use Modules\Finance\Services\TaxCalculator;
 use Modules\Inventory\Services\WarehouseAllocationService;
 use Modules\Inventory\Services\WarehouseStockService;
 use Modules\Inventory\Models\InventoryLog;
@@ -37,7 +38,8 @@ class CheckoutService
         private PaymentService $paymentService,
         private ShippingService $shippingService,
         private WarehouseAllocationService $warehouseAllocationService,
-        private WarehouseStockService $warehouseStockService
+        private WarehouseStockService $warehouseStockService,
+        private TaxCalculator $taxCalculator
     ) {}
 
     /**
@@ -82,7 +84,7 @@ class CheckoutService
 
         $coupon = $this->resolveValidCoupon($cart->coupon_code, $authoritativeSubtotal, $user);
         $couponDiscount = $coupon ? $this->computeCouponDiscount($coupon, $authoritativeSubtotal) : 0.0;
-        $taxRate = $this->getTaxRate($shippingAddress);
+        $taxRate = $this->taxCalculator->rateFor($shippingAddress);
 
         $groups = [];
         $preFeeTotal = 0.0;
@@ -359,7 +361,7 @@ class CheckoutService
 
             $coupon = $this->resolveValidCoupon($lockedCart->coupon_code, $authoritativeSubtotal, $user);
             $couponDiscount = $coupon ? $this->computeCouponDiscount($coupon, $authoritativeSubtotal) : 0.0;
-            $taxRate = $this->getTaxRate($shippingAddress);
+            $taxRate = $this->taxCalculator->rateFor($shippingAddress);
 
             // First compute per-vendor shipping, tax, discount (without rounding drift) & pre-fee totals
             $preFeeGrandTotal = 0.0;
@@ -701,9 +703,13 @@ class CheckoutService
 
     public function calculateTax(float $subtotal, array $address): float
     {
-        $rate = $this->getTaxRate($address);
+        return $this->taxCalculator->calculate($subtotal, $address);
+    }
 
-        return round($subtotal * $rate, 2);
+    /** The effective rate for a destination — the quote and the charge must share it. */
+    public function taxRateFor(array $address, ?int $categoryId = null): float
+    {
+        return $this->taxCalculator->rateFor($address, $categoryId);
     }
 
     private function allocateProportionalAmount(
@@ -868,19 +874,4 @@ class CheckoutService
         return ['full' => 'No address provided'];
     }
 
-    private function getTaxRate(array $address): float
-    {
-        $country = $address['country'] ?? $address['full'] ?? '';
-        $rates = [
-            'Bangladesh' => 0.05,
-            'BD'         => 0.05,
-            'India'      => 0.18,
-            'USA'        => 0.0,
-            'US'         => 0.0,
-            'UK'         => 0.20,
-            'GB'         => 0.20,
-        ];
-
-        return $rates[$country] ?? config('ecommerce.tax.default_rate', 0.0);
-    }
 }

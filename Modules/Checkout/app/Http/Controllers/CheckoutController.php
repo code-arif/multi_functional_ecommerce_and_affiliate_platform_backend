@@ -137,23 +137,8 @@ class CheckoutController
 
         return $this->successResponse([
             'subtotal'   => $cart->subtotal,
-            'tax_rate'   => $this->getTaxRateForCountry($validated['country'] ?? ''),
+            'tax_rate'   => $this->checkoutService->taxRateFor($validated),
             'tax_amount' => $taxAmount,
         ]);
-    }
-
-    private function getTaxRateForCountry(?string $country): float
-    {
-        $rates = [
-            'Bangladesh' => 0.05,
-            'BD'         => 0.05,
-            'India'      => 0.18,
-            'USA'        => 0.0,
-            'US'         => 0.0,
-            'UK'         => 0.20,
-            'GB'         => 0.20,
-        ];
-
-        return $rates[$country ?? ''] ?? 0.0;
     }
 }

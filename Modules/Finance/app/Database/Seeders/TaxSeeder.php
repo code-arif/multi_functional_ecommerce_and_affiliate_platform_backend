@@ -9,9 +9,10 @@ use Modules\Finance\Models\TaxRate;
 /**
  * The rates the platform charges today, moved out of code and into data.
  *
- * Values are exactly the map in CheckoutService::getTaxRate(), so seeding this
- * changes no total by itself: BD 5%, IN 18%, GB (UK) 20%, US 0%. Idempotent —
- * re-running updates the rows instead of duplicating them.
+ * Values are exactly the rates the platform charged while they were hardcoded in
+ * CheckoutService, so seeding this changes no total by itself: BD 5%, IN 18%, GB
+ * (UK) 20%, US 0%. Idempotent — re-running updates the rows instead of duplicating
+ * them.
  */
 class TaxSeeder extends Seeder
 {
