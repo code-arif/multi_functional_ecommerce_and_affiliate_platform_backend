@@ -1,0 +1,70 @@
+name: Backend CI
+
+on:
+  push:
+    branches: [v2, main]
+  pull_request:
+
+concurrency:
+  group: backend-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          # Matches the runtime the suite is verified against locally.
+          # composer.json still allows ^8.2; a floor job for 8.3 is a follow-up.
+          php-version: '8.5'
+          extensions: mbstring, pdo_sqlite, sqlite3, bcmath, intl, zip, curl, gd
+          coverage: none
+
+      - name: Resolve composer cache directory
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache composer packages
+        uses: actions/cache@v4
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            composer-${{ runner.os }}-
+
+      - name: Install dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          php artisan config:clear
+
+      # Runs the Unit, Feature and Modules suites. phpunit.xml pins sqlite
+      # :memory:, array cache/session, sync queue and the array mailer, so no
+      # database service is required. tests/Feature/RouteSurfaceIntegrityTest.php
+      # asserts the audited route surface (549 routes, /api/v1 only) inside
+      # this run.
+      - name: Run test suite
+        run: php artisan test
+
+      # Catches routes that cannot be serialised — route:cache is part of the
+      # deploy path, and it previously booted on a duplicate-route surface.
+      - name: Assert routes compile for caching
+        run: php artisan route:cache
+
+      # Style gate deliberately disabled: `pint --test` reports 608 issues
+      # across 837 files, so a full gate is red today. See Part 4b/4c notes in
+      # docs/DEVELOPMENT_PROGRESS.md before enabling it here.
