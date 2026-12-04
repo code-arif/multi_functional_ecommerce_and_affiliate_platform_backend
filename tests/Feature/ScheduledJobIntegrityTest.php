@@ -2,9 +2,9 @@
 
 use App\Jobs\CleanExpiredCarts;
 use App\Jobs\ProcessInventoryUpdate;
-use App\Services\Cache\CacheService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Cart\Models\Cart;
+use Modules\Core\Services\Cache\CacheService;
 use Modules\Product\Models\Product;
 
 uses(RefreshDatabase::class);

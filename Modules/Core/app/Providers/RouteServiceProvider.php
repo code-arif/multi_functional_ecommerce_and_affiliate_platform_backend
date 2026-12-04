@@ -24,7 +24,6 @@ class RouteServiceProvider extends ServiceProvider
      */
     public function map(): void
     {
-        $this->mapApiRoutes();
         $this->mapWebRoutes();
     }
 
@@ -39,20 +38,6 @@ class RouteServiceProvider extends ServiceProvider
         $path = module_path($name, '/routes/web.php');
         if (file_exists($path)) {
             Route::middleware('web')->group($path);
-        }
-    }
-
-    /**
-     * Define the "api" routes for the application.
-     *
-     * These routes are typically stateless.
-     */
-    protected function mapApiRoutes(): void
-    {
-        $name = $this->moduleName ?? $this->name;
-        $path = module_path($name, '/routes/api.php');
-        if (file_exists($path)) {
-            Route::middleware('api')->prefix('api')->name('api.')->group($path);
         }
     }
 }

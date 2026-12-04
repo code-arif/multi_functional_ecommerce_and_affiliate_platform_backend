@@ -2,19 +2,19 @@
 
 namespace App\Providers;
 
-use App\Services\Cache\CacheService;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Modules\Core\Services\Cache\CacheService;
 
 class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
         // Singleton cache service
-        $this->app->singleton(CacheService::class, fn() => new CacheService());
+        $this->app->singleton(CacheService::class, fn () => new CacheService);
     }
 
     public function boot(): void

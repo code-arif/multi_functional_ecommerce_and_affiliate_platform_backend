@@ -6,7 +6,6 @@ use Modules\Cms\Http\Controllers\AdminCmsBlockController;
 use Modules\Cms\Http\Controllers\AdminCmsMenuController;
 use Modules\Cms\Http\Controllers\AdminCmsPageController;
 use Modules\Cms\Http\Controllers\CmsController;
-use Modules\Cms\Http\Controllers\SeoController;
 
 /*
 |--------------------------------------------------------------------------
@@ -29,15 +28,11 @@ Route::prefix('cms')->middleware('throttle:api')->group(function () {
     Route::get('settings',          [CmsController::class, 'settings']);
 });
 
-// SEO — public metadata & sitemap
-Route::prefix('seo')->middleware('throttle:api')->group(function () {
-    Route::get('homepage',          [SeoController::class, 'homepage']);
-    Route::get('product/{slug}',    [SeoController::class, 'product']);
-    Route::get('category/{slug}',   [SeoController::class, 'category']);
-    Route::get('page/{slug}',       [SeoController::class, 'page']);
-});
-
-Route::get('sitemap.xml',           [SeoController::class, 'sitemap']);
+// The five SEO endpoints were removed in Part 3b-iii: all of them measured
+// 0 consumers in every panel, Postman and customer-front, and the Next.js
+// storefront emits its own canonical/OpenGraph/JSON-LD. The sitemap is now
+// only produced by the scheduled `sitemap:generate` command, which writes
+// public/sitemap.xml through Modules\Cms\Services\SeoService.
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ADMIN CMS & BANNER ROUTES — auth:sanctum + admin middleware

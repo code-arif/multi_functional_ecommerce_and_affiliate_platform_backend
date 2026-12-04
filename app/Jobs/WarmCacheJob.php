@@ -2,12 +2,12 @@
 
 namespace App\Jobs;
 
-use App\Services\Cache\CacheService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
+use Modules\Core\Services\Cache\CacheService;
 
 class WarmCacheJob implements ShouldQueue
 {
@@ -18,5 +18,8 @@ class WarmCacheJob implements ShouldQueue
         $cache->warmCriticalCaches();
     }
 
-    public function queue(): string { return 'default'; }
+    public function queue(): string
+    {
+        return 'default';
+    }
 }

@@ -2,14 +2,14 @@
 
 namespace App\Jobs;
 
-use Modules\Product\Models\Product;
-use App\Services\Cache\CacheService;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
+use Modules\Core\Services\Cache\CacheService;
+use Modules\Product\Models\Product;
 
 class ProcessInventoryUpdate implements ShouldQueue
 {
@@ -26,7 +26,9 @@ class ProcessInventoryUpdate implements ShouldQueue
     public function handle(CacheService $cache): void
     {
         $product = Product::find($this->productId);
-        if (!$product) return;
+        if (! $product) {
+            return;
+        }
 
         if ($this->action === 'decrement') {
             $product->decrement('stock_quantity', $this->quantity);
@@ -39,7 +41,7 @@ class ProcessInventoryUpdate implements ShouldQueue
                 Log::channel('orders')
                     ->warning("Low stock alert: {$product->name}", [
                         'product_id' => $product->id,
-                        'stock'      => $product->stock_quantity,
+                        'stock' => $product->stock_quantity,
                     ]);
             }
         } elseif ($this->action === 'increment') {
@@ -52,5 +54,8 @@ class ProcessInventoryUpdate implements ShouldQueue
         $cache->forgetProduct($product->slug);
     }
 
-    public function queue(): string { return 'default'; }
+    public function queue(): string
+    {
+        return 'default';
+    }
 }
