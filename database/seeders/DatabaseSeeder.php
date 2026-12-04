@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use Illuminate\Database\Seeder;
 use Modules\Catalog\Database\Seeders\BrandSeeder as CatalogBrandSeeder;
 use Modules\Catalog\Database\Seeders\CategorySeeder;
+use Modules\Finance\Database\Seeders\TaxSeeder;
 use Modules\Orders\Database\Seeders\OrdersDatabaseSeeder;
 use Modules\Payments\Models\PaymentGateway;
 use Modules\Product\Database\Seeders\ProductDatabaseSeeder;
@@ -17,6 +18,7 @@ class DatabaseSeeder extends Seeder
     {
         $this->call([
             RBACSeeder::class,
+            TaxSeeder::class,
             CategorySeeder::class,
             CatalogBrandSeeder::class,
             VendorDatabaseSeeder::class,
