@@ -2,7 +2,7 @@
 
 namespace App\Console\Commands;
 
-use App\Models\Cart;
+use Modules\Cart\Models\Cart;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Log;
 

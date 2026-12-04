@@ -4,8 +4,8 @@ namespace Modules\Support\Http\Controllers;
 
 use Modules\Support\Models\ChatRoom;
 use Modules\Support\Services\ChatService;
-use Modules\Support\Http\Resources\ChatRoomResource;
-use Modules\Support\Http\Resources\ChatMessageResource;
+use Modules\Support\Transformers\ChatRoomResource;
+use Modules\Support\Transformers\ChatMessageResource;
 use Modules\Support\Http\Requests\CreateChatRoomRequest;
 use Modules\Core\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;

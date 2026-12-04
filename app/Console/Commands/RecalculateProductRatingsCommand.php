@@ -2,7 +2,7 @@
 
 namespace App\Console\Commands;
 
-use App\Models\Product;
+use Modules\Product\Models\Product;
 use Illuminate\Console\Command;
 
 class RecalculateProductRatingsCommand extends Command

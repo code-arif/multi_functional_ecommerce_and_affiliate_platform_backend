@@ -1,6 +1,6 @@
 <?php
 
-namespace Modules\Support\Classes\Services;
+namespace Modules\Support\Services;
 
 use App\Models\User;
 use Modules\Support\Models\ChatMessage;

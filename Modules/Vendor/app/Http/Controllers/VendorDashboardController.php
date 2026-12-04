@@ -121,7 +121,7 @@ class VendorDashboardController
     {
         return Product::select('products.id', 'products.name', 'products.slug', 'products.thumbnail')
             ->selectRaw('COUNT(order_items.id) as total_sold')
-            ->selectRaw('COALESCE(SUM(order_items.total), 0) as revenue')
+            ->selectRaw('COALESCE(SUM(order_items.subtotal), 0) as revenue')
             ->join('vendor_product_prices', function ($join) use ($vendor) {
                 $join->on('products.id', '=', 'vendor_product_prices.product_id')
                     ->where('vendor_product_prices.vendor_id', $vendor->id)

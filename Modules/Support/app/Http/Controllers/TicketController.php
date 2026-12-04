@@ -4,8 +4,8 @@ namespace Modules\Support\Http\Controllers;
 
 use Modules\Support\Models\Ticket;
 use Modules\Support\Models\TicketMessage;
-use Modules\Support\Http\Resources\TicketResource;
-use Modules\Support\Http\Resources\TicketMessageResource;
+use Modules\Support\Transformers\TicketResource;
+use Modules\Support\Transformers\TicketMessageResource;
 use Modules\Support\Http\Requests\StoreTicketRequest;
 use Modules\Support\Http\Requests\AddTicketMessageRequest;
 use Modules\Support\Http\Requests\UpdateTicketStatusRequest;

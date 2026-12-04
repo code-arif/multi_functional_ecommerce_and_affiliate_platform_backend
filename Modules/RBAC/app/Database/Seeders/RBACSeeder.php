@@ -51,9 +51,14 @@ class RBACSeeder extends Seeder
             'vendors.view', 'vendors.create', 'vendors.edit', 'vendors.delete',
             'vendors.approve', 'vendors.manage', 'vendors.suspend',
 
-            // ─── Coupons / Promotions ─────────────────────────────
+            // ─── Coupons ──────────────────────────────────────────
             'coupons.view', 'coupons.create', 'coupons.edit', 'coupons.delete',
             'coupons.manage',
+
+            // ─── Promotions ───────────────────────────────────────
+            // Consumed by routes/api/v1/api.php and Modules/Promotions/app/Policies/PromotionPolicy.php.
+            'promotions.view', 'promotions.create', 'promotions.edit',
+            'promotions.delete', 'promotions.manage',
 
             // ─── Banners ──────────────────────────────────────────
             'banners.view', 'banners.create', 'banners.edit', 'banners.delete',

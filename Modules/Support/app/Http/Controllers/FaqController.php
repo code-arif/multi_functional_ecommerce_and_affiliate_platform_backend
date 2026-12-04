@@ -4,8 +4,8 @@ namespace Modules\Support\Http\Controllers;
 
 use Modules\Support\Models\Faq;
 use Modules\Support\Models\FaqCategory;
-use Modules\Support\Http\Resources\FaqResource;
-use Modules\Support\Http\Resources\FaqCategoryResource;
+use Modules\Support\Transformers\FaqResource;
+use Modules\Support\Transformers\FaqCategoryResource;
 use Modules\Support\Http\Requests\StoreFaqRequest;
 use Modules\Support\Http\Requests\UpdateFaqRequest;
 use Modules\Support\Http\Requests\StoreFaqCategoryRequest;
