@@ -348,7 +348,7 @@ class PaymentGatewayService
             'sort_order'             => (int) $gw->sort_order,
             'schema'                 => $schema,
             'webhook_url'            => $gw->requires_online_action
-                ? url("/api/v1/payments/webhooks/{$gw->code}")
+                ? url("/api/v1/payments/webhook/{$gw->code}")
                 : null,
             'deleted_at'             => $gw->deleted_at,
             'updated_at'             => $gw->updated_at,
