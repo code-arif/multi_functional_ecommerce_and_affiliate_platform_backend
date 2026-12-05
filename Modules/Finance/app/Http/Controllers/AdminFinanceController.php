@@ -7,6 +7,8 @@ use Modules\Finance\Models\CodCollection;
 use Modules\Finance\Models\Commission;
 use Modules\Finance\Models\VendorPayoutRequest;
 use Modules\Finance\Models\VendorSettlement;
+use Modules\Finance\Models\PaymentReconciliationMismatch;
+use Modules\Finance\Models\PaymentReconciliationRun;
 use Modules\Finance\Http\Resources\CommissionResource;
 use Modules\Finance\Http\Resources\PayoutResource;
 use Modules\Finance\Http\Resources\SettlementResource;
@@ -165,5 +167,66 @@ class AdminFinanceController
         $updated = $this->financeService->settleCodToVendor($codCollection);
 
         return $this->successResponse($updated, 'COD collection settled to vendor.');
+    }
+
+    // ─── Settlement reconciliation (T9) ───────────────────────────
+
+    public function reconciliationRuns(Request $request): JsonResponse
+    {
+        $runs = PaymentReconciliationRun::query()
+            ->when($request->query('provider'), fn ($query, $provider) => $query->where('provider', $provider))
+            ->when($request->query('status'), fn ($query, $status) => $query->where('status', $status))
+            ->when($request->query('date'), fn ($query, $date) => $query->whereDate('settled_on', $date))
+            ->latest('id')
+            ->paginate((int) $request->query('per_page', 20));
+
+        return $this->paginatedResponse($runs, 'Reconciliation runs retrieved.');
+    }
+
+    public function reconciliationRun(PaymentReconciliationRun $run): JsonResponse
+    {
+        return $this->successResponse(
+            $run->load('mismatches'),
+            'Reconciliation run retrieved.'
+        );
+    }
+
+    /**
+     * The console's work queue: every disagreement still waiting for finance.
+     */
+    public function reconciliationMismatches(Request $request): JsonResponse
+    {
+        $state = $request->query('state', 'open');
+
+        $mismatches = PaymentReconciliationMismatch::query()
+            ->with(['run:id,uuid,provider,settled_on,status', 'payment:id,uuid,order_id,transaction_id,amount,currency,payment_status'])
+            ->when($request->query('type'), fn ($query, $type) => $query->where('type', $type))
+            ->when($request->query('provider'), fn ($query, $provider) => $query->whereHas('run', fn ($run) => $run->where('provider', $provider)))
+            ->when($request->query('run'), fn ($query, $uuid) => $query->whereHas('run', fn ($run) => $run->where('uuid', $uuid)))
+            ->when($state === 'open', fn ($query) => $query->whereNull('resolved_at'))
+            ->when($state === 'resolved', fn ($query) => $query->whereNotNull('resolved_at'))
+            ->latest('id')
+            ->paginate((int) $request->query('per_page', 20));
+
+        return $this->paginatedResponse($mismatches, 'Reconciliation mismatches retrieved.');
+    }
+
+    public function resolveReconciliationMismatch(Request $request, PaymentReconciliationMismatch $mismatch): JsonResponse
+    {
+        $validated = $request->validate([
+            'note' => 'nullable|string|max:1000',
+        ]);
+
+        if ($mismatch->resolved_at !== null) {
+            return $this->errorResponse('This mismatch is already resolved.', null, 422);
+        }
+
+        $mismatch->update([
+            'resolved_at'     => now(),
+            'resolved_by'     => $request->user()?->id,
+            'resolution_note' => $validated['note'] ?? null,
+        ]);
+
+        return $this->successResponse($mismatch->fresh(), 'Mismatch marked resolved.');
     }
 }

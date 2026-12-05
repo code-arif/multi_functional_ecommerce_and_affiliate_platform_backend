@@ -92,7 +92,7 @@ class OrderController
     /**
      * GET /api/v1/orders/{orderNumber}/invoice
      */
-    public function invoice(Request $request, string $orderNumber): JsonResponse
+    public function invoice(Request $request, string $orderNumber)
     {
         try {
             $order = $this->orderService->findForCustomer($request->user()->id, $orderNumber);
@@ -101,6 +101,11 @@ class OrderController
         }
 
         $invoice = $this->invoiceService->generateFor($order);
+
+        if ($request->query('format') === 'pdf') {
+            return $this->invoiceService->renderPdf($invoice)
+                ->download($invoice->invoice_number . '.pdf');
+        }
 
         return $this->successResponse(new InvoiceResource($invoice->load('order')));
     }

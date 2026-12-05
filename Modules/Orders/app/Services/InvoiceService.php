@@ -38,28 +38,40 @@ class InvoiceService
 
     /**
      * Keep the invoice in sync when the order status / payment changes.
+     *
+     * The money snapshot is frozen at issue time, so only the status and the
+     * paid/voided timestamps may move here — never the amounts.
      */
     public function syncWithOrder(Order $order): void
     {
         $invoice = $order->invoice ?? $this->generateFor($order);
 
-        $data = [
-            'subtotal'        => $order->subtotal,
-            'shipping_charge' => $order->shipping_charge,
-            'discount_amount' => $order->discount_amount,
-            'tax_amount'      => $order->tax_amount,
-            'total_amount'    => $order->total_amount,
-        ];
+        $data = [];
 
         if ($order->payment_status === 'paid' && $invoice->status !== 'paid') {
-            $data['status']   = 'paid';
-            $data['paid_at']  = $order->paid_at ?? now();
+            $data['status']  = 'paid';
+            $data['paid_at'] = $order->paid_at ?? now();
         }
 
         if ($order->status === 'cancelled' && $invoice->status !== 'void') {
             $data['status'] = 'void';
         }
 
-        $invoice->update($data);
+        if ($data !== []) {
+            $invoice->update($data);
+        }
+    }
+
+    /**
+     * Render the invoice as a PDF document (DomPDF).
+     */
+    public function renderPdf(Invoice $invoice): \Barryvdh\DomPDF\PDF
+    {
+        $invoice->loadMissing('order');
+
+        return \Barryvdh\DomPDF\Facade\Pdf::loadView('orders::invoice', [
+            'invoice' => $invoice,
+            'order'   => $invoice->order,
+        ])->setPaper('a4');
     }
 }

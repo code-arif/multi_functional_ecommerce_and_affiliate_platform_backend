@@ -35,6 +35,25 @@ class Invoice extends Model
         'paid_at'         => 'datetime',
     ];
 
+    protected static function booted(): void
+    {
+        // An invoice is a frozen snapshot of an order at issue time: once it
+        // exists, none of the money fields (or the number/order it belongs to)
+        // may be rewritten. Status transitions (issued -> paid/void) and notes
+        // are the only mutable attributes.
+        static::updating(function (self $invoice) {
+            foreach ([
+                'invoice_number', 'order_id',
+                'subtotal', 'shipping_charge', 'discount_amount', 'tax_amount', 'total_amount',
+                'issued_at',
+            ] as $field) {
+                if ($invoice->isDirty($field)) {
+                    $invoice->{$field} = $invoice->getOriginal($field);
+                }
+            }
+        });
+    }
+
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);

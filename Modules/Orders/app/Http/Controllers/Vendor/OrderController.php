@@ -139,13 +139,18 @@ class OrderController
     /**
      * GET /api/v1/vendor/orders/{order}/invoice
      */
-    public function invoice(Request $request, Order $order): JsonResponse
+    public function invoice(Request $request, Order $order)
     {
         if (!$this->assertOwns($request, $order)) {
             return $this->errorResponse('Order not found for your shop.', null, 404);
         }
 
         $invoice = $this->invoiceService->generateFor($order);
+
+        if ($request->query('format') === 'pdf') {
+            return $this->invoiceService->renderPdf($invoice)
+                ->download($invoice->invoice_number . '.pdf');
+        }
 
         return $this->successResponse(new InvoiceResource($invoice));
     }

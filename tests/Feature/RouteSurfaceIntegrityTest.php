@@ -89,29 +89,29 @@ it('registers every method and uri only once across route files', function () {
 | The counts here are the ones the test environment sees. `route:list` in
 | local development reports one extra route — `POST _boost/browser-logs`,
 | registered by laravel/boost (a dev dependency) only outside APP_ENV=testing
-| — which is why the total below is 550 and not the audited 551.
+| — which is why the total below is 554 and not the audited 555.
 |
 */
 
-it('keeps the audited route surface at 550 application routes', function () {
+it('keeps the audited route surface at 554 application routes', function () {
     $routes = collect(Route::getRoutes()->getRoutes())
         ->reject(fn ($route) => $route->uri() === '_boost/browser-logs')
         ->count();
 
     expect($routes)->toBe(
-        550,
+        554,
         'The registered route surface changed. If this addition or removal is intended, bump the '
         .'expected count here and update docs/ROUTE_SURFACE_AUDIT.md in the same commit.'
     );
 });
 
-it('keeps the audited api route surface at 523 routes', function () {
+it('keeps the audited api route surface at 527 routes', function () {
     $routes = collect(Route::getRoutes()->getRoutes())
         ->filter(fn ($route) => str_starts_with($route->uri(), 'api/'))
         ->count();
 
     expect($routes)->toBe(
-        523,
+        527,
         'The /api surface changed. If this is intended, bump the expected count here and update '
         .'docs/ROUTE_SURFACE_AUDIT.md in the same commit.'
     );

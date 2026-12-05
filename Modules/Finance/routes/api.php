@@ -62,5 +62,15 @@ Route::middleware(['auth:sanctum', 'admin', 'banned'])
                 ->middleware('permission:finance.manage'); // DONE
             Route::post('cod-collections/{codCollection}/settle',    [AdminFinanceController::class, 'settleCod'])
                 ->middleware('permission:finance.manage'); // DONE
+
+            // Settlement reconciliation (T9)
+            Route::get('reconciliation-runs',        [AdminFinanceController::class, 'reconciliationRuns'])
+                ->middleware('permission:finance.view');
+            Route::get('reconciliation-runs/{run:uuid}', [AdminFinanceController::class, 'reconciliationRun'])
+                ->middleware('permission:finance.view');
+            Route::get('reconciliation-mismatches',  [AdminFinanceController::class, 'reconciliationMismatches'])
+                ->middleware('permission:finance.view');
+            Route::post('reconciliation-mismatches/{mismatch:uuid}/resolve', [AdminFinanceController::class, 'resolveReconciliationMismatch'])
+                ->middleware('permission:finance.manage');
         });
     });
