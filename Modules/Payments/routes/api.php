@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use Modules\Payments\Http\Controllers\AdminPaymentGatewayController;
 use Modules\Payments\Http\Controllers\AdminRefundController;
 use Modules\Payments\Http\Controllers\PaymentController;
+use Modules\Payments\Http\Controllers\PaymentWebhookController;
 
 /*
 |--------------------------------------------------------------------------
@@ -11,6 +12,19 @@ use Modules\Payments\Http\Controllers\PaymentController;
 |--------------------------------------------------------------------------
 */
 Route::get('payments/gateways', [PaymentController::class, 'gateways']); // DONE
+
+/*
+|--------------------------------------------------------------------------
+| Provider Callbacks (no session, verified by the driver)
+|--------------------------------------------------------------------------
+*/
+Route::post('payments/webhook/{provider}', [PaymentWebhookController::class, 'handle'])
+    ->where('provider', '[a-z0-9_]+');
+
+// SSLCommerz redirects the browser with POST, clients may probe with GET;
+// both are accepted and settle the payment when the payload verifies.
+Route::match(['get', 'post'], 'payments/return/{outcome}', [PaymentWebhookController::class, 'handleReturn'])
+    ->where('outcome', '[a-z]+');
 
 /*
 |--------------------------------------------------------------------------

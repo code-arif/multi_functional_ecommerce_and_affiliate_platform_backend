@@ -27,7 +27,7 @@ class PaymentService
     /**
      * Authoritative list of drivers that can actually move money.
      *
-     * A payment gateway row whose `driver` is absent here (bKash, Nagad, SSLCommerz today)
+     * A payment gateway row whose `driver` is absent here (bKash and Nagad today)
      * has no implementation, so it must never be offered or accepted at checkout.
      *
      * @return array<string, class-string<PaymentGatewayInterface>>
@@ -35,8 +35,9 @@ class PaymentService
     public static function driverClasses(): array
     {
         return [
-            'cod'    => CodGateway::class,
-            'stripe' => StripeGateway::class,
+            'cod'        => CodGateway::class,
+            'stripe'     => StripeGateway::class,
+            'sslcommerz' => SslcommerzGateway::class,
         ];
     }
 
@@ -100,6 +101,136 @@ class PaymentService
     }
 
     /**
+     * Start a hosted online payment session for an order.
+     *
+     * The payment row is created before the provider call so a provider outage
+     * still leaves an auditable pending attempt (and never a 500/rolled-back order).
+     */
+    public function initiateOnlinePayment(Order $order, PaymentGateway $gatewayConfig, float $gatewayFee = 0, array $customer = []): Payment
+    {
+        $amount = (float) ($order->total_amount ?? $order->total ?? 0);
+        $currency = config('ecommerce.currency', 'BDT');
+
+        $payment = Payment::where('order_id', $order->id)->latest('id')->first();
+
+        // A completed payment is final; replaying initiation must not create another one.
+        if ($payment && $payment->payment_status === 'paid') {
+            return $payment;
+        }
+
+        // Reuse an existing live hosted session for this gateway (idempotent retry).
+        if (
+            $payment
+            && $payment->gateway === $gatewayConfig->code
+            && $payment->status === 'pending'
+            && ! empty($payment->gateway_response['redirect_url'])
+        ) {
+            return $payment;
+        }
+
+        $fee = round($gatewayFee, 2);
+        $net = max(0, round($amount - $fee, 2));
+
+        $payment ??= new Payment(['order_id' => $order->id]);
+
+        $payment->fill([
+            'payment_method' => $gatewayConfig->code,
+            'payment_status' => 'pending',
+            'gateway'        => $gatewayConfig->code,
+            'status'         => 'pending',
+            'amount'         => $amount,
+            'fee'            => $fee,
+            'net'            => $net,
+            'currency'       => $currency,
+        ])->save();
+
+        $driver = $this->makeGateway($gatewayConfig);
+
+        if (! $driver instanceof HostedRedirectGateway) {
+            throw new \InvalidArgumentException("Gateway {$gatewayConfig->code} does not support hosted checkout.");
+        }
+
+        $customer = array_merge([
+            'customer_name'     => $order->shipping_name ?: config('ecommerce.store_name', 'Customer'),
+            'customer_email'    => $order->shipping_email ?: config('ecommerce.store_email'),
+            'customer_phone'    => $order->shipping_phone ?: config('ecommerce.store_phone'),
+            'customer_address'  => $order->shipping_address_line1 ?: 'N/A',
+            'customer_city'     => $order->shipping_city ?: 'Dhaka',
+            'customer_postcode' => $order->shipping_postal_code ?: '1000',
+            'customer_country'  => $order->shipping_country ?: 'Bangladesh',
+            'product_name'      => 'Order ' . $order->order_number,
+            'item_count'        => (int) $order->items()->sum('quantity'),
+            'order_uuid'        => $order->uuid,
+        ], $customer);
+
+        try {
+            $result = $driver->charge(array_merge($customer, [
+                'amount'        => $amount,
+                'currency'      => $currency,
+                'order_id'      => $order->id,
+                'order_number'  => $order->order_number,
+                'payment_uuid'  => $payment->uuid,
+                'tran_id'       => $payment->uuid,
+            ]));
+        } catch (\Throwable $e) {
+            Log::channel('payments')->error('Payment initiation failed', [
+                'order_id' => $order->id,
+                'payment_id' => $payment->id,
+                'gateway' => $gatewayConfig->code,
+                'error' => $e->getMessage(),
+            ]);
+
+            $result = [
+                'success' => false,
+                'status'  => 'failed',
+                'message' => 'The payment gateway is temporarily unavailable. Please try again.',
+            ];
+        }
+
+        $response = [
+            'success'      => (bool) ($result['success'] ?? false),
+            'status'       => (string) ($result['status'] ?? 'failed'),
+            'driver'       => $gatewayConfig->driver,
+            'redirect_url' => $result['redirect_url'] ?? null,
+            'session_key'  => $result['session_key'] ?? null,
+            'message'      => $result['message'] ?? null,
+        ];
+
+        $payment->update([
+            'gateway_response' => array_merge($payment->gateway_response ?? [], $response),
+        ]);
+
+        $transactionData = [
+            'order_id'         => $order->id,
+            'transaction_id'   => $payment->transaction_id,
+            'type'             => 'payment',
+            'amount'           => $amount,
+            'fee'              => $fee,
+            'net'              => $net,
+            'currency'         => $currency,
+            'status'           => 'pending',
+            'gateway_response' => $response,
+            'notes'            => "Hosted session via {$gatewayConfig->name}.",
+        ];
+
+        $existingTransaction = $payment->transactions()->where('type', 'payment')->latest('id')->first();
+        $existingTransaction
+            ? $existingTransaction->update($transactionData)
+            : $payment->transactions()->create($transactionData);
+
+        if (! $response['success']) {
+            Log::channel('payments')->warning('Payment initiation rejected', [
+                'order_id' => $order->id,
+                'payment_id' => $payment->id,
+                'gateway' => $gatewayConfig->code,
+                'message' => $response['message'],
+            ]);
+        }
+
+        return $payment->fresh(['transactions']);
+    }
+
+    /**
      * Process a payment for an order.
      */
     public function processPayment(Order $order, string $method, array $data = []): Payment
@@ -120,7 +251,17 @@ class PaymentService
             ));
         }
 
-        $gateway = $this->resolveGateway($gatewayConfig->driver);
+        $gateway = $this->makeGateway($gatewayConfig);
+
+        // Hosted gateways (SSLCommerz) return a redirect instead of charging inline.
+        if ($gateway instanceof HostedRedirectGateway) {
+            return $this->initiateOnlinePayment(
+                $order,
+                $gatewayConfig,
+                (float) ($order->payment_fee ?? 0),
+                $data
+            );
+        }
 
         $result = $gateway->charge(array_merge($data, [
             'amount'   => $orderTotal,
@@ -185,7 +326,7 @@ class PaymentService
      */
     public function processRefund(Payment $payment, float $amount, string $reason = '', ?User $processedBy = null): Refund
     {
-        $gateway = $this->resolveGateway($payment->payment_method ?? $payment->gateway);
+        $gateway = $this->gatewayFor((string) ($payment->gateway ?: $payment->payment_method));
         $result = $gateway->refund($payment->transaction_id, $amount);
 
         return DB::transaction(function () use ($payment, $amount, $reason, $processedBy, $result) {
@@ -321,8 +462,210 @@ class PaymentService
      */
     public function verifyPayment(string $transactionId, string $method): array
     {
-        $gateway = $this->resolveGateway($method);
+        $gateway = $this->gatewayFor($method);
         return $gateway->verify($transactionId);
+    }
+
+    /**
+     * Apply a verified provider callback to the payment/order state machine.
+     *
+     * Everything runs under a transaction with a row lock, so a duplicate or
+     * concurrent webhook cannot book the same payment twice.
+     *
+     * @return array{status: string, payment: Payment|null, order: Order|null, error?: string}
+     */
+    public function handleGatewayCallback(WebhookResult $result): array
+    {
+        return DB::transaction(function () use ($result) {
+            $payment = null;
+            $reference = trim((string) ($result->reference ?? ''));
+
+            if ($reference !== '') {
+                $payment = Payment::where('uuid', $reference)->lockForUpdate()->first();
+            }
+
+            if (! $payment && ! empty($result->transactionId)) {
+                $payment = Payment::where('transaction_id', $result->transactionId)->lockForUpdate()->first();
+            }
+
+            if (! $payment) {
+                Log::channel('payments')->error('Webhook references an unknown payment', [
+                    'provider' => $result->eventType,
+                    'event_id' => $result->eventId,
+                    'reference' => $reference,
+                ]);
+
+                return [
+                    'status'  => 'failed',
+                    'payment' => null,
+                    'order'   => null,
+                    'error'   => 'Unknown payment reference.',
+                ];
+            }
+
+            $order = $payment->order()->lockForUpdate()->first();
+
+            if ($payment->payment_status === 'paid') {
+                return [
+                    'status'  => 'ignored',
+                    'payment' => $payment,
+                    'order'   => $order,
+                    'error'   => 'Payment is already paid.',
+                ];
+            }
+
+            if ($order && in_array($order->status, ['cancelled', 'refunded'], true)) {
+                return [
+                    'status'  => 'ignored',
+                    'payment' => $payment,
+                    'order'   => $order,
+                    'error'   => 'Order is no longer payable.',
+                ];
+            }
+
+            if ($this->callbackAmountMismatches($payment, $result)) {
+                Log::channel('payments')->error('Payment amount mismatch', [
+                    'payment_id'       => $payment->id,
+                    'order_id'         => $payment->order_id,
+                    'expected_amount'  => (float) $payment->amount,
+                    'provider_amount'  => $result->amount,
+                    'expected_currency'=> $payment->currency,
+                    'provider_currency'=> $result->currency,
+                    'event_id'         => $result->eventId,
+                ]);
+
+                return [
+                    'status'  => 'disputed',
+                    'payment' => $payment,
+                    'order'   => $order,
+                    'error'   => 'Provider amount or currency does not match the payment.',
+                ];
+            }
+
+            return match ($result->outcome) {
+                'paid'               => $this->applyPaidCallback($payment, $order, $result),
+                'failed', 'cancelled'=> $this->applyFailedCallback($payment, $order, $result),
+                default              => [
+                    'status'  => 'ignored',
+                    'payment' => $payment,
+                    'order'   => $order,
+                    'error'   => 'No payment state change for this callback.',
+                ],
+            };
+        }, 3);
+    }
+
+    /**
+     * @return array{status: string, payment: Payment, order: Order|null}
+     */
+    private function applyPaidCallback(Payment $payment, ?Order $order, WebhookResult $result): array
+    {
+        $providerTransactionId = $result->transactionId ?: $payment->transaction_id;
+        $gatewayResponse = array_merge($payment->gateway_response ?? [], [
+            'provider_status'    => 'paid',
+            'provider_reference' => $providerTransactionId,
+            'confirmed_by'       => 'webhook',
+        ]);
+
+        $payment->update([
+            'payment_status'   => 'paid',
+            'status'           => 'completed',
+            'transaction_id'   => $providerTransactionId,
+            'gateway_response' => $gatewayResponse,
+            'paid_at'          => now(),
+        ]);
+
+        $transaction = $payment->transactions()->where('type', 'payment')->latest('id')->first();
+        $transactionData = [
+            'transaction_id'   => $providerTransactionId,
+            'status'           => 'completed',
+            'gateway_response' => $gatewayResponse,
+            'notes'            => 'Confirmed by verified provider webhook.',
+        ];
+
+        $transaction
+            ? $transaction->update($transactionData)
+            : $payment->transactions()->create(array_merge($transactionData, [
+                'order_id' => $payment->order_id,
+                'type'     => 'payment',
+                'amount'   => $payment->amount,
+                'fee'      => $payment->fee,
+                'net'      => $payment->net,
+                'currency' => $payment->currency,
+            ]));
+
+        if ($order && $order->payment_status !== 'paid') {
+            // Reuse the order service so paid_at, invoice status and the activity
+            // log stay consistent with an admin marking the order paid.
+            app(\Modules\Orders\Services\OrderService::class)->markPaid($order);
+        }
+
+        Log::channel('payments')->info('Payment confirmed by webhook', [
+            'payment_id' => $payment->id,
+            'order_id'   => $payment->order_id,
+            'event_id'   => $result->eventId,
+        ]);
+
+        return ['status' => 'processed', 'payment' => $payment->fresh(), 'order' => $order?->fresh()];
+    }
+
+    /**
+     * @return array{status: string, payment: Payment, order: Order|null}
+     */
+    private function applyFailedCallback(Payment $payment, ?Order $order, WebhookResult $result): array
+    {
+        $gatewayResponse = array_merge($payment->gateway_response ?? [], [
+            'provider_status' => $result->outcome,
+            'provider_reference' => $result->transactionId,
+            'message'         => $result->message,
+            'confirmed_by'    => 'webhook',
+        ]);
+
+        $payment->update([
+            'payment_status'   => 'failed',
+            'status'           => 'failed',
+            'gateway_response' => $gatewayResponse,
+        ]);
+
+        $payment->transactions()
+            ->where('type', 'payment')
+            ->latest('id')
+            ->first()
+            ?->update([
+                'status'           => 'failed',
+                'gateway_response' => $gatewayResponse,
+                'notes'            => 'Provider reported a failed/cancelled payment.',
+            ]);
+
+        if ($order && $order->payment_status === 'pending') {
+            $order->update(['payment_status' => 'failed']);
+        }
+
+        Log::channel('payments')->warning('Payment failed at provider', [
+            'payment_id' => $payment->id,
+            'order_id'   => $payment->order_id,
+            'event_id'   => $result->eventId,
+            'message'    => $result->message,
+        ]);
+
+        return ['status' => 'processed', 'payment' => $payment->fresh(), 'order' => $order?->fresh()];
+    }
+
+    private function callbackAmountMismatches(Payment $payment, WebhookResult $result): bool
+    {
+        if ($result->amount !== null && abs(round($result->amount, 2) - round((float) $payment->amount, 2)) >= 0.01) {
+            return true;
+        }
+
+        if (
+            $result->currency !== null
+            && $result->currency !== ''
+            && strcasecmp($result->currency, (string) $payment->currency) !== 0
+        ) {
+            return true;
+        }
+
+        return false;
     }
 
     /**
@@ -377,6 +720,40 @@ class PaymentService
     }
 
     // ─── Helpers ──────────────────────────────────────────────────
+
+    /**
+     * Resolve a driver for a gateway code (e.g. `sslcommerz`) using its
+     * admin-configured row so credentials and mode are available.
+     */
+    public function gatewayFor(string $code): PaymentGatewayInterface
+    {
+        $config = PaymentGateway::withTrashed()
+            ->where('code', strtolower(trim($code)))
+            ->first();
+
+        if ($config) {
+            return $this->makeGateway($config);
+        }
+
+        return $this->resolveGateway($code);
+    }
+
+    private function makeGateway(PaymentGateway $config): PaymentGatewayInterface
+    {
+        $class = self::driverClasses()[$config->driver] ?? null;
+
+        if (! $class) {
+            throw new \InvalidArgumentException("Unsupported payment method: {$config->code}");
+        }
+
+        $gateway = app($class);
+
+        if ($gateway instanceof ConfigurableGatewayInterface) {
+            $gateway->configure($config);
+        }
+
+        return $gateway;
+    }
 
     private function resolveGateway(string $method): PaymentGatewayInterface
     {
