@@ -5,7 +5,9 @@ namespace Modules\Payments\Tests\Feature;
 use Tests\TestCase;
 use App\Models\User;
 use Modules\Orders\Models\Order;
+use Illuminate\Support\Facades\Http;
 use Modules\Payments\Models\Payment;
+use Modules\Payments\Models\PaymentGateway;
 use Modules\Payments\Models\Transaction;
 use Modules\Payments\Models\Refund;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -144,6 +146,34 @@ class PaymentApiTest extends TestCase
 
         // Should fail because user is not admin
         $response->assertStatus(403);
+    }
+
+    /** @test */
+    public function online_gateway_initiation_returns_the_hosted_redirect_url(): void
+    {
+        PaymentGateway::seedDefaults();
+        PaymentGateway::where('code', 'sslcommerz')->firstOrFail()->update([
+            'is_active'   => true,
+            'mode'        => 'sandbox',
+            'credentials' => ['store_id' => 'testbox', 'store_password' => 'qwerty'],
+        ]);
+
+        Http::fake([
+            'sandbox.sslcommerz.com/gwprocess/v4/api.php*' => Http::response([
+                'status'         => 'SUCCESS',
+                'GatewayPageURL' => 'https://sandbox.sslcommerz.com/EasyCheckOut/qa-session',
+            ], 200),
+        ]);
+
+        $response = $this->actingAs($this->user, 'sanctum')
+            ->postJson('/api/v1/payments/process', [
+                'order_uuid'     => $this->order->uuid,
+                'payment_method' => 'sslcommerz',
+            ]);
+
+        $response->assertCreated()
+            ->assertJsonPath('data.redirect_url', 'https://sandbox.sslcommerz.com/EasyCheckOut/qa-session')
+            ->assertJsonPath('data.payment_status', 'pending');
     }
 
     /** @test */

@@ -79,7 +79,7 @@ it('registers every method and uri only once across route files', function () {
 | Route surface contract
 |--------------------------------------------------------------------------
 |
-| The audited surface is 549 routes: 521 api routes, all under /api/v1, plus
+| The audited surface is 551 routes: 523 api routes, all under /api/v1, plus
 | 28 web/framework routes. No route is namespaced `api.` (the retired
 | duplicate mapper) and there are no seo/sitemap endpoints. These assertions
 | make any addition or removal of a route a deliberate, reviewed change: when
@@ -89,29 +89,29 @@ it('registers every method and uri only once across route files', function () {
 | The counts here are the ones the test environment sees. `route:list` in
 | local development reports one extra route — `POST _boost/browser-logs`,
 | registered by laravel/boost (a dev dependency) only outside APP_ENV=testing
-| — which is why the total below is 548 and not the audited 549.
+| — which is why the total below is 550 and not the audited 551.
 |
 */
 
-it('keeps the audited route surface at 548 application routes', function () {
+it('keeps the audited route surface at 550 application routes', function () {
     $routes = collect(Route::getRoutes()->getRoutes())
         ->reject(fn ($route) => $route->uri() === '_boost/browser-logs')
         ->count();
 
     expect($routes)->toBe(
-        548,
+        550,
         'The registered route surface changed. If this addition or removal is intended, bump the '
         .'expected count here and update docs/ROUTE_SURFACE_AUDIT.md in the same commit.'
     );
 });
 
-it('keeps the audited api route surface at 521 routes', function () {
+it('keeps the audited api route surface at 523 routes', function () {
     $routes = collect(Route::getRoutes()->getRoutes())
         ->filter(fn ($route) => str_starts_with($route->uri(), 'api/'))
         ->count();
 
     expect($routes)->toBe(
-        521,
+        523,
         'The /api surface changed. If this is intended, bump the expected count here and update '
         .'docs/ROUTE_SURFACE_AUDIT.md in the same commit.'
     );

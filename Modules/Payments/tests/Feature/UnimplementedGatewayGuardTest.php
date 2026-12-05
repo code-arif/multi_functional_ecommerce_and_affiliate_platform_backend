@@ -30,7 +30,7 @@ class UnimplementedGatewayGuardTest extends TestCase
         PaymentGateway::seedDefaults();
 
         // Simulate an admin toggling one on, or a database that still has it active.
-        PaymentGateway::whereIn('code', ['bkash', 'nagad', 'sslcommerz'])->update(['is_active' => true]);
+        PaymentGateway::whereIn('code', ['bkash', 'nagad'])->update(['is_active' => true]);
         Cache::forget(PaymentGateway::CACHE_KEY_PUBLIC);
 
         $codes = collect(app(PaymentGatewayService::class)->getPublicGateways(500.0))
@@ -40,7 +40,24 @@ class UnimplementedGatewayGuardTest extends TestCase
         $this->assertContains('cod', $codes);
         $this->assertNotContains('bkash', $codes);
         $this->assertNotContains('nagad', $codes);
-        $this->assertNotContains('sslcommerz', $codes);
+    }
+
+    public function test_sslcommerz_is_offered_once_its_driver_and_row_are_enabled(): void
+    {
+        PaymentGateway::seedDefaults();
+
+        $hidden = collect(app(PaymentGatewayService::class)->getPublicGateways(500.0))
+            ->pluck('code')
+            ->all();
+        $this->assertNotContains('sslcommerz', $hidden, 'It must ship disabled until sandbox acceptance is signed off.');
+
+        PaymentGateway::where('code', 'sslcommerz')->update(['is_active' => true]);
+        Cache::forget(PaymentGateway::CACHE_KEY_PUBLIC);
+
+        $visible = collect(app(PaymentGatewayService::class)->getPublicGateways(500.0))
+            ->pluck('code')
+            ->all();
+        $this->assertContains('sslcommerz', $visible);
     }
 
     public function test_resolving_a_gateway_without_a_driver_is_rejected(): void
