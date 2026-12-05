@@ -102,7 +102,6 @@ class CheckoutService
                 $vendorGroup['total_weight'],
                 $vendorGroup['item_count']
             );
-            $vendorTax = round($vendorSubtotal * $taxRate, 2);
             $vendorDiscount = $this->allocateProportionalAmount(
                 $couponDiscount,
                 $remainingDiscount,
@@ -111,17 +110,23 @@ class CheckoutService
                 $index,
                 $groupCount
             );
-            $vendorTotal = round(max(0, $vendorSubtotal + $vendorShipping + $vendorTax - $vendorDiscount), 2);
+
+            // D1: tax follows the money actually collected, so the taxable base is net of
+            // the coupon (a coupon is capped at the subtotal, so this cannot go below 0).
+            $vendorTaxable = round(max(0, $vendorSubtotal - $vendorDiscount), 2);
+            $vendorTax = round($vendorTaxable * $taxRate, 2);
+            $vendorTotal = round($vendorTaxable + $vendorShipping + $vendorTax, 2);
 
             $groups[] = [
-                'vendor_id'     => $vendorGroup['vendor_id'],
-                'vendor_name'   => $vendorGroup['vendor_name'],
-                'items'         => $vendorGroup['items'],
-                'subtotal'      => $vendorSubtotal,
-                'shipping_cost' => $vendorShipping,
-                'tax_amount'    => $vendorTax,
-                'discount'      => $vendorDiscount,
-                'total'         => $vendorTotal,
+                'vendor_id'      => $vendorGroup['vendor_id'],
+                'vendor_name'    => $vendorGroup['vendor_name'],
+                'items'          => $vendorGroup['items'],
+                'subtotal'       => $vendorSubtotal,
+                'taxable_amount' => $vendorTaxable,
+                'shipping_cost'  => $vendorShipping,
+                'tax_amount'     => $vendorTax,
+                'discount'       => $vendorDiscount,
+                'total'          => $vendorTotal,
             ];
 
             $preFeeTotal += $vendorTotal;
@@ -382,7 +387,6 @@ class CheckoutService
                     $vendorGroup['total_weight'],
                     $vendorGroup['item_count']
                 );
-                $vendorTax = round($vendorSubtotal * $taxRate, 2);
                 $vendorDiscount = $this->allocateProportionalAmount(
                     $couponDiscount,
                     $remainingDiscount,
@@ -391,9 +395,14 @@ class CheckoutService
                     $index,
                     $groupCount
                 );
-                $vendorBaseTotal = round(max(0, $vendorSubtotal + $vendorShipping + $vendorTax - $vendorDiscount), 2);
+
+                // Same base as the preview (D1: post-discount), so quote and charge agree.
+                $vendorTaxable = round(max(0, $vendorSubtotal - $vendorDiscount), 2);
+                $vendorTax = round($vendorTaxable * $taxRate, 2);
+                $vendorBaseTotal = round($vendorTaxable + $vendorShipping + $vendorTax, 2);
 
                 $vendorGroup['computed_shipping'] = $vendorShipping;
+                $vendorGroup['computed_taxable'] = $vendorTaxable;
                 $vendorGroup['computed_tax'] = $vendorTax;
                 $vendorGroup['computed_discount'] = $vendorDiscount;
                 $vendorGroup['computed_base_total'] = $vendorBaseTotal;
@@ -452,13 +461,18 @@ class CheckoutService
                 $primaryWarehouseId = null;
                 $vendorOwnerId = $vendorGroup['vendor_id'] > 0 ? $vendorGroup['vendor_id'] : null;
 
-                // Split this order's tax across its lines in integer cents (remainder on the
-                // last line) so SUM(order_items.tax_amount) equals orders.tax_amount exactly.
+                // Distribute the order's discount and tax across its lines in integer cents
+                // (remainder on the last line) so the line snapshots add up to the order exactly.
                 $groupItems = array_values($vendorGroup['items']);
-                $lineTaxes = $this->allocateTaxAcrossLines(
-                    $vendorTax,
-                    array_map(fn ($line) => (float) $line->getAttribute('authoritative_total'), $groupItems)
-                );
+                $lineSubtotals = array_map(fn ($line) => (float) $line->getAttribute('authoritative_total'), $groupItems);
+                $lineDiscounts = $this->allocateAcrossLines($vendorDiscount, $lineSubtotals);
+                $lineTaxables = [];
+
+                foreach ($lineSubtotals as $lineIndex => $lineSubtotal) {
+                    $lineTaxables[$lineIndex] = round(max(0, $lineSubtotal - ($lineDiscounts[$lineIndex] ?? 0.0)), 2);
+                }
+
+                $lineTaxes = $this->allocateAcrossLines($vendorTax, $lineTaxables);
 
                 foreach ($groupItems as $lineIndex => $item) {
                     /** @var Product $product */
@@ -509,7 +523,7 @@ class CheckoutService
                         'subtotal'           => $lineTotal,
                         'tax_class_id'       => $taxClassId,
                         'tax_rate'           => $taxRate,
-                        'taxable_amount'     => $lineTotal,
+                        'taxable_amount'     => $lineTaxables[$lineIndex] ?? 0.0,
                         'tax_amount'         => $lineTaxes[$lineIndex] ?? 0.0,
                     ];
 
@@ -717,45 +731,34 @@ class CheckoutService
         return $options;
     }
 
-    public function calculateTax(float $subtotal, array $address): float
-    {
-        return $this->taxCalculator->calculate($subtotal, $address);
-    }
-
-    /** The effective rate for a destination — the quote and the charge must share it. */
-    public function taxRateFor(array $address, ?int $categoryId = null): float
-    {
-        return $this->taxCalculator->rateFor($address, $categoryId);
-    }
-
     /**
-     * Split an order's tax across its lines without rounding drift.
+     * Split an order-level amount (discount or tax) across its lines without rounding drift.
      *
      * Every non-final line is floored to the cent and the last line absorbs the remainder,
-     * so the sum is exactly the order total by construction. Same rule the T1 backfill uses.
+     * so the shares sum to the order amount by construction — same rule the T1 backfill uses.
      *
-     * @param  array<int, float>  $lineSubtotals  line merchandise totals, in order
-     * @return array<int, float> tax per line, indexed like $lineSubtotals
+     * @param  array<int, float>  $bases  line amounts to split in proportion to, in order
+     * @return array<int, float> share per line, indexed like $bases
      */
-    private function allocateTaxAcrossLines(float $orderTax, array $lineSubtotals): array
+    private function allocateAcrossLines(float $amount, array $bases): array
     {
-        $count = count($lineSubtotals);
+        $count = count($bases);
 
         if ($count === 0) {
             return [];
         }
 
-        $taxCents = (int) round($orderTax * 100);
-        $lineCents = array_map(fn ($subtotal) => (int) round(((float) $subtotal) * 100), $lineSubtotals);
-        $lineCentsTotal = array_sum($lineCents);
+        $amountCents = (int) round($amount * 100);
+        $baseCents = array_map(fn ($base) => (int) round(((float) $base) * 100), $bases);
+        $baseCentsTotal = array_sum($baseCents);
         $lastIndex = $count - 1;
         $allocated = 0;
         $shares = [];
 
-        foreach ($lineCents as $index => $cents) {
+        foreach ($baseCents as $index => $cents) {
             $share = $index === $lastIndex
-                ? $taxCents - $allocated
-                : ($lineCentsTotal > 0 ? intdiv($taxCents * $cents, $lineCentsTotal) : 0);
+                ? $amountCents - $allocated
+                : ($baseCentsTotal > 0 ? intdiv($amountCents * $cents, $baseCentsTotal) : 0);
 
             $allocated += $share;
             $shares[$index] = round($share / 100, 2);

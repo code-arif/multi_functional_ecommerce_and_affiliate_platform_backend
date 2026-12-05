@@ -23,8 +23,9 @@ use Tests\TestCase;
  * charge, the lines sum exactly to the order, and the bean-counting of the split does not
  * depend on rounding luck.
  *
- * Deliberately unchanged by T3: the *base*. Tax is still charged on the pre-discount
- * subtotal, so a coupon does not move the tax figure. D1 (post-discount) lands in T4.
+ * The base is post-discount (D1, implemented in T4): the coupon reduces what is taxed, and
+ * the discount itself is distributed across the lines in cents so the line bases add up to
+ * `subtotal - discount` exactly.
  */
 class PerLineTaxSnapshotTest extends TestCase
 {
@@ -54,7 +55,7 @@ class PerLineTaxSnapshotTest extends TestCase
         $this->assertEqualsWithDelta(10.00, (float) $order->tax_amount, 0.0001);
         $this->assertEqualsWithDelta(0.05, (float) $order->tax_rate, 0.00005, 'The order records the rate actually charged.');
 
-        $this->assertEqualsWithDelta(200.00, (float) $line->taxable_amount, 0.0001, 'T3 keeps the pre-discount base.');
+        $this->assertEqualsWithDelta(200.00, (float) $line->taxable_amount, 0.0001, 'No coupon, so the taxable base is the line total.');
         $this->assertEqualsWithDelta(0.05, (float) $line->tax_rate, 0.00005);
         $this->assertEqualsWithDelta(10.00, (float) $line->tax_amount, 0.0001);
         $this->assertSame(
@@ -77,8 +78,9 @@ class PerLineTaxSnapshotTest extends TestCase
         $user = $this->customer();
         $cart = $this->cartFor($user, 'ROUND10');
 
-        // 5.00 of tax across 33.33 / 33.33 / 33.34: each exact share is 1.6665, which no
-        // cent value can express, so the split must be 1.66 / 1.66 / 1.68.
+        // A 10.00 coupon over 33.33 / 33.33 / 33.34 leaves 30.00 of taxable value on each
+        // line, so the 4.50 of tax divides evenly - the remainder rule still has to hold
+        // to the cent on both the discount split and the tax split.
         foreach ([['A', 'RND-A', 33.33], ['B', 'RND-B', 33.33], ['C', 'RND-C', 33.34]] as [$name, $sku, $price]) {
             $product = $this->product($name, $sku, $price, 10);
             $cart->items()->create([
@@ -98,25 +100,26 @@ class PerLineTaxSnapshotTest extends TestCase
 
         $this->assertCount(3, $lines);
         $this->assertEqualsWithDelta(100.00, (float) $order->subtotal, 0.0001);
-        $this->assertEqualsWithDelta(5.00, (float) $order->tax_amount, 0.0001, 'A coupon must not move the tax under the pre-discount base.');
+        // D1: the coupon reduces the taxable base, so 5% of 90.00, not of 100.00.
+        $this->assertEqualsWithDelta(4.50, (float) $order->tax_amount, 0.0001);
 
         foreach ($lines as $line) {
-            $this->assertEqualsWithDelta((float) $line->subtotal, (float) $line->taxable_amount, 0.0001);
+            $this->assertEqualsWithDelta(30.00, (float) $line->taxable_amount, 0.0001, 'Each 33.33 line lost 3.33 of the 10.00 coupon.');
             $this->assertEqualsWithDelta(0.05, (float) $line->tax_rate, 0.00005);
         }
 
-        $this->assertEqualsWithDelta(1.66, (float) $lines[0]->tax_amount, 0.0001);
-        $this->assertEqualsWithDelta(1.66, (float) $lines[1]->tax_amount, 0.0001);
-        $this->assertEqualsWithDelta(1.68, (float) $lines[2]->tax_amount, 0.0001, 'The remainder belongs to the last line.');
+        $this->assertEqualsWithDelta(1.50, (float) $lines[0]->tax_amount, 0.0001);
+        $this->assertEqualsWithDelta(1.50, (float) $lines[1]->tax_amount, 0.0001);
+        $this->assertEqualsWithDelta(1.50, (float) $lines[2]->tax_amount, 0.0001);
 
         // To the cent, not within a tolerance.
-        $this->assertSame(500, $this->centSum($lines));
-        $this->assertSame(500, (int) round(((float) $order->tax_amount) * 100));
+        $this->assertSame(450, $this->centSum($lines));
+        $this->assertSame(450, (int) round(((float) $order->tax_amount) * 100));
 
-        // Coupon 10.00 off, shipping 60.00 (below the free-shipping threshold), tax 5.00.
+        // Coupon 10.00 off, shipping 60.00 (below the free-shipping threshold), tax 4.50.
         $this->assertEqualsWithDelta(10.00, (float) $order->discount_amount, 0.0001);
         $this->assertEqualsWithDelta(60.00, (float) $order->shipping_charge, 0.0001);
-        $this->assertEqualsWithDelta(155.00, (float) $order->total_amount, 0.0001);
+        $this->assertEqualsWithDelta(154.50, (float) $order->total_amount, 0.0001);
     }
 
     #[Test]
@@ -167,8 +170,11 @@ class PerLineTaxSnapshotTest extends TestCase
         $this->assertEqualsWithDelta((float) $preview['discount_total'], (float) $orders->sum('discount_amount'), 0.01);
         $this->assertEqualsWithDelta((float) $preview['grand_total'], (float) $orders->sum('total_amount'), 0.01);
 
-        // 300.00 of merchandise at 5% = 15.00, split 5.00 / 10.00 across the two orders.
-        $this->assertEqualsWithDelta(15.00, (float) $orders->sum('tax_amount'), 0.0001);
+        // 100.00 of coupon leaves 200.00 taxable at 5% = 10.00, split 3.33 / 6.67.
+        $this->assertEqualsWithDelta(10.00, (float) $orders->sum('tax_amount'), 0.0001);
+        $this->assertEqualsWithDelta(3.33, (float) $orders[0]->tax_amount, 0.0001);
+        $this->assertEqualsWithDelta(6.67, (float) $orders[1]->tax_amount, 0.0001);
+        $this->assertEqualsWithDelta(330.00, (float) $orders->sum('total_amount'), 0.0001);
 
         foreach ($orders as $order) {
             $lines = OrderItem::where('order_id', $order->id)->get();
@@ -180,12 +186,50 @@ class PerLineTaxSnapshotTest extends TestCase
                 $this->centSum($lines),
                 'SUM(order_items.tax_amount) must equal orders.tax_amount exactly.'
             );
+            $this->assertSame(
+                (int) round(((float) $order->subtotal - (float) $order->discount_amount) * 100),
+                (int) round($lines->sum(fn ($line) => (float) $line->taxable_amount) * 100),
+                'The lines taxable base must add up to subtotal - discount exactly.'
+            );
 
             foreach ($lines as $line) {
                 $this->assertEqualsWithDelta(0.05, (float) $line->tax_rate, 0.00005);
-                $this->assertEqualsWithDelta((float) $line->subtotal, (float) $line->taxable_amount, 0.0001);
+                $this->assertLessThanOrEqual((float) $line->subtotal, (float) $line->taxable_amount, 'A line is never taxed above its own price.');
             }
         }
+    }
+
+    #[Test]
+    public function an_uneven_tax_split_puts_the_remainder_on_the_last_line(): void
+    {
+        $user = $this->customer();
+        $cart = $this->cartFor($user);
+
+        // No coupon: 5.00 of tax over 33.33 / 33.33 / 33.34. The exact share is 1.6665,
+        // so the split must be 1.66 / 1.66 / 1.68 rather than 1.67 / 1.67 / 1.67.
+        foreach ([['A', 'UNE-A', 33.33], ['B', 'UNE-B', 33.33], ['C', 'UNE-C', 33.34]] as [$name, $sku, $price]) {
+            $product = $this->product($name, $sku, $price, 10);
+            $cart->items()->create([
+                'product_id'  => $product->id,
+                'quantity'    => 1,
+                'unit_price'  => $price,
+                'total_price' => $price,
+            ]);
+        }
+
+        $this->actingAs($user, 'sanctum')
+            ->postJson('/api/v1/checkout', $this->checkoutPayload())
+            ->assertCreated();
+
+        $order = Order::sole();
+        $lines = OrderItem::where('order_id', $order->id)->orderBy('id')->get();
+
+        $this->assertEqualsWithDelta(5.00, (float) $order->tax_amount, 0.0001);
+        $this->assertEqualsWithDelta(1.66, (float) $lines[0]->tax_amount, 0.0001);
+        $this->assertEqualsWithDelta(1.66, (float) $lines[1]->tax_amount, 0.0001);
+        $this->assertEqualsWithDelta(1.68, (float) $lines[2]->tax_amount, 0.0001, 'The remainder belongs to the last line.');
+        $this->assertSame(500, $this->centSum($lines));
+        $this->assertSame(500, (int) round(((float) $order->tax_amount) * 100));
     }
 
     private function customer(): User

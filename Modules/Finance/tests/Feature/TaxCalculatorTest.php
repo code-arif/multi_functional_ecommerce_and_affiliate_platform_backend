@@ -3,7 +3,6 @@
 namespace Modules\Finance\Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Modules\Checkout\Services\CheckoutService;
 use Modules\Finance\Database\Seeders\TaxSeeder;
 use Modules\Finance\Models\TaxRate;
 use Modules\Finance\Services\TaxCalculator;
@@ -63,15 +62,24 @@ class TaxCalculatorTest extends TestCase
         $this->assertSame(0.00, $calculator->calculate(100.00, ['country' => 'US']));
     }
 
-    public function test_checkout_service_uses_the_same_calculator(): void
+    public function test_the_calculator_is_the_only_rate_source(): void
     {
-        /** @var CheckoutService $checkout */
-        $checkout = app(CheckoutService::class);
+        /** @var TaxCalculator $calculator */
+        $calculator = app(TaxCalculator::class);
 
-        // The preview path and the charge path must answer from one source.
-        $this->assertSame(0.05, $checkout->taxRateFor(['country' => 'Bangladesh']));
-        $this->assertSame(5.00, $checkout->calculateTax(100.00, ['country' => 'Bangladesh']));
-        $this->assertSame(0.18, $checkout->taxRateFor(['country' => 'India']));
+        $this->assertSame(0.05, $calculator->rateFor(['country' => 'Bangladesh']));
+        $this->assertSame(5.00, $calculator->calculate(100.00, ['country' => 'Bangladesh']));
+        $this->assertSame(0.18, $calculator->rateFor(['country' => 'India']));
+
+        // The per-line snapshot reads the rate and the class from this one lookup.
+        $india = $calculator->rateWithClassFor(['country' => 'India']);
+        $this->assertEqualsWithDelta(0.18, $india['rate'], 0.00005);
+        $this->assertSame((int) TaxRate::where('country', 'IN')->value('tax_class_id'), $india['tax_class_id']);
+
+        // A destination answered only by the configured default carries no class.
+        $unknown = $calculator->rateWithClassFor(['country' => 'Canada']);
+        $this->assertSame(0.0, $unknown['rate']);
+        $this->assertNull($unknown['tax_class_id']);
     }
 
     public function test_changing_the_row_changes_the_answer(): void

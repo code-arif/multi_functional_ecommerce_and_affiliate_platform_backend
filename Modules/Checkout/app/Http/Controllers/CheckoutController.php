@@ -119,7 +119,9 @@ class CheckoutController
 
     /**
      * POST /api/v1/checkout/calculate-tax
-     * Calculate tax for the current cart.
+     * The tax the checkout would charge for this cart: authoritative prices, the coupon
+     * applied, and the post-discount base. It runs the same quote as `POST /checkout`,
+     * so a second arithmetic path cannot drift from the charge.
      */
     public function calculateTax(Request $request): JsonResponse
     {
@@ -130,15 +132,18 @@ class CheckoutController
             'state'   => 'nullable|string|max:100',
         ]);
 
-        $taxAmount = $this->checkoutService->calculateTax(
-            $cart->subtotal,
-            $validated
-        );
+        $quote = $this->checkoutService->preview($cart, $request->user(), [
+            'shipping_address' => array_filter([
+                'country' => $validated['country'] ?? null,
+                'state'   => $validated['state'] ?? null,
+            ], fn ($value) => $value !== null && $value !== ''),
+        ]);
 
         return $this->successResponse([
-            'subtotal'   => $cart->subtotal,
-            'tax_rate'   => $this->checkoutService->taxRateFor($validated),
-            'tax_amount' => $taxAmount,
+            'subtotal'       => $quote['subtotal'],
+            'taxable_amount' => round($quote['subtotal'] - $quote['discount_total'], 2),
+            'tax_rate'       => $quote['tax_rate'],
+            'tax_amount'     => $quote['tax_total'],
         ]);
     }
 }
