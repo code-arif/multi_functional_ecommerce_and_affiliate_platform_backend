@@ -16,6 +16,8 @@ use Modules\Orders\Models\Order;
 use Modules\Orders\Models\OrderItem;
 use Modules\Orders\Models\ReturnItem;
 use Modules\Orders\Models\ReturnRequest;
+use Modules\Payments\Models\Payment;
+use Modules\Payments\Models\Refund;
 use Modules\Payments\Services\PaymentService;
 use Modules\Product\Models\Product;
 use Modules\Product\Models\ProductVariant;
@@ -67,6 +69,7 @@ class ReturnService
 
             $preparedItems = [];
             $totalRefundAmount = 0.0;
+            $requestedQtyByItem = [];
 
             foreach ($requestedItems as $reqItem) {
                 /** @var OrderItem|null $orderItem */
@@ -81,7 +84,9 @@ class ReturnService
                     abort(422, "Invalid return quantity for '{$orderItem->product_name}'.");
                 }
 
-                $unitRefund = (float) $orderItem->unit_price;
+                // Refund the line's frozen, tax-inclusive snapshot (discount already
+                // applied) so a partial return refunds its proportional share of tax.
+                $unitRefund = $this->unitRefundableAmount($orderItem, $order);
                 $totalRefundAmount += round($unitRefund * $qty, 2);
 
                 $preparedItems[] = [
@@ -92,10 +97,19 @@ class ReturnService
                     'restocked_quantity' => 0,
                     'unit_refund_amount' => $unitRefund,
                 ];
+
+                $requestedQtyByItem[$orderItem->id] = ($requestedQtyByItem[$orderItem->id] ?? 0)
+                    + $qty + $already;
             }
 
-            // Cap refundable total at order paid/total amount cleanly
-            $totalRefundAmount = round(min($totalRefundAmount, (float) $order->total_amount), 2);
+            // Shipping is only refunded when the customer sends the whole order back,
+            // otherwise the outbound delivery was still consumed.
+            if ($this->isFullOrderReturn($order, $requestedQtyByItem)) {
+                $totalRefundAmount += (float) $order->shipping_charge;
+            }
+
+            // Never refund more than the customer still has on the table.
+            $totalRefundAmount = $this->capRefundAtRefundable($order, round($totalRefundAmount, 2));
 
             $rma = ReturnRequest::create([
                 'rma_number'      => ReturnRequest::generateRmaNumber(),
@@ -273,6 +287,7 @@ class ReturnService
             $qcItems = collect($data['items'] ?? [])->keyBy('return_item_uuid');
             $anyApprovedRefund = false;
             $computedRefundTotal = 0.0;
+            $approvedQtyByItem = [];
 
             foreach ($locked->items as $returnItem) {
                 $spec = $qcItems->get($returnItem->uuid);
@@ -325,11 +340,31 @@ class ReturnService
                 if (in_array($outcome, [ReturnItem::QC_RESTOCKABLE, ReturnItem::QC_DAMAGED], true)) {
                     $anyApprovedRefund = true;
                     $computedRefundTotal += round((float) $returnItem->unit_refund_amount * (int) $returnItem->quantity, 2);
+                    $approvedQtyByItem[$returnItem->order_item_id] = ($approvedQtyByItem[$returnItem->order_item_id] ?? 0)
+                        + (int) $returnItem->quantity;
                 }
             }
 
             $passed = ($data['qc_result'] ?? null) === 'passed'
                 || (($data['qc_result'] ?? null) !== 'failed' && $anyApprovedRefund);
+
+            // Refund shipping only when every unit of the order is being returned,
+            // counting units already covered by other live RMAs on this order.
+            if ($passed && $locked->order) {
+                $returnedQtyByItem = $this->returnedQuantitiesByItem($locked->order, $locked->id);
+
+                foreach ($approvedQtyByItem as $orderItemId => $qty) {
+                    $returnedQtyByItem[$orderItemId] = ($returnedQtyByItem[$orderItemId] ?? 0) + $qty;
+                }
+
+                if ($this->isFullOrderReturn($locked->order, $returnedQtyByItem)) {
+                    $computedRefundTotal += (float) $locked->order->shipping_charge;
+                }
+            }
+
+            $resolvedRefund = isset($data['refund_amount'])
+                ? (float) $data['refund_amount']
+                : ($computedRefundTotal > 0 ? $computedRefundTotal : (float) $locked->refund_amount);
 
             $locked->update([
                 'warehouse_id'  => $warehouse?->id ?? $locked->warehouse_id,
@@ -338,9 +373,7 @@ class ReturnService
                 'inspected_by'  => $inspector->id,
                 'received_at'   => $locked->received_at ?? now(),
                 'inspected_at'  => now(),
-                'refund_amount' => isset($data['refund_amount'])
-                    ? (float) $data['refund_amount']
-                    : ($computedRefundTotal > 0 ? min($computedRefundTotal, (float) $locked->refund_amount) : (float) $locked->refund_amount),
+                'refund_amount' => $this->capRefundAtRefundable($locked->order, round($resolvedRefund, 2)),
             ]);
 
             if ($passed && ($data['auto_refund'] ?? true)) {
@@ -364,9 +397,18 @@ class ReturnService
             }
 
             $order = $locked->order;
-            $refundAmount = (float) $locked->refund_amount;
+            $refundAmount = $order
+                ? $this->capRefundAtRefundable($order, (float) $locked->refund_amount)
+                : (float) $locked->refund_amount;
+
+            if ($order && round((float) $locked->refund_amount, 2) !== $refundAmount) {
+                $locked->update(['refund_amount' => $refundAmount]);
+            }
 
             if ($order && $refundAmount > 0) {
+                $locked->loadMissing('items.orderItem');
+                $commissionBaseRefund = $this->commissionBaseRefundForRma($locked, $order);
+
                 if (class_exists(PaymentService::class)) {
                     app(PaymentService::class)->refundForOrder(
                         $order,
@@ -382,7 +424,8 @@ class ReturnService
                         $order,
                         $refundAmount,
                         $locked,
-                        "RMA #{$locked->rma_number}"
+                        "RMA #{$locked->rma_number}",
+                        $commissionBaseRefund
                     );
                 }
 
@@ -446,6 +489,129 @@ class ReturnService
             ->when(! empty($filters['search']), fn ($q) => $q->where('rma_number', 'like', trim($filters['search']) . '%'))
             ->latest('id')
             ->paginate(min(max((int) ($filters['per_page'] ?? 20), 1), 100));
+    }
+
+    /**
+     * Gross (tax-inclusive) amount the customer paid for one order line.
+     *
+     * New orders freeze the post-discount taxable base and its tax per line. Orders
+     * written before the snapshot existed only have the gross unit price, so they
+     * fall back to that. `orders.tax_rate` distinguishes the two: it is null only
+     * when the order predates snapshots (a genuine 0% order still stores 0.0000).
+     */
+    private function lineRefundableAmount(OrderItem $item, Order $order): float
+    {
+        if ($order->tax_rate !== null) {
+            return round((float) $item->taxable_amount + (float) $item->tax_amount, 2);
+        }
+
+        return round((float) $item->unit_price * max(1, (int) $item->quantity), 2);
+    }
+
+    private function unitRefundableAmount(OrderItem $item, Order $order): float
+    {
+        return round(
+            $this->lineRefundableAmount($item, $order) / max(1, (int) $item->quantity),
+            2
+        );
+    }
+
+    /**
+     * @param array<int,int> $returnedQtyByItem order_item_id => units returned
+     */
+    private function isFullOrderReturn(Order $order, array $returnedQtyByItem): bool
+    {
+        $items = $order->relationLoaded('items') ? $order->items : $order->items()->get();
+
+        if ($items->isEmpty()) {
+            return false;
+        }
+
+        foreach ($items as $item) {
+            if ((int) ($returnedQtyByItem[$item->id] ?? 0) < (int) $item->quantity) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Units covered by every live (non-rejected, non-cancelled) RMA on an order.
+     *
+     * @return array<int,int> order_item_id => units
+     */
+    private function returnedQuantitiesByItem(Order $order, ?int $exceptRmaId = null): array
+    {
+        return ReturnRequest::query()
+            ->where('order_id', $order->id)
+            ->whereNotIn('status', [ReturnRequest::STATUS_REJECTED, ReturnRequest::STATUS_CANCELLED])
+            ->when($exceptRmaId, fn ($query) => $query->whereKeyNot($exceptRmaId))
+            ->with('items')
+            ->get()
+            ->flatMap(fn (ReturnRequest $rma) => $rma->items)
+            ->groupBy('order_item_id')
+            ->map(fn ($items) => (int) $items->sum('quantity'))
+            ->all();
+    }
+
+    /**
+     * The most we may still refund on this order: what was paid, minus refunds
+     * already completed. COD orders have no payment row until the first refund, so
+     * fall back to the order total, which is what the customer owes for the goods.
+     */
+    private function capRefundAtRefundable(Order $order, float $amount): float
+    {
+        $payment = Payment::where('order_id', $order->id)->latest('id')->first();
+        $paid = $payment ? (float) $payment->amount : (float) $order->total_amount;
+
+        $alreadyRefunded = (float) Refund::where('order_id', $order->id)
+            ->where('status', 'completed')
+            ->sum('amount');
+
+        $ceiling = round(max(0, $paid - $alreadyRefunded), 2);
+
+        return round(max(0, min($amount, $ceiling)), 2);
+    }
+
+    /**
+     * Net merchandise (subtotal − discount) being refunded by this RMA.
+     *
+     * Commission is charged on that base after T6, so the clawback must be measured
+     * on the same base. Tax and shipping are excluded even though the customer
+     * refund includes them.
+     */
+    private function commissionBaseRefundForRma(ReturnRequest $rma, Order $order): float
+    {
+        $items = $order->relationLoaded('items') ? $order->items : $order->items()->get();
+        $itemsSubtotal = (float) $items->sum('subtotal');
+
+        if ($itemsSubtotal <= 0) {
+            $itemsSubtotal = (float) $order->subtotal;
+        }
+
+        $discount = min((float) $order->discount_amount, $itemsSubtotal);
+        $total = 0.0;
+
+        foreach ($rma->items as $returnItem) {
+            if ($returnItem->qc_outcome === ReturnItem::QC_MISSING) {
+                continue;
+            }
+
+            $orderItem = $returnItem->orderItem;
+            if (! $orderItem) {
+                continue;
+            }
+
+            $lineSubtotal = (float) $orderItem->subtotal;
+            $lineDiscount = $itemsSubtotal > 0 ? $discount * $lineSubtotal / $itemsSubtotal : 0.0;
+            $lineBase = max(0, $lineSubtotal - $lineDiscount);
+            $qty = max(1, (int) $orderItem->quantity);
+
+            $total += round(($lineBase / $qty) * (int) $returnItem->quantity, 2);
+        }
+
+        return round($total, 2);
     }
 
     private function createReverseShipment(ReturnRequest $rma, string $courierUuid, ?int $warehouseId, ?string $trackingNumber)

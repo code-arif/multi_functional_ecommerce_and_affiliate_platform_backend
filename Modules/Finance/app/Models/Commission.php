@@ -16,9 +16,12 @@ class Commission extends Model
         'return_request_id',
         'vendor_id',
         'order_total',
+        'commission_base',
         'commission_rate',
         'commission_type',
+        'commission_source',
         'commission_amount',
+        'net_earning',
         'reversed_amount',
         'status',
         'approved_at',
@@ -29,8 +32,10 @@ class Commission extends Model
 
     protected $casts = [
         'order_total'       => 'decimal:2',
+        'commission_base'   => 'decimal:2',
         'commission_rate'   => 'decimal:2',
         'commission_amount' => 'decimal:2',
+        'net_earning'       => 'decimal:2',
         'reversed_amount'   => 'decimal:2',
         'approved_at'       => 'datetime',
         'reversed_at'       => 'datetime',

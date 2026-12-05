@@ -7,6 +7,7 @@ use Modules\Finance\Models\Commission;
 use Modules\Finance\Models\VendorPayoutRequest;
 use Modules\Finance\Models\VendorSettlement;
 use Modules\Orders\Models\Order;
+use Modules\Orders\Models\OrderItem;
 use Modules\Orders\Models\ReturnRequest;
 use Modules\Shipping\Models\Shipment;
 use Modules\Vendor\Models\Vendor;
@@ -21,6 +22,12 @@ class FinanceService
 
     /**
      * Calculate and create a commission record for a delivered order.
+     *
+     * D3: commission is charged on net merchandise (`subtotal − discount`), never
+     * on tax, shipping or the gateway fee. The rate resolves per line in the order
+     * product override → category rate → vendor rate → platform default, and the
+     * resolved rate/base/source are frozen on the record so later rate changes
+     * cannot rewrite history.
      */
     public function calculateCommission(Order $order): ?Commission
     {
@@ -38,29 +45,196 @@ class FinanceService
             return null;
         }
 
-        $commissionAmount = Commission::calculate(
-            $order->total,
-            $vendor->commission_rate,
-            $vendor->commission_type
-        );
+        $lines = $this->commissionLines($order, $vendor);
+        $base = round(array_sum(array_column($lines, 'base')), 2);
+        $commissionAmount = round(array_sum(array_column($lines, 'amount')), 2);
 
-        if ($commissionAmount <= 0) {
+        if ($base <= 0 || $commissionAmount <= 0) {
             return null;
         }
 
+        [$rate, $type, $source] = $this->snapshotCommissionTerms($lines, $base, $commissionAmount);
+
         return Commission::create([
-            'order_id'         => $order->id,
-            'vendor_id'        => $vendor->id,
-            'order_total'      => $order->total,
-            'commission_rate'  => $vendor->commission_rate,
-            'commission_type'  => $vendor->commission_type,
+            'order_id'          => $order->id,
+            'vendor_id'         => $vendor->id,
+            // Kept for audit: the gross order total, not the base.
+            'order_total'       => (float) $order->total,
+            'commission_base'   => $base,
+            'commission_rate'   => $rate,
+            'commission_type'   => $type,
+            'commission_source' => $source,
             'commission_amount' => $commissionAmount,
-            'status'           => 'pending',
+            'net_earning'       => round(max(0, $base - $commissionAmount), 2),
+            'status'            => 'pending',
         ]);
     }
 
     /**
-     * Approve a commission and credit the vendor's net earnings (order_total - commission_amount) to their wallet.
+     * Build the per-line commission base and amount.
+     *
+     * The order is already split per vendor by checkout, so every line belongs to
+     * the same vendor. The order discount is allocated across lines in integer
+     * cents (remainder on the last line) so the bases sum to `subtotal − discount`.
+     *
+     * Percentage rates apply per line. A fixed vendor fee is an order-level charge,
+     * so it is applied once (on the first line that resolves it) rather than once
+     * per line.
+     *
+     * @return array<int, array{base: float, rate: float, type: string, source: string, amount: float}>
+     */
+    private function commissionLines(Order $order, Vendor $vendor): array
+    {
+        $items = $order->items()->with('product.category')->get();
+
+        if ($items->isEmpty()) {
+            $base = round(max(0, (float) $order->subtotal - (float) $order->discount_amount), 2);
+
+            return $this->applyCommissionAmounts([[
+                'base'   => $base,
+                'amount' => 0.0,
+                ...$this->resolveCommissionTerms(null, $vendor),
+            ]]);
+        }
+
+        $itemsSubtotalCents = (int) round((float) $items->sum('subtotal') * 100);
+        $discountCents = (int) round(min(
+            (float) $order->discount_amount,
+            (float) $items->sum('subtotal')
+        ) * 100);
+
+        $lines = [];
+        $allocatedDiscountCents = 0;
+        $lastIndex = $items->count() - 1;
+
+        foreach ($items as $index => $item) {
+            $lineCents = (int) round((float) $item->subtotal * 100);
+            $lineDiscountCents = $index === $lastIndex
+                ? $discountCents - $allocatedDiscountCents
+                : ($itemsSubtotalCents > 0
+                    ? intdiv($discountCents * $lineCents, $itemsSubtotalCents)
+                    : 0);
+
+            $allocatedDiscountCents += $lineDiscountCents;
+            $base = round(max(0, $lineCents - $lineDiscountCents) / 100, 2);
+            $terms = $this->resolveCommissionTerms($item, $vendor);
+
+            $lines[] = [
+                'base'   => $base,
+                'amount' => 0.0,
+                ...$terms,
+            ];
+        }
+
+        return $this->applyCommissionAmounts($lines);
+    }
+
+    /**
+     * Turn bases plus resolved terms into per-line amounts.
+     *
+     * Percentage terms are charged on their own line base. Fixed terms are charged
+     * once against the whole net-merchandise base, even when several lines resolve
+     * to the same fixed rate, so a flat vendor fee is not multiplied by line count.
+     *
+     * @param array<int, array{base: float, rate: float, type: string, source: string, amount: float}> $lines
+     * @return array<int, array{base: float, rate: float, type: string, source: string, amount: float}>
+     */
+    private function applyCommissionAmounts(array $lines): array
+    {
+        $totalBase = round(array_sum(array_column($lines, 'base')), 2);
+        $appliedFixed = [];
+
+        foreach ($lines as &$line) {
+            if (($line['type'] ?? 'percentage') === 'fixed') {
+                $key = $line['source'] . ':' . round((float) $line['rate'], 4);
+                if (isset($appliedFixed[$key])) {
+                    $line['amount'] = 0.0;
+                    continue;
+                }
+
+                $appliedFixed[$key] = true;
+                $line['amount'] = Commission::calculate($totalBase, (float) $line['rate'], 'fixed');
+                continue;
+            }
+
+            $line['amount'] = Commission::calculate((float) $line['base'], (float) $line['rate'], 'percentage');
+        }
+        unset($line);
+
+        return $lines;
+    }
+
+    /**
+     * @return array{rate: float, type: string, source: string}
+     */
+    private function resolveCommissionTerms(?OrderItem $item, Vendor $vendor): array
+    {
+        // A product-level override is not modelled yet; when the column lands this
+        // branch starts working without touching the resolution order.
+        $productRate = $item && $item->product ? (float) ($item->product->commission_rate ?? 0) : 0.0;
+        if ($productRate > 0) {
+            return ['rate' => $productRate, 'type' => 'percentage', 'source' => 'product'];
+        }
+
+        $categoryRate = $item && $item->product?->category
+            ? (float) $item->product->category->commission_rate
+            : 0.0;
+        if ($categoryRate > 0) {
+            return ['rate' => $categoryRate, 'type' => 'percentage', 'source' => 'category'];
+        }
+
+        $vendorRate = (float) $vendor->commission_rate;
+        if ($vendorRate > 0) {
+            return [
+                'rate'   => $vendorRate,
+                'type'   => $vendor->commission_type ?: 'percentage',
+                'source' => 'vendor',
+            ];
+        }
+
+        return [
+            'rate'   => (float) config('ecommerce.vendor.default_commission_rate', 10),
+            'type'   => (string) config('ecommerce.vendor.default_commission_type', 'percentage'),
+            'source' => 'platform',
+        ];
+    }
+
+    /**
+     * Pick the terms to freeze on the record. A single resolution across all lines
+     * is stored verbatim; mixed rates are stored as the effective percentage plus
+     * a `mixed` source so the amount remains explainable.
+     *
+     * @param array<int, array{base: float, rate: float, type: string, source: string, amount: float}> $lines
+     * @return array{0: float, 1: string, 2: string}
+     */
+    private function snapshotCommissionTerms(array $lines, float $base, float $amount): array
+    {
+        $first = $lines[0] ?? ['rate' => 0.0, 'type' => 'percentage', 'source' => 'platform'];
+        $uniform = true;
+
+        foreach ($lines as $line) {
+            if (round((float) $line['rate'], 4) !== round((float) $first['rate'], 4)
+                || $line['type'] !== $first['type']
+                || $line['source'] !== $first['source']) {
+                $uniform = false;
+                break;
+            }
+        }
+
+        if ($uniform) {
+            return [(float) $first['rate'], (string) $first['type'], (string) $first['source']];
+        }
+
+        return [
+            $base > 0 ? round($amount / $base * 100, 2) : 0.0,
+            'percentage',
+            'mixed',
+        ];
+    }
+
+    /**
+     * Approve a commission and credit the vendor's net merchandise earnings
+     * (`commission_base − commission_amount`) to their wallet.
      */
     public function approveCommission(Commission $commission): Commission
     {
@@ -76,11 +250,20 @@ class FinanceService
             }
 
             $vendor = Vendor::whereKey($lockedCommission->vendor_id)->lockForUpdate()->firstOrFail();
-            $netEarning = round(max(0, (float) $lockedCommission->order_total - (float) $lockedCommission->commission_amount), 2);
+
+            // T6: the vendor earns the net merchandise base minus commission. Legacy
+            // rows without a base fall back to the gross total they were written with.
+            $base = (float) $lockedCommission->commission_base;
+            if ($base <= 0) {
+                $base = (float) $lockedCommission->order_total;
+            }
+            $netEarning = round(max(0, $base - (float) $lockedCommission->commission_amount), 2);
 
             $lockedCommission->update([
-                'status'      => 'approved',
-                'approved_at' => now(),
+                'status'          => 'approved',
+                'commission_base' => $base,
+                'net_earning'     => $netEarning,
+                'approved_at'     => now(),
             ]);
 
             $before = (float) $vendor->wallet_balance;
@@ -220,10 +403,12 @@ class FinanceService
         Order $order,
         float $refundAmount,
         ?ReturnRequest $rma = null,
-        ?string $reason = null
+        ?string $reason = null,
+        ?float $commissionBaseRefund = null
     ): ?Commission {
-        return DB::transaction(function () use ($order, $refundAmount, $rma, $reason) {
-            // Adjust COD collection ledger if one exists
+        return DB::transaction(function () use ($order, $refundAmount, $rma, $reason, $commissionBaseRefund) {
+            // Adjust COD collection ledger if one exists. This is a cash figure, so
+            // it stays on the full refund (tax and shipping included).
             $cod = CodCollection::where('order_id', $order->id)->lockForUpdate()->first();
             if ($cod) {
                 $cod->update([
@@ -238,24 +423,43 @@ class FinanceService
                 return null;
             }
 
-            $orderTotal = max(0.01, (float) ($commission->order_total ?: $order->total_amount));
-            $ratio = min(1.0, max(0.0, $refundAmount / $orderTotal));
+            // Commission is charged on net merchandise (D3), so the clawback is
+            // measured on net merchandise too. The gross refund still drives the COD
+            // ledger; the caller passes the net-merchandise portion separately.
+            $commissionBase = (float) ($commission->commission_base ?? 0);
+            if ($commissionBase <= 0) {
+                $commissionBase = (float) ($commission->order_total ?: $order->total_amount);
+            }
+            $commissionBase = max(0.01, $commissionBase);
+
+            $clawbackValue = $commissionBaseRefund ?? $refundAmount;
+            $ratio = min(1.0, max(0.0, $clawbackValue / $commissionBase));
             $commissionClawback = round((float) $commission->commission_amount * $ratio, 2);
-            $vendorNetClawback = round(max(0, $refundAmount - $commissionClawback), 2);
+            $vendorNetClawback = round(max(0, $clawbackValue - $commissionClawback), 2);
             $note = $reason ?: ($rma ? "RMA #{$rma->rma_number} refund adjustment" : "Order #{$order->order_number} refund adjustment");
 
             if ($commission->status === 'pending') {
                 if ($ratio >= 0.999) {
                     $commission->update([
                         'status'            => 'cancelled',
-                        'reversed_amount'   => (float) $commission->commission_amount,
+                        'commission_base'   => 0,
+                        'commission_amount' => 0,
+                        'net_earning'       => 0,
+                        'reversed_amount'   => round((float) $commission->reversed_amount + (float) $commission->commission_amount, 2),
                         'reversed_at'       => now(),
                         'return_request_id' => $rma?->id ?? $commission->return_request_id,
                         'reversal_notes'    => $note,
                     ]);
                 } else {
+                    // Shrink the base alongside the amount so successive partial
+                    // returns keep a correct ratio instead of under-clawing.
+                    $newBase = round(max(0, $commissionBase - $clawbackValue), 2);
+                    $newAmount = round(max(0, (float) $commission->commission_amount - $commissionClawback), 2);
+
                     $commission->update([
-                        'commission_amount' => round(max(0, (float) $commission->commission_amount - $commissionClawback), 2),
+                        'commission_base'   => $newBase,
+                        'commission_amount' => $newAmount,
+                        'net_earning'       => round(max(0, $newBase - $newAmount), 2),
                         'reversed_amount'   => round((float) $commission->reversed_amount + $commissionClawback, 2),
                         'reversed_at'       => now(),
                         'return_request_id' => $rma?->id ?? $commission->return_request_id,
@@ -266,34 +470,44 @@ class FinanceService
                 return $commission->fresh();
             }
 
-            if ($commission->status === 'approved' && $vendorNetClawback > 0) {
-                $vendor = Vendor::whereKey($commission->vendor_id)->lockForUpdate()->first();
-                if ($vendor) {
-                    $before = (float) $vendor->wallet_balance;
-                    $after = round($before - $vendorNetClawback, 2);
+            if ($commission->status === 'approved' && ($vendorNetClawback > 0 || $commissionClawback > 0)) {
+                if ($vendorNetClawback > 0) {
+                    $vendor = Vendor::whereKey($commission->vendor_id)->lockForUpdate()->first();
+                    if ($vendor) {
+                        $before = (float) $vendor->wallet_balance;
+                        $after = round($before - $vendorNetClawback, 2);
 
-                    VendorWalletTransaction::create([
-                        'vendor_id'      => $vendor->id,
-                        'type'           => 'refund',
-                        'amount'         => -$vendorNetClawback,
-                        'balance_before' => $before,
-                        'balance_after'  => $after,
-                        'description'    => "Clawback for {$note}",
-                        'reference_type' => $rma ? 'return_request' : 'order',
-                        'reference_id'   => $rma?->id ?? $order->id,
-                        'status'         => 'completed',
-                    ]);
+                        VendorWalletTransaction::create([
+                            'vendor_id'      => $vendor->id,
+                            'type'           => 'refund',
+                            'amount'         => -$vendorNetClawback,
+                            'balance_before' => $before,
+                            'balance_after'  => $after,
+                            'description'    => "Clawback for {$note}",
+                            'reference_type' => $rma ? 'return_request' : 'order',
+                            'reference_id'   => $rma?->id ?? $order->id,
+                            'status'         => 'completed',
+                        ]);
 
-                    $vendor->update([
-                        'wallet_balance' => $after,
-                    ]);
+                        $vendor->update([
+                            'wallet_balance' => $after,
+                            'total_earned'   => round(max(0, (float) $vendor->total_earned - $vendorNetClawback), 2),
+                        ]);
+                    }
                 }
 
+                $newBase = round(max(0, $commissionBase - $clawbackValue), 2);
+                $newAmount = round(max(0, (float) $commission->commission_amount - $commissionClawback), 2);
+
                 $commission->update([
+                    'commission_base'   => $newBase,
+                    'commission_amount' => $newAmount,
+                    'net_earning'       => round(max(0, $newBase - $newAmount), 2),
                     'reversed_amount'   => round((float) $commission->reversed_amount + $commissionClawback, 2),
                     'reversed_at'       => now(),
                     'return_request_id' => $rma?->id ?? $commission->return_request_id,
                     'reversal_notes'    => $note,
+                    ...($ratio >= 0.999 ? ['status' => 'cancelled'] : []),
                 ]);
             }
 
@@ -532,7 +746,11 @@ class FinanceService
             ->whereBetween('delivered_at', [$startDate, $endDate . ' 23:59:59'])
             ->get();
 
-        $totalSales = $orders->sum('total');
+        // D3: sales for commission/settlement purposes is net merchandise, not the
+        // tax-, shipping- and fee-inclusive order total.
+        $totalSales = round($orders->sum(
+            fn (Order $order) => max(0, (float) $order->subtotal - (float) $order->discount_amount)
+        ), 2);
 
         $commissions = Commission::where('vendor_id', $vendor->id)
             ->whereBetween('created_at', [$startDate, $endDate . ' 23:59:59'])
