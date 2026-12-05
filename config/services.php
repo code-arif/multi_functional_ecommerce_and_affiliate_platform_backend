@@ -35,4 +35,15 @@ return [
         ],
     ],
 
+    /*
+    | Stripe is seeded inactive and has no live driver wired yet (P1 payment
+    | webhooks are still pending). The block exists so enabling the gateway in
+    | the admin registry does not fail on a missing config key.
+    */
+    'stripe' => [
+        'key'            => env('STRIPE_KEY'),
+        'secret'         => env('STRIPE_SECRET'),
+        'webhook_secret' => env('STRIPE_WEBHOOK_SECRET'),
+    ],
+
 ];

@@ -17,7 +17,7 @@
         "laravel/tinker": "^2.10.1",
         "nwidart/laravel-modules": "*",
         "spatie/laravel-permission": "*",
-        "stripe/stripe-php": "*"
+        "stripe/stripe-php": "^21.1"
     },
     "require-dev": {
         "fakerphp/faker": "^1.23",
