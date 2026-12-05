@@ -565,6 +565,10 @@ class PaymentService
             'provider_status'    => 'paid',
             'provider_reference' => $providerTransactionId,
             'confirmed_by'       => 'webhook',
+            // SSLCommerz needs val_id to refund or re-validate a transaction, so
+            // keep it on the payment instead of only in the raw callback row.
+            'val_id'             => $result->raw['val_id'] ?? ($payment->gateway_response['val_id'] ?? null),
+            'bank_tran_id'       => $result->raw['bank_tran_id'] ?? $providerTransactionId,
         ]);
 
         $payment->update([

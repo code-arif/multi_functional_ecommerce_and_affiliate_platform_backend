@@ -78,6 +78,7 @@ class PaymentWebhookTest extends TestCase
         $this->assertSame('paid', $this->payment->payment_status);
         $this->assertSame('BANK-1001', $this->payment->transaction_id);
         $this->assertNotNull($this->payment->paid_at);
+        $this->assertSame('VAL-1001', $this->payment->gateway_response['val_id']);
 
         $this->order->refresh();
         $this->assertSame('paid', $this->order->payment_status);
@@ -189,6 +190,59 @@ class PaymentWebhookTest extends TestCase
 
         $this->assertSame('pending', $this->payment->fresh()->payment_status);
         $this->assertSame(0, PaymentWebhookEvent::count());
+    }
+
+    public function test_signature_matches_the_documented_verify_key_subset_hash(): void
+    {
+        $this->fakeValidation();
+
+        $payload = $this->paidPayload([
+            'store_id'      => 'testbox',
+            'card_type'     => 'VISA-Dutch Bangla',
+            'bank_tran_id'  => 'BANK-1001',
+            'tran_date'     => '2026-12-05 10:06:11',
+            'risk_level'    => '0',
+            'card_no'       => '411111XXXXXX1111',
+            'currency_type' => 'BDT',
+        ]);
+
+        // Real callbacks list the covered fields in verify_key; the digest is
+        // built from that subset only, never the whole payload.
+        $payload['verify_key'] = 'amount,bank_tran_id,card_type,currency,status,store_id,tran_date,tran_id,val_id';
+        $payload['verify_sign'] = $this->signIpn($payload);
+
+        $this->postJson('/api/v1/payments/webhook/sslcommerz', $payload)
+            ->assertOk()
+            ->assertJsonPath('data.status', 'processed');
+
+        $this->assertTrue(PaymentWebhookEvent::firstOrFail()->signature_valid);
+        $this->assertSame('paid', $this->payment->fresh()->payment_status);
+
+        // The same payload digested over every field (the old local scheme) is
+        // not what SSLCommerz sends and must not verify.
+        $this->assertNotSame($this->signIpn($payload), $this->signIpn($payload, whole: true));
+    }
+
+    private function signIpn(array $payload, bool $whole = false): string
+    {
+        $keys = $whole
+            ? array_keys(array_diff_key($payload, ['verify_sign' => true, 'verify_key' => true]))
+            : array_filter(array_map('trim', explode(',', (string) $payload['verify_key'])));
+
+        $data = [];
+        foreach ($keys as $key) {
+            if (array_key_exists($key, $payload)) {
+                $data[$key] = $payload[$key];
+            }
+        }
+
+        $data['store_passwd'] = md5('qwerty');
+        ksort($data);
+
+        return strtoupper(md5(implode('&', array_map(
+            fn ($key) => $key . '=' . $data[$key],
+            array_keys($data),
+        ))));
     }
 
     private function fakeValidation(array $overrides = []): void

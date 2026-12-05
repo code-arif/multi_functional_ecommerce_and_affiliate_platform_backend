@@ -326,36 +326,57 @@ class SslcommerzGateway implements PaymentGatewayInterface, PaymentWebhookVerifi
     }
 
     /**
-     * SSLCommerz IPN signature: md5 of the sorted payload + md5(store password),
-     * compared with the uppercase `verify_sign` field.
+     * SSLCommerz IPN signature, as documented by the official SSLCommerz
+     * libraries: take only the fields named in `verify_key`, add
+     * `store_passwd` = md5(store password), sort by key, join as
+     * `key=value&…` (no trailing ampersand), md5 the string and compare with
+     * `verify_sign`. Payloads that also carry `verify_sign_sha2` are matched on
+     * the SHA-256 form of the same string.
+     *
+     * Hashing the whole payload (rather than the `verify_key` subset) can never
+     * match a real callback — that is what rejected live IPNs before.
      *
      * @param  array<string, mixed>  $payload
      */
     private function verifyIpnSignature(array $payload): bool
     {
         $provided = strtoupper((string) ($payload['verify_sign'] ?? ''));
+        $providedSha2 = strtoupper((string) ($payload['verify_sign_sha2'] ?? ''));
         $storePassword = $this->credential('store_password');
 
-        if ($provided === '' || ! $storePassword) {
+        if (($provided === '' && $providedSha2 === '') || ! $storePassword) {
             return false;
         }
 
-        $data = $payload;
-        unset($data['verify_sign'], $data['verify_key']);
+        $keys = array_filter(array_map('trim', explode(',', (string) ($payload['verify_key'] ?? ''))));
+
+        if ($keys === []) {
+            return false;
+        }
+
+        $data = [];
+        foreach ($keys as $key) {
+            if (! array_key_exists($key, $payload) || is_array($payload[$key]) || is_object($payload[$key])) {
+                continue;
+            }
+            $data[$key] = $payload[$key];
+        }
+
         $data['store_passwd'] = md5($storePassword);
         ksort($data);
 
         $pairs = [];
         foreach ($data as $key => $value) {
-            if (is_array($value) || is_object($value)) {
-                continue;
-            }
             $pairs[] = $key . '=' . $value;
         }
 
-        $calculated = strtoupper(md5(implode('&', $pairs)));
+        $hashString = implode('&', $pairs);
 
-        return hash_equals($calculated, $provided);
+        if ($provided !== '' && hash_equals(strtoupper(md5($hashString)), $provided)) {
+            return true;
+        }
+
+        return $providedSha2 !== '' && hash_equals(strtoupper(hash('sha256', $hashString)), $providedSha2);
     }
 
     private function credential(string $key): ?string
