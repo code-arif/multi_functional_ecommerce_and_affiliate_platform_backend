@@ -57,7 +57,13 @@ class AdminPaymentGatewayController
             'credentials'            => 'nullable|array',
             'config'                 => 'nullable|array',
             'settings'               => 'nullable|array',
+            'acceptance_tested_at'   => 'nullable|date',
+            'mark_acceptance_tested' => 'sometimes|boolean',
         ]);
+
+        if ($blocked = $this->liveWithoutAcceptance($validated)) {
+            return $blocked;
+        }
 
         $gateway = $this->gatewayService->createGateway($validated);
 
@@ -113,11 +119,51 @@ class AdminPaymentGatewayController
             return $this->errorResponse('Maximum order amount must be greater than or equal to minimum order amount.', null, 422);
         }
 
+        if ($blocked = $this->liveWithoutAcceptance($validated, $record)) {
+            return $blocked;
+        }
+
         $updated = $this->gatewayService->updateGateway($record, $validated);
 
         return $this->successResponse(
             $this->gatewayService->serializeAdminGateway($updated),
             'Payment gateway configuration updated.'
+        );
+    }
+
+    /**
+     * Refuse to put an online gateway into live mode with no acceptance record.
+     *
+     * The gate in `isSellable()` would otherwise hide the gateway from checkout
+     * at the exact moment an admin switched it on for real money — a silent loss
+     * of a payment method. Switching to live now has to be accompanied by the
+     * sign-off (or a sign-off recorded earlier), and the error says so instead of
+     * letting the admin discover it in a customer complaint.
+     */
+    private function liveWithoutAcceptance(array $validated, ?PaymentGateway $record = null): ?JsonResponse
+    {
+        $mode = $validated['mode'] ?? $record?->mode ?? 'live';
+        $online = (bool) ($validated['requires_online_action'] ?? $record?->requires_online_action ?? false);
+
+        if ($mode !== 'live' || ! $online) {
+            return null;
+        }
+
+        if ($record?->acceptance_tested_at !== null) {
+            return null;
+        }
+
+        $recordingNow = ($validated['mark_acceptance_tested'] ?? false)
+            || ! empty($validated['acceptance_tested_at']);
+
+        if ($recordingNow) {
+            return null;
+        }
+
+        return $this->errorResponse(
+            'This gateway has no acceptance test on record, so it cannot go live. Complete a real transaction in sandbox mode, then mark it acceptance tested before switching to live.',
+            null,
+            422
         );
     }
 

@@ -353,6 +353,7 @@ class PaymentGatewayService
             'mode'                   => $gw->mode,
             'acceptance_tested_at'   => $gw->acceptance_tested_at?->toIso8601String(),
             'acceptance_pending'     => $gw->acceptancePending(),
+            'is_sellable'            => $this->isSellable($gw),
             'is_active'              => (bool) $gw->is_active,
             'is_default'             => (bool) $gw->is_default,
             'requires_online_action' => (bool) $gw->requires_online_action,

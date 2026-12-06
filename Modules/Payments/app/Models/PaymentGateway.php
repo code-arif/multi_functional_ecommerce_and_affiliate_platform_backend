@@ -255,6 +255,11 @@ class PaymentGateway extends Model
                 'instructions'           => 'Redirect securely to SSLCommerz to complete your payment.',
                 'icon'                   => 'shield-check',
                 'mode'                   => 'sandbox',
+                // Sandbox acceptance run confirmed a real transaction end to end on
+                // 2026-12-05 (docs/DEVELOPMENT_PROGRESS.md §3.22): a payment settled
+                // from a live IPN and the replay was idempotent. Recorded here so the
+                // gateway does not silently lose sellability when it goes live.
+                'acceptance_tested_at'   => '2026-12-05 12:00:00',
                 'is_active'              => false,
                 'is_default'             => false,
                 'requires_online_action' => true,

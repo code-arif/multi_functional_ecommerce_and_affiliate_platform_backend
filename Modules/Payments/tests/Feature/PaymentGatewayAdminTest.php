@@ -52,7 +52,10 @@ class PaymentGatewayAdminTest extends TestCase
         // Update credentials & COD fee
         $updateRes = $this->actingAs($this->admin, 'sanctum')
             ->putJson("/api/v1/admin/payments/gateways/{$stripe['uuid']}", [
-                'mode'        => 'live',
+                // Going live now requires an acceptance record in the same request;
+                // this test is about credential masking, not the gate itself.
+                'mode'                   => 'live',
+                'mark_acceptance_tested' => true,
                 'fee_type'    => 'fixed',
                 'fee_amount'  => 15,
                 'credentials' => [
