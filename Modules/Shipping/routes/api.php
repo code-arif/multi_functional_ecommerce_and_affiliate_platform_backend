@@ -102,23 +102,23 @@ Route::middleware(['auth:sanctum', 'vendor', 'banned'])
     ->group(function () {
 
         // Active Couriers (for vendor assignment & pickup selection)
-        Route::get('couriers', [CourierController::class, 'index']); // DONE: Vendor active couriers list (ShippingPage, PickupsPage)
+        Route::get('couriers', [CourierController::class, 'index'])->middleware('vendor.permission:shipping.view,shipping.manage'); // DONE: Vendor active couriers list (ShippingPage, PickupsPage)
 
         // Vendor Shipping SLA Summary
-        Route::get('summary', [ShipmentController::class, 'vendorSummary']); // DONE: Vendor shipping & pickup KPIs (ShippingPage, PickupsPage)
+        Route::get('summary', [ShipmentController::class, 'vendorSummary'])->middleware('vendor.permission:shipping.view,shipping.manage'); // DONE: Vendor shipping & pickup KPIs (ShippingPage, PickupsPage)
 
         // Shipments (vendor's own — auto-scoped by vendor_id)
-        Route::get('shipments', [ShipmentController::class, 'vendorIndex']); // DONE: Vendor shipments list & filters (ShippingPage)
-        Route::post('shipments', [ShipmentController::class, 'vendorStore']); // DONE: Vendor create shipment for own order (ShippingPage)
-        Route::get('shipments/{shipment}', [ShipmentController::class, 'vendorShow']); // DONE: Vendor shipment details & timeline (ShippingPage)
-        Route::post('shipments/{shipment}/status', [ShipmentController::class, 'vendorUpdateStatus']); // DONE: Vendor update shipment status (ShippingPage)
-        Route::post('shipments/{shipment}/assign-courier', [ShipmentController::class, 'vendorAssignCourier']); // DONE: Vendor assign courier & tracking (ShippingPage)
+        Route::get('shipments', [ShipmentController::class, 'vendorIndex'])->middleware('vendor.permission:shipping.view,shipping.manage'); // DONE: Vendor shipments list & filters (ShippingPage)
+        Route::post('shipments', [ShipmentController::class, 'vendorStore'])->middleware('vendor.permission:shipping.manage'); // DONE: Vendor create shipment for own order (ShippingPage)
+        Route::get('shipments/{shipment}', [ShipmentController::class, 'vendorShow'])->middleware('vendor.permission:shipping.view,shipping.manage'); // DONE: Vendor shipment details & timeline (ShippingPage)
+        Route::post('shipments/{shipment}/status', [ShipmentController::class, 'vendorUpdateStatus'])->middleware('vendor.permission:shipping.manage'); // DONE: Vendor update shipment status (ShippingPage)
+        Route::post('shipments/{shipment}/assign-courier', [ShipmentController::class, 'vendorAssignCourier'])->middleware('vendor.permission:shipping.manage'); // DONE: Vendor assign courier & tracking (ShippingPage)
 
         // Tracking (vendor scoped)
-        Route::get('shipments/{shipment}/tracking', [ShipmentController::class, 'vendorTracking']);
+        Route::get('shipments/{shipment}/tracking', [ShipmentController::class, 'vendorTracking'])->middleware('vendor.permission:shipping.view,shipping.manage');
 
         // Pickup Requests (vendor's own)
-        Route::get('pickups', [PickupController::class, 'index']); // DONE: Vendor pickup requests list & filters (PickupsPage)
-        Route::post('pickups', [PickupController::class, 'store']); // DONE: Vendor request courier pickup (PickupsPage)
-        Route::post('pickups/{pickup}/cancel', [PickupController::class, 'cancel']); // DONE: Vendor cancel pending pickup (PickupsPage)
+        Route::get('pickups', [PickupController::class, 'index'])->middleware('vendor.permission:shipping.view,shipping.manage'); // DONE: Vendor pickup requests list & filters (PickupsPage)
+        Route::post('pickups', [PickupController::class, 'store'])->middleware('vendor.permission:shipping.manage'); // DONE: Vendor request courier pickup (PickupsPage)
+        Route::post('pickups/{pickup}/cancel', [PickupController::class, 'cancel'])->middleware('vendor.permission:shipping.manage'); // DONE: Vendor cancel pending pickup (PickupsPage)
     });

@@ -160,23 +160,39 @@ class AuthService
             abort(401, 'Invalid credentials.');
         }
 
-        if (!$user->isVendor()) {
-            abort(403, 'Vendor access required.');
-        }
-
         if ($user->status === 'banned') {
             abort(403, 'Your account has been suspended.');
         }
 
-        $vendor = $user->vendor;
+        // Shop owner or an active staff member of a shop: both work the vendor
+        // panel, and the context says which shop and with what rights.
+        $context = app(\Modules\Vendor\Services\VendorContextService::class)->forUser($user);
 
-        if (!$vendor) {
-            abort(403, 'You do not have a registered vendor shop.');
+        if (! $context) {
+            $staff = $user->vendorStaff()->latest('id')->first();
+
+            if ($staff && ! $staff->is_active) {
+                abort(403, 'Your staff access to this shop has been deactivated.');
+            }
+
+            abort(403, $user->isVendor()
+                ? 'You do not have a registered vendor shop.'
+                : 'Vendor access required.');
         }
+
+        // The panel reads `$user->vendor` to boot; point it at the acting shop.
+        $vendor = $context->vendor;
+        $user->setRelation('vendor', $vendor);
 
         $token = $user->createToken('vendor-api', ['vendor'])->plainTextToken;
 
-        return ['user' => $user, 'token' => $token, 'vendor' => $vendor];
+        return [
+            'user'        => $user,
+            'token'       => $token,
+            'vendor'      => $vendor,
+            'permissions' => $context->permissions(),
+            'is_owner'    => $context->isOwner(),
+        ];
     }
 
     // Logout current session

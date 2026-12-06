@@ -41,7 +41,8 @@ Route::prefix('v1')->group(function () {
     });
 
     // Compliance & Read-Only Shop Routes (Accessible when pending / suspended / rejected)
-    Route::middleware(['auth:sanctum', 'vendor.auth', 'banned'])->prefix('vendor')->group(function () {
+    // KYC documents and the shop profile legal data stay with the owner.
+    Route::middleware(['auth:sanctum', 'vendor.auth', 'vendor.owner', 'banned'])->prefix('vendor')->group(function () {
         Route::get('profile', [VendorController::class, 'profile']); // DONE: get vendor profile
 
         Route::get('documents', [VendorController::class, 'documents']); // DONE: list KYC documents
@@ -51,32 +52,35 @@ Route::prefix('v1')->group(function () {
 
     // Authenticated Vendor Management (Scoped to Active Vendor)
     Route::middleware(['auth:sanctum', 'vendor', 'banned'])->prefix('vendor')->group(function () {
-        Route::get('dashboard', [VendorDashboardController::class, 'index']); // DONE: vendor dashboard stats
-        Route::get('wishlist-products', [VendorWishlistController::class, 'index']); // DONE: wishlisted products & demand insights for vendor
-        Route::get('followers', [VendorFollowerController::class, 'index']); // DONE: store followers & growth metrics for vendor
+        // Operational read surface: any staff grant that touches the shop's work.
+        Route::get('dashboard', [VendorDashboardController::class, 'index'])->middleware('vendor.permission:orders.view,products.view,inventory.view,shipping.view'); // DONE: vendor dashboard stats
+        Route::get('wishlist-products', [VendorWishlistController::class, 'index'])->middleware('vendor.permission:products.view,products.manage'); // DONE: wishlisted products & demand insights for vendor
+        // Store growth and marketing stay with the owner.
+        Route::get('followers', [VendorFollowerController::class, 'index'])->middleware('vendor.owner'); // DONE: store followers & growth metrics for vendor
 
-        Route::put('profile', [VendorController::class, 'updateProfile']); // DONE: update shop profile
+        // The shop's own administration stays with the owner (`vendor.owner`).
+        Route::put('profile', [VendorController::class, 'updateProfile'])->middleware('vendor.owner'); // DONE: update shop profile
 
-        Route::get('settings', [VendorSettingsController::class, 'index']); // DONE: get vendor settings
-        Route::post('settings', [VendorSettingsController::class, 'update']); // DONE: update vendor settings
+        Route::get('settings', [VendorSettingsController::class, 'index'])->middleware('vendor.owner'); // DONE: get vendor settings
+        Route::post('settings', [VendorSettingsController::class, 'update'])->middleware('vendor.owner'); // DONE: update vendor settings
 
-        Route::get('bank-accounts', [VendorBankAccountController::class, 'index']); // DONE: list payout accounts
-        Route::post('bank-accounts', [VendorBankAccountController::class, 'store']); // DONE: add payout account
-        Route::put('bank-accounts/{bankAccount}', [VendorBankAccountController::class, 'update']); // DONE: update payout account
-        Route::post('bank-accounts/{bankAccount}/default', [VendorBankAccountController::class, 'setDefault']); // DONE: set default payout account
-        Route::delete('bank-accounts/{bankAccount}', [VendorBankAccountController::class, 'destroy']); // DONE: delete payout account
+        Route::get('bank-accounts', [VendorBankAccountController::class, 'index'])->middleware('vendor.owner'); // DONE: list payout accounts
+        Route::post('bank-accounts', [VendorBankAccountController::class, 'store'])->middleware('vendor.owner'); // DONE: add payout account
+        Route::put('bank-accounts/{bankAccount}', [VendorBankAccountController::class, 'update'])->middleware('vendor.owner'); // DONE: update payout account
+        Route::post('bank-accounts/{bankAccount}/default', [VendorBankAccountController::class, 'setDefault'])->middleware('vendor.owner'); // DONE: set default payout account
+        Route::delete('bank-accounts/{bankAccount}', [VendorBankAccountController::class, 'destroy'])->middleware('vendor.owner'); // DONE: delete payout account
 
-        Route::get('addresses', [VendorAddressController::class, 'index']); // DONE: list shop addresses
-        Route::post('addresses', [VendorAddressController::class, 'store']); // DONE: add shop address
-        Route::put('addresses/{address}', [VendorAddressController::class, 'update']); // DONE: update shop address
-        Route::post('addresses/{address}/default', [VendorAddressController::class, 'setDefault']); // DONE: set default shop address
-        Route::delete('addresses/{address}', [VendorAddressController::class, 'destroy']); // DONE: delete shop address
+        Route::get('addresses', [VendorAddressController::class, 'index'])->middleware('vendor.owner'); // DONE: list shop addresses
+        Route::post('addresses', [VendorAddressController::class, 'store'])->middleware('vendor.owner'); // DONE: add shop address
+        Route::put('addresses/{address}', [VendorAddressController::class, 'update'])->middleware('vendor.owner'); // DONE: update shop address
+        Route::post('addresses/{address}/default', [VendorAddressController::class, 'setDefault'])->middleware('vendor.owner'); // DONE: set default shop address
+        Route::delete('addresses/{address}', [VendorAddressController::class, 'destroy'])->middleware('vendor.owner'); // DONE: delete shop address
 
-        Route::get('staff', [VendorStaffController::class, 'index']); // DONE: list shop staff
-        Route::post('staff', [VendorStaffController::class, 'store']); // DONE: invite/add shop staff
-        Route::put('staff/{staff}', [VendorStaffController::class, 'update']); // DONE: update staff role
-        Route::post('staff/{staff}/toggle-status', [VendorStaffController::class, 'toggleStatus']); // DONE: toggle staff status
-        Route::delete('staff/{staff}', [VendorStaffController::class, 'destroy']); // DONE: remove shop staff
+        Route::get('staff', [VendorStaffController::class, 'index'])->middleware('vendor.owner'); // DONE: list shop staff
+        Route::post('staff', [VendorStaffController::class, 'store'])->middleware('vendor.owner'); // DONE: invite/add shop staff
+        Route::put('staff/{staff}', [VendorStaffController::class, 'update'])->middleware('vendor.owner'); // DONE: update staff role
+        Route::post('staff/{staff}/toggle-status', [VendorStaffController::class, 'toggleStatus'])->middleware('vendor.owner'); // DONE: toggle staff status
+        Route::delete('staff/{staff}', [VendorStaffController::class, 'destroy'])->middleware('vendor.owner'); // DONE: remove shop staff
     });
 
     // Admin-Facing Vendor Moderation & Management

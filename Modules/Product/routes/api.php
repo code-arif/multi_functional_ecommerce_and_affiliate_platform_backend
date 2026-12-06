@@ -33,23 +33,24 @@ Route::middleware(['auth:sanctum', 'admin', 'banned'])->prefix('admin')->group(f
 });
 
 // Vendor products, video upload & Q&A management
+// Staff need `products.view` to see the catalogue and `products.manage` to change it.
 Route::middleware(['auth:sanctum', 'vendor', 'banned'])->prefix('vendor')->group(function () {
-    Route::get('products', [VendorProductController::class, 'index']); // DONE: Vendor product list (ProductsPage, ProductFormPage)
-    Route::post('products', [VendorProductController::class, 'store']); // DONE: Vendor create/link product with videos (ProductFormPage)
-    Route::post('products/upload-image', [VendorProductController::class, 'uploadImage']); // DONE: Vendor upload gallery image/thumbnail (ProductFormPage)
-    Route::post('products/upload-video', [VendorProductController::class, 'uploadVideo']); // DONE: Vendor upload product video/poster (ProductFormPage)
-    Route::get('products/{product:uuid}', [VendorProductController::class, 'show']); // DONE: Vendor product details (ProductDetailPage, ProductFormPage)
-    Route::put('products/{product:uuid}', [VendorProductController::class, 'update']); // DONE: Vendor update product pricing (ProductFormPage)
-    Route::delete('products/{product:uuid}', [VendorProductController::class, 'destroy']); // DONE: Vendor remove product (ProductsPage)
+    Route::get('products', [VendorProductController::class, 'index'])->middleware('vendor.permission:products.view,products.manage'); // DONE: Vendor product list (ProductsPage, ProductFormPage)
+    Route::post('products', [VendorProductController::class, 'store'])->middleware('vendor.permission:products.manage'); // DONE: Vendor create/link product with videos (ProductFormPage)
+    Route::post('products/upload-image', [VendorProductController::class, 'uploadImage'])->middleware('vendor.permission:products.manage'); // DONE: Vendor upload gallery image/thumbnail (ProductFormPage)
+    Route::post('products/upload-video', [VendorProductController::class, 'uploadVideo'])->middleware('vendor.permission:products.manage'); // DONE: Vendor upload product video/poster (ProductFormPage)
+    Route::get('products/{product:uuid}', [VendorProductController::class, 'show'])->middleware('vendor.permission:products.view,products.manage'); // DONE: Vendor product details (ProductDetailPage, ProductFormPage)
+    Route::put('products/{product:uuid}', [VendorProductController::class, 'update'])->middleware('vendor.permission:products.manage'); // DONE: Vendor update product pricing (ProductFormPage)
+    Route::delete('products/{product:uuid}', [VendorProductController::class, 'destroy'])->middleware('vendor.permission:products.manage'); // DONE: Vendor remove product (ProductsPage)
 
     // Moderation actions on vendor-owned products
-    Route::post('products/{product:uuid}/submit', [VendorProductController::class, 'submit']);
-    Route::post('products/{product:uuid}/withdraw', [VendorProductController::class, 'withdraw']);
-    Route::post('products/{product:uuid}/pause', [VendorProductController::class, 'pause']);
+    Route::post('products/{product:uuid}/submit', [VendorProductController::class, 'submit'])->middleware('vendor.permission:products.manage');
+    Route::post('products/{product:uuid}/withdraw', [VendorProductController::class, 'withdraw'])->middleware('vendor.permission:products.manage');
+    Route::post('products/{product:uuid}/pause', [VendorProductController::class, 'pause'])->middleware('vendor.permission:products.manage');
 
     // Vendor Q&A inbox & answer
-    Route::get('questions', [VendorQuestionController::class, 'index']);
-    Route::post('questions/{uuid}/answer', [VendorQuestionController::class, 'answer']);
+    Route::get('questions', [VendorQuestionController::class, 'index'])->middleware('vendor.permission:products.view,products.manage');
+    Route::post('questions/{uuid}/answer', [VendorQuestionController::class, 'answer'])->middleware('vendor.permission:products.manage');
 });
 
 // Products — public browsing & Q&A

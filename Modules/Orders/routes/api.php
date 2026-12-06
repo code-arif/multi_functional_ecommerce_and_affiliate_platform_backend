@@ -51,30 +51,31 @@ Route::prefix('v1')->group(function () {
     // VENDOR — Daraz-style vendor order & package fulfillment
     // ─────────────────────────────────────────────────────────────────────────
 
+    // Staff work the order desk; `orders.view` to look, `orders.manage` to act.
     Route::middleware(['auth:sanctum', 'vendor', 'banned'])->prefix('vendor')->group(function () {
-        Route::prefix('orders')->group(function () {
+        Route::prefix('orders')->middleware('vendor.permission:orders.view,orders.manage')->group(function () {
             Route::get('/',                    [VendorOrderController::class, 'index']);         // DONE
             Route::get('stats',                [VendorOrderController::class, 'stats']);         // DONE
-            Route::post('bulk-status',         [VendorOrderController::class, 'bulkStatus']);    // DONE
+            Route::post('bulk-status',         [VendorOrderController::class, 'bulkStatus'])->middleware('vendor.permission:orders.manage');    // DONE
             Route::get('{order}',              [VendorOrderController::class, 'show']);          // DONE
-            Route::patch('{order}/status',     [VendorOrderController::class, 'updateStatus']);  // DONE
-            Route::patch('{order}/tracking',   [VendorOrderController::class, 'updateTracking']); // DONE
-            Route::post('{order}/pack',        [VendorOrderController::class, 'pack']);          // DONE
-            Route::post('{order}/dispatch',    [VendorOrderController::class, 'dispatch']);      // DONE
+            Route::patch('{order}/status',     [VendorOrderController::class, 'updateStatus'])->middleware('vendor.permission:orders.manage');  // DONE
+            Route::patch('{order}/tracking',   [VendorOrderController::class, 'updateTracking'])->middleware('vendor.permission:orders.manage'); // DONE
+            Route::post('{order}/pack',        [VendorOrderController::class, 'pack'])->middleware('vendor.permission:orders.manage');          // DONE
+            Route::post('{order}/dispatch',    [VendorOrderController::class, 'dispatch'])->middleware('vendor.permission:orders.manage');      // DONE
             Route::get('{order}/packing-slip', [VendorOrderController::class, 'packingSlip']);   // DONE
             Route::get('{order}/invoice',      [VendorOrderController::class, 'invoice']);
         });
 
-        Route::prefix('cancel-requests')->group(function () {
+        Route::prefix('cancel-requests')->middleware('vendor.permission:orders.view,orders.manage')->group(function () {
             Route::get('/',                  [VendorCancelRequestController::class, 'index']);   // DONE
-            Route::patch('{cancelRequest}',  [VendorCancelRequestController::class, 'review']);  // DONE
+            Route::patch('{cancelRequest}',  [VendorCancelRequestController::class, 'review'])->middleware('vendor.permission:orders.manage');  // DONE
         });
 
-        Route::prefix('returns')->group(function () {
+        Route::prefix('returns')->middleware('vendor.permission:orders.view,orders.manage')->group(function () {
             Route::get('/',                         [VendorReturnRequestController::class, 'index']);    // DONE
             Route::get('{returnRequest}',           [VendorReturnRequestController::class, 'show']);
-            Route::patch('{returnRequest}/review',  [VendorReturnRequestController::class, 'review']);   // DONE
-            Route::post('{returnRequest}/qc',       [VendorReturnRequestController::class, 'submitQc']); // DONE
+            Route::patch('{returnRequest}/review',  [VendorReturnRequestController::class, 'review'])->middleware('vendor.permission:orders.manage');   // DONE
+            Route::post('{returnRequest}/qc',       [VendorReturnRequestController::class, 'submitQc'])->middleware('vendor.permission:orders.manage'); // DONE
         });
     });
 

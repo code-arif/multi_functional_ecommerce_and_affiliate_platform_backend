@@ -32,9 +32,15 @@ class OrderController
     ) {
     }
 
+    /**
+     * The shop this request acts for: the owner's shop, or the shop a staff
+     * member works for (bound by VendorMiddleware). Never another vendor's.
+     */
     private function vendor(Request $request): Vendor
     {
-        return $request->user()->vendor;
+        return app(\Modules\Vendor\Services\VendorContextService::class)
+            ->fromRequest($request)?->vendor
+            ?? $request->user()->vendor;
     }
 
     private function assertOwns(Request $request, Order $order): bool

@@ -45,10 +45,10 @@ Route::prefix('v1')->group(function () {
 
     // Vendor block (active vendors can browse categories/brands and submit pending proposals)
     Route::middleware(['auth:sanctum', 'vendor', 'banned'])->prefix('vendor')->group(function () {
-        Route::get('categories', [CategoryManageController::class, 'index']); // DONE: Vendor category list & search (Vendor CategoriesPage, ProductFormPage)
-        Route::post('categories/store', [CategoryManageController::class, 'store']); // DONE: Vendor category proposal (Vendor CategoriesPage)
+        Route::get('categories', [CategoryManageController::class, 'index'])->middleware('vendor.permission:products.view,products.manage'); // DONE: Vendor category list & search (Vendor CategoriesPage, ProductFormPage)
+        Route::post('categories/store', [CategoryManageController::class, 'store'])->middleware('vendor.permission:products.manage'); // DONE: Vendor category proposal (Vendor CategoriesPage)
 
-        Route::get('brands', [BrandManageController::class, 'index']); // DONE: Vendor brand list & search (Vendor BrandsPage, ProductFormPage)
-        Route::post('brands/store', [BrandManageController::class, 'store']); // DONE: Vendor brand proposal (Vendor BrandsPage)
+        Route::get('brands', [BrandManageController::class, 'index'])->middleware('vendor.permission:products.view,products.manage'); // DONE: Vendor brand list & search (Vendor BrandsPage, ProductFormPage)
+        Route::post('brands/store', [BrandManageController::class, 'store'])->middleware('vendor.permission:products.manage'); // DONE: Vendor brand proposal (Vendor BrandsPage)
     });
 });

@@ -3,6 +3,8 @@
 use Modules\Core\Http\Middleware\AdminMiddleware;
 use Modules\Core\Http\Middleware\VendorAuthMiddleware;
 use Modules\Core\Http\Middleware\VendorMiddleware;
+use Modules\Core\Http\Middleware\VendorOwnerMiddleware;
+use Modules\Core\Http\Middleware\VendorPermissionMiddleware;
 use Modules\Core\Http\Middleware\PermissionMiddleware;
 use Modules\Core\Http\Middleware\RoleMiddleware;
 use App\Exceptions\Handler as ApiExceptionHandler;
@@ -61,6 +63,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'admin' => AdminMiddleware::class,
             'vendor' => VendorMiddleware::class,
             'vendor.auth' => VendorAuthMiddleware::class,
+            'vendor.permission' => VendorPermissionMiddleware::class,
+            'vendor.owner' => VendorOwnerMiddleware::class,
             'role' => RoleMiddleware::class,
             'permission' => PermissionMiddleware::class,
             'banned' => BannedUserMiddleware::class,

@@ -9,7 +9,8 @@ use Modules\Finance\Http\Controllers\AdminFinanceController;
 | Vendor Finance Routes
 |--------------------------------------------------------------------------
 */
-Route::middleware(['auth:sanctum', 'vendor', 'banned'])->prefix('vendor/finance')->group(function () {
+// Money is the owner's: staff accounts never see the shop's wallet or payouts.
+Route::middleware(['auth:sanctum', 'vendor', 'vendor.owner', 'banned'])->prefix('vendor/finance')->group(function () {
     Route::get('wallet',           [VendorFinanceController::class, 'wallet']);
     Route::get('transactions',     [VendorFinanceController::class, 'transactions']);
     Route::get('commissions',      [VendorFinanceController::class, 'commissions']);

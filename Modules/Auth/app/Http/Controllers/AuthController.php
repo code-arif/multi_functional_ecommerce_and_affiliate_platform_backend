@@ -85,9 +85,12 @@ class AuthController
         );
 
         return $this->successResponse([
-            'user'  => new UserResource($result['user']),
-            'token' => $result['token'],
-            'shop'  => new VendorResource($result['vendor']->load(['profile', 'addresses'])),
+            'user'        => new UserResource($result['user']),
+            'token'       => $result['token'],
+            'shop'        => new VendorResource($result['vendor']->load(['profile', 'addresses'])),
+            // What the panel may show: `['*']` for the owner, the grant otherwise.
+            'permissions' => $result['permissions'] ?? [],
+            'is_owner'    => $result['is_owner'] ?? true,
         ], 'Vendor login successful.');
     }
 

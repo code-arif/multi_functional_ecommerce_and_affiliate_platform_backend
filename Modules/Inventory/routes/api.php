@@ -15,29 +15,29 @@ Route::middleware(['auth:sanctum', 'vendor', 'banned'])->prefix('vendor')->group
 
     // Warehouses & Per-Warehouse Stock
     Route::prefix('warehouses')->group(function () {
-        Route::get('/',                        [WarehouseController::class, 'index']);       // DONE
-        Route::post('/',                       [WarehouseController::class, 'store']);       // DONE
-        Route::get('{warehouse}',              [WarehouseController::class, 'show']);        // DONE
-        Route::put('{warehouse}',              [WarehouseController::class, 'update']);      // DONE
-        Route::delete('{warehouse}',           [WarehouseController::class, 'destroy']);     // DONE
-        Route::get('{warehouse}/stocks',       [WarehouseController::class, 'stocks']);      // DONE
-        Route::post('{warehouse}/stocks/adjust', [WarehouseController::class, 'adjustStock']);
+        Route::get('/',                        [WarehouseController::class, 'index'])->middleware('vendor.permission:inventory.view,inventory.manage');       // DONE
+        Route::post('/',                       [WarehouseController::class, 'store'])->middleware('vendor.permission:inventory.manage');       // DONE
+        Route::get('{warehouse}',              [WarehouseController::class, 'show'])->middleware('vendor.permission:inventory.view,inventory.manage');        // DONE
+        Route::put('{warehouse}',              [WarehouseController::class, 'update'])->middleware('vendor.permission:inventory.manage');      // DONE
+        Route::delete('{warehouse}',           [WarehouseController::class, 'destroy'])->middleware('vendor.permission:inventory.manage');     // DONE
+        Route::get('{warehouse}/stocks',       [WarehouseController::class, 'stocks'])->middleware('vendor.permission:inventory.view,inventory.manage');      // DONE
+        Route::post('{warehouse}/stocks/adjust', [WarehouseController::class, 'adjustStock'])->middleware('vendor.permission:inventory.manage');
     });
 
     // Inventory & Inter-Warehouse Transfers
     Route::prefix('inventory')->group(function () {
-        Route::get('/',                           [VendorInventoryController::class, 'index']);      // DONE
-        Route::get('summary',                     [VendorInventoryController::class, 'summary']);    // DONE
-        Route::get('low-stock',                   [VendorInventoryController::class, 'lowStock']);
-        Route::get('out-of-stock',                [VendorInventoryController::class, 'outOfStock']);
-        Route::post('adjust',                     [VendorInventoryController::class, 'adjust']);     // DONE
-        Route::get('logs',                        [VendorInventoryController::class, 'logs']);       // DONE
+        Route::get('/',                           [VendorInventoryController::class, 'index'])->middleware('vendor.permission:inventory.view,inventory.manage');      // DONE
+        Route::get('summary',                     [VendorInventoryController::class, 'summary'])->middleware('vendor.permission:inventory.view,inventory.manage');    // DONE
+        Route::get('low-stock',                   [VendorInventoryController::class, 'lowStock'])->middleware('vendor.permission:inventory.view,inventory.manage');
+        Route::get('out-of-stock',                [VendorInventoryController::class, 'outOfStock'])->middleware('vendor.permission:inventory.view,inventory.manage');
+        Route::post('adjust',                     [VendorInventoryController::class, 'adjust'])->middleware('vendor.permission:inventory.manage');     // DONE
+        Route::get('logs',                        [VendorInventoryController::class, 'logs'])->middleware('vendor.permission:inventory.view,inventory.manage');       // DONE
 
-        Route::get('transfers',                   [StockTransferController::class, 'index']);       // DONE
-        Route::post('transfers',                  [StockTransferController::class, 'store']);       // DONE
-        Route::post('transfers/{transfer}/dispatch', [StockTransferController::class, 'dispatch']);
-        Route::post('transfers/{transfer}/receive',  [StockTransferController::class, 'receive']);  // DONE
-        Route::post('transfers/{transfer}/cancel',   [StockTransferController::class, 'cancel']);   // DONE
+        Route::get('transfers',                   [StockTransferController::class, 'index'])->middleware('vendor.permission:inventory.view,inventory.manage');       // DONE
+        Route::post('transfers',                  [StockTransferController::class, 'store'])->middleware('vendor.permission:inventory.manage');       // DONE
+        Route::post('transfers/{transfer}/dispatch', [StockTransferController::class, 'dispatch'])->middleware('vendor.permission:inventory.manage');
+        Route::post('transfers/{transfer}/receive',  [StockTransferController::class, 'receive'])->middleware('vendor.permission:inventory.manage');  // DONE
+        Route::post('transfers/{transfer}/cancel',   [StockTransferController::class, 'cancel'])->middleware('vendor.permission:inventory.manage');   // DONE
     });
 });
 
