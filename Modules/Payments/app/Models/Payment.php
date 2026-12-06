@@ -24,6 +24,7 @@ class Payment extends Model
         'gateway_response',
         'payment_method_details',
         'paid_at',
+        'expires_at',
     ];
 
     protected $casts = [
@@ -32,6 +33,7 @@ class Payment extends Model
         'net'              => 'decimal:2',
         'gateway_response' => 'array',
         'paid_at'          => 'datetime',
+        'expires_at'       => 'datetime',
     ];
 
     public function order(): BelongsTo

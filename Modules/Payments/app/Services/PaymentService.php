@@ -118,6 +118,13 @@ class PaymentService
             return $payment;
         }
 
+        // An expired attempt is dead: retire it for the audit trail and start a
+        // fresh reservation instead of handing the customer the stale session.
+        if ($payment && $this->reservationExpired($payment)) {
+            $this->retireExpiredAttempt($payment);
+            $payment = null;
+        }
+
         // Reuse an existing live hosted session for this gateway (idempotent retry).
         if (
             $payment
@@ -127,6 +134,8 @@ class PaymentService
         ) {
             return $payment;
         }
+
+        $expiresAt = now()->addMinutes(max(1, (int) config('ecommerce.payments.session_ttl_minutes', 30)));
 
         $fee = round($gatewayFee, 2);
         $net = max(0, round($amount - $fee, 2));
@@ -142,6 +151,7 @@ class PaymentService
             'fee'            => $fee,
             'net'            => $net,
             'currency'       => $currency,
+            'expires_at'     => $expiresAt,
         ])->save();
 
         $driver = $this->makeGateway($gatewayConfig);
@@ -514,6 +524,23 @@ class PaymentService
                 ];
             }
 
+            if ($this->reservationExpired($payment)) {
+                Log::channel('payments')->warning('Expired payment attempt ignored', [
+                    'payment_id' => $payment->id,
+                    'order_id'   => $payment->order_id,
+                    'status'     => $payment->payment_status,
+                    'expires_at' => $payment->expires_at?->toIso8601String(),
+                    'event_id'   => $result->eventId,
+                ]);
+
+                return [
+                    'status'  => 'ignored',
+                    'payment' => $payment,
+                    'order'   => $order,
+                    'error'   => 'Payment attempt has expired.',
+                ];
+            }
+
             if ($order && in_array($order->status, ['cancelled', 'refunded'], true)) {
                 return [
                     'status'  => 'ignored',
@@ -653,6 +680,55 @@ class PaymentService
         ]);
 
         return ['status' => 'processed', 'payment' => $payment->fresh(), 'order' => $order?->fresh()];
+    }
+
+    /**
+     * A reservation is expired once its `expires_at` has passed and the attempt
+     * never settled. Settled money (`paid`, refunded) is never discarded, and an
+     * attempt without `expires_at` (COD, manual, legacy rows) never expires.
+     */
+    private function reservationExpired(Payment $payment): bool
+    {
+        if (! $payment->expires_at instanceof \DateTimeInterface) {
+            return false;
+        }
+
+        if (! $payment->expires_at->isPast()) {
+            return false;
+        }
+
+        return ! in_array($payment->payment_status, ['paid', 'refunded', 'partially_refunded'], true);
+    }
+
+    /**
+     * Retire an expired attempt without deleting it, so the abandoned session and
+     * its ledger row stay auditable.
+     */
+    private function retireExpiredAttempt(Payment $payment): void
+    {
+        $payment->update([
+            'payment_status'   => 'expired',
+            'status'           => 'expired',
+            'gateway_response' => array_merge($payment->gateway_response ?? [], [
+                'provider_status' => 'expired',
+                'expired_at'      => now()->toIso8601String(),
+            ]),
+        ]);
+
+        $payment->transactions()
+            ->where('type', 'payment')
+            ->latest('id')
+            ->first()
+            ?->update([
+                'status' => 'failed',
+                'notes'  => 'Reservation expired before the provider confirmed the payment.',
+            ]);
+
+        Log::channel('payments')->info('Expired payment attempt retired', [
+            'payment_id' => $payment->id,
+            'order_id'   => $payment->order_id,
+            'expires_at' => $payment->expires_at?->toIso8601String(),
+        ]);
     }
 
     private function callbackAmountMismatches(Payment $payment, WebhookResult $result): bool

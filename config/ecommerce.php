@@ -76,6 +76,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Payments
+    |--------------------------------------------------------------------------
+    |
+    | A hosted payment session is a reservation: it holds the order while the
+    | customer is on the provider page. After `session_ttl_minutes` the attempt is
+    | expired, a late callback can no longer settle it, and the customer may start
+    | a fresh attempt for the same order.
+    */
+    'payments' => [
+        'session_ttl_minutes' => (int) env('PAYMENT_SESSION_TTL_MINUTES', 30),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Images
     |--------------------------------------------------------------------------
     */
