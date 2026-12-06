@@ -22,6 +22,10 @@ use Modules\Vendor\Http\Controllers\VendorWishlistController;
 
 Route::prefix('v1')->group(function () {
 
+    // Public staff invitation acceptance: the invitee holds a single-use token.
+    Route::post('vendor/staff/invitations/accept', [VendorStaffController::class, 'acceptInvitation'])
+        ->middleware('throttle:auth'); // DONE: accept a staff invitation and set a password
+
     // Public Storefront Routes
     Route::prefix('vendors')->middleware('throttle:api')->group(function () {
         Route::get('/', [VendorController::class, 'index']); // DONE: Public storefront vendor directory
@@ -52,8 +56,9 @@ Route::prefix('v1')->group(function () {
 
     // Authenticated Vendor Management (Scoped to Active Vendor)
     Route::middleware(['auth:sanctum', 'vendor', 'banned'])->prefix('vendor')->group(function () {
-        // Operational read surface: any staff grant that touches the shop's work.
-        Route::get('dashboard', [VendorDashboardController::class, 'index'])->middleware('vendor.permission:orders.view,products.view,inventory.view,shipping.view'); // DONE: vendor dashboard stats
+        // The dashboard reports orders, revenue and top products, so it belongs to
+        // the order desk — a catalogue-only or inventory-only grant cannot see it.
+        Route::get('dashboard', [VendorDashboardController::class, 'index'])->middleware('vendor.permission:orders.view,orders.manage'); // DONE: vendor dashboard stats
         Route::get('wishlist-products', [VendorWishlistController::class, 'index'])->middleware('vendor.permission:products.view,products.manage'); // DONE: wishlisted products & demand insights for vendor
         // Store growth and marketing stay with the owner.
         Route::get('followers', [VendorFollowerController::class, 'index'])->middleware('vendor.owner'); // DONE: store followers & growth metrics for vendor
@@ -76,6 +81,8 @@ Route::prefix('v1')->group(function () {
         Route::post('addresses/{address}/default', [VendorAddressController::class, 'setDefault'])->middleware('vendor.owner'); // DONE: set default shop address
         Route::delete('addresses/{address}', [VendorAddressController::class, 'destroy'])->middleware('vendor.owner'); // DONE: delete shop address
 
+        Route::get('staff/invitations', [VendorStaffController::class, 'invitations'])->middleware('vendor.owner'); // DONE: list pending staff invitations
+        Route::post('staff/invitations', [VendorStaffController::class, 'invite'])->middleware('vendor.owner'); // DONE: invite a staff member by email
         Route::get('staff', [VendorStaffController::class, 'index'])->middleware('vendor.owner'); // DONE: list shop staff
         Route::post('staff', [VendorStaffController::class, 'store'])->middleware('vendor.owner'); // DONE: invite/add shop staff
         Route::put('staff/{staff}', [VendorStaffController::class, 'update'])->middleware('vendor.owner'); // DONE: update staff role

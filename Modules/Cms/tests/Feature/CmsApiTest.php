@@ -9,6 +9,7 @@ use Modules\Cms\Models\Banner;
 use Modules\Cms\Models\CmsBlock;
 use Modules\Cms\Models\CmsMenu;
 use Modules\Cms\Models\CmsPage;
+use Modules\RBAC\Database\Seeders\RBACSeeder;
 use Tests\TestCase;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -63,8 +64,7 @@ class CmsApiTest extends TestCase
         ]);
     }
 
-    /** @test */
-    public function public_can_list_published_pages(): void
+        public function test_public_can_list_published_pages(): void
     {
         $response = $this->getJson('/api/v1/cms/pages');
 
@@ -73,8 +73,7 @@ class CmsApiTest extends TestCase
             ->assertJsonPath('data.0.slug', 'about-us');
     }
 
-    /** @test */
-    public function public_can_view_page(): void
+        public function test_public_can_view_page(): void
     {
         $response = $this->getJson('/api/v1/cms/pages/about-us');
 
@@ -83,16 +82,14 @@ class CmsApiTest extends TestCase
             ->assertJsonPath('data.slug', 'about-us');
     }
 
-    /** @test */
-    public function public_cannot_view_draft_page(): void
+        public function test_public_cannot_view_draft_page(): void
     {
         $response = $this->getJson('/api/v1/cms/pages/draft');
 
         $response->assertStatus(404);
     }
 
-    /** @test */
-    public function public_can_list_active_blocks(): void
+        public function test_public_can_list_active_blocks(): void
     {
         $response = $this->getJson('/api/v1/cms/blocks');
 
@@ -101,8 +98,7 @@ class CmsApiTest extends TestCase
             ->assertJsonPath('data.0.slug', 'footer-about');
     }
 
-    /** @test */
-    public function public_can_view_block_by_slug(): void
+        public function test_public_can_view_block_by_slug(): void
     {
         $response = $this->getJson('/api/v1/cms/blocks/footer-about');
 
@@ -110,8 +106,7 @@ class CmsApiTest extends TestCase
             ->assertJsonPath('data.type', 'html');
     }
 
-    /** @test */
-    public function public_can_list_menus(): void
+        public function test_public_can_list_menus(): void
     {
         $response = $this->getJson('/api/v1/cms/menus');
 
@@ -119,8 +114,7 @@ class CmsApiTest extends TestCase
             ->assertJsonCount(1, 'data');
     }
 
-    /** @test */
-    public function public_can_view_menu_by_location(): void
+        public function test_public_can_view_menu_by_location(): void
     {
         $response = $this->getJson('/api/v1/cms/menus/header');
 
@@ -129,24 +123,21 @@ class CmsApiTest extends TestCase
             ->assertJsonCount(2, 'data.items');
     }
 
-    /** @test */
-    public function public_returns_404_for_nonexistent_block(): void
+        public function test_public_returns_404_for_nonexistent_block(): void
     {
         $response = $this->getJson('/api/v1/cms/blocks/nonexistent');
 
         $response->assertStatus(404);
     }
 
-    /** @test */
-    public function public_returns_404_for_nonexistent_menu_location(): void
+        public function test_public_returns_404_for_nonexistent_menu_location(): void
     {
         $response = $this->getJson('/api/v1/cms/menus/nonexistent');
 
         $response->assertStatus(404);
     }
 
-    /** @test */
-    public function public_can_view_homepage(): void
+        public function test_public_can_view_homepage(): void
     {
         Banner::create([
             'title'      => 'Hero Drone Deal',
@@ -167,8 +158,7 @@ class CmsApiTest extends TestCase
             ->assertJsonPath('data.banners.hero_slider.0.title', 'Hero Drone Deal');
     }
 
-    /** @test */
-    public function public_can_fetch_active_banners_by_position_and_filters_inactive_or_expired(): void
+        public function test_public_can_fetch_active_banners_by_position_and_filters_inactive_or_expired(): void
     {
         Banner::create([
             'title'      => 'Active Mid Banner',
@@ -202,12 +192,14 @@ class CmsApiTest extends TestCase
             ->assertJsonPath('data.0.title', 'Active Mid Banner');
     }
 
-    /** @test */
-    public function admin_can_manage_banners(): void
+        public function test_admin_can_manage_banners(): void
     {
         Storage::fake('public');
 
-        $admin = User::factory()->create(['role' => 'admin']);
+        $this->seed(RBACSeeder::class);
+
+        $admin = User::factory()->create();
+        $admin->assignRole('admin');
         $file = UploadedFile::fake()->image('hero.jpg', 1200, 450);
 
         $createResponse = $this->actingAs($admin)->post('/api/v1/admin/banners', [
@@ -255,8 +247,7 @@ class CmsApiTest extends TestCase
             ->assertOk();
     }
 
-    /** @test */
-    public function public_can_view_settings(): void
+        public function test_public_can_view_settings(): void
     {
         $response = $this->getJson('/api/v1/cms/settings');
 

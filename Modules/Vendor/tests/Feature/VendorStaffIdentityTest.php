@@ -184,15 +184,34 @@ class VendorStaffIdentityTest extends TestCase
         ])->assertStatus(403);
     }
 
-    public function test_staff_without_an_operational_grant_cannot_reach_the_dashboard(): void
+    public function test_a_narrow_grant_does_not_open_modules_outside_it(): void
     {
         [, $vendor] = $this->shop('Dash');
-        $staff = $this->staff($vendor, ['products.view']);
 
-        $this->actingAs($staff, 'sanctum')
+        // A catalogue-only grant must not reach the dashboard: it reports orders,
+        // revenue and top products, which is the order desk's data.
+        $catalog = $this->staff($vendor, ['products.view', 'products.manage']);
+
+        $this->actingAs($catalog, 'sanctum')
+            ->getJson('/api/v1/vendor/dashboard')
+            ->assertStatus(403);
+
+        $this->actingAs($catalog, 'sanctum')
+            ->getJson('/api/v1/vendor/orders')
+            ->assertStatus(403);
+
+        $this->actingAs($catalog, 'sanctum')
+            ->getJson('/api/v1/vendor/followers')
+            ->assertStatus(403);
+
+        // The order desk sees the dashboard.
+        $desk = $this->staff($vendor, ['orders.view']);
+
+        $this->actingAs($desk, 'sanctum')
             ->getJson('/api/v1/vendor/dashboard')
             ->assertOk();
 
+        // And a staff member holding nothing at all is refused everywhere.
         $blind = $this->staff($vendor, []);
 
         $this->actingAs($blind, 'sanctum')
@@ -200,7 +219,7 @@ class VendorStaffIdentityTest extends TestCase
             ->assertStatus(403);
 
         $this->actingAs($blind, 'sanctum')
-            ->getJson('/api/v1/vendor/followers')
+            ->getJson('/api/v1/vendor/wishlist-products')
             ->assertStatus(403);
     }
 
@@ -271,5 +290,62 @@ class VendorStaffIdentityTest extends TestCase
         $this->actingAs($owner, 'sanctum')
             ->getJson('/api/v1/vendor/staff')
             ->assertOk();
+    }
+
+    public function test_a_mistyped_permission_is_rejected_instead_of_stored(): void
+    {
+        [$owner, $vendor] = $this->shop('Typo');
+        $staff = $this->staff($vendor, ['orders.view']);
+        $record = VendorStaff::where('user_id', $staff->id)->firstOrFail();
+
+        $response = $this->actingAs($owner, 'sanctum')
+            ->putJson('/api/v1/vendor/staff/' . $record->getRouteKey(), [
+                'permissions' => ['orders.veiw', 'products.view'],
+            ])
+            ->assertStatus(422);
+
+        $response->assertJsonPath('errors.unknown_permissions', ['orders.veiw']);
+        $this->assertStringContainsString('orders.veiw', $response->json('message'));
+        $this->assertStringContainsString('orders.view', $response->json('message'));
+
+        // Nothing was written: the old grant survives and the typo never landed.
+        $this->assertSame(['orders.view'], $record->fresh()->permissions);
+    }
+
+    public function test_a_valid_permission_round_trips_and_opens_the_matching_module(): void
+    {
+        [$owner, $vendor] = $this->shop('Round');
+        $staff = $this->staff($vendor, ['products.view']);
+        $record = VendorStaff::where('user_id', $staff->id)->firstOrFail();
+
+        $this->actingAs($staff, 'sanctum')
+            ->getJson('/api/v1/vendor/orders')
+            ->assertStatus(403);
+
+        $this->actingAs($owner, 'sanctum')
+            ->putJson('/api/v1/vendor/staff/' . $record->getRouteKey(), [
+                'permissions' => ['products.view', 'orders.view'],
+            ])
+            ->assertOk()
+            ->assertJsonPath('data.permissions', ['products.view', 'orders.view']);
+
+        $this->actingAs($staff, 'sanctum')
+            ->getJson('/api/v1/vendor/orders')
+            ->assertOk();
+    }
+
+    public function test_the_accepted_list_is_exactly_what_the_vendor_routes_gate_on(): void
+    {
+        $catalog = app(\Modules\Vendor\Services\VendorPermissionCatalog::class)->staff();
+
+        foreach (['orders.view', 'orders.manage', 'products.view', 'products.manage',
+            'inventory.view', 'inventory.manage', 'shipping.view', 'shipping.manage'] as $grant) {
+            $this->assertContains($grant, $catalog, "{$grant} is gated by a vendor route");
+        }
+
+        // Owner-only surfaces (money, settings, staff) are not assignable grants.
+        foreach (['finance.view', 'finance.payouts', 'vendor.settings', 'staff.manage'] as $ownerOnly) {
+            $this->assertNotContains($ownerOnly, $catalog);
+        }
     }
 }

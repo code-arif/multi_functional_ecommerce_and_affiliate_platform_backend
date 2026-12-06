@@ -3,7 +3,10 @@
 namespace Modules\Vendor\Http\Controllers;
 
 use Modules\Vendor\Models\VendorStaff;
+use Modules\Vendor\Models\VendorStaffInvitation;
 use Modules\Vendor\Models\Vendor;
+use Modules\Vendor\Services\VendorPermissionCatalog;
+use Modules\Vendor\Services\VendorStaffInvitationService;
 use Modules\Vendor\Services\VendorService;
 use Modules\Vendor\Transformers\VendorStaffResource;
 use App\Models\User;
@@ -16,7 +19,9 @@ class VendorStaffController
     use ApiResponse;
 
     public function __construct(
-        private VendorService $vendorService
+        private VendorService $vendorService,
+        private VendorPermissionCatalog $permissionCatalog,
+        private VendorStaffInvitationService $invitations,
     ) {}
 
     /**
@@ -89,6 +94,109 @@ class VendorStaffController
     }
 
     /**
+     * GET /api/v1/vendor/staff/invitations
+     * Invitations that have been sent and not yet accepted or expired.
+     */
+    public function invitations(Request $request): JsonResponse
+    {
+        $vendor = $request->user()->vendor;
+
+        $pending = VendorStaffInvitation::where('vendor_id', $vendor->id)
+            ->pending()
+            ->orderByDesc('created_at')
+            ->get();
+
+        return $this->successResponse(
+            $pending->map(fn (VendorStaffInvitation $invitation) => $this->invitationPayload($invitation))->values()
+        );
+    }
+
+    /**
+     * POST /api/v1/vendor/staff/invitations
+     * Invite a staff member by email: they set their own password on acceptance.
+     */
+    public function invite(Request $request): JsonResponse
+    {
+        $vendor = $request->user()->vendor;
+
+        $validated = $request->validate([
+            'email'         => 'required|email|max:255',
+            'role'          => 'sometimes|string|in:staff,manager,order_processor,product_manager',
+            'permissions'   => 'sometimes|array',
+            'permissions.*' => 'string',
+        ]);
+
+        $unknown = $this->permissionCatalog->unknown($validated['permissions'] ?? []);
+
+        if ($unknown !== []) {
+            return $this->errorResponse(
+                'Unknown staff permission(s): ' . implode(', ', $unknown)
+                    . '. Allowed permissions are: ' . implode(', ', $this->permissionCatalog->staff()) . '.',
+                ['unknown_permissions' => $unknown],
+                422
+            );
+        }
+
+        $invitation = $this->invitations->invite(
+            $vendor,
+            $request->user(),
+            $validated['email'],
+            $validated['role'] ?? 'staff',
+            $validated['permissions'] ?? null,
+        );
+
+        return $this->createdResponse(
+            $this->invitationPayload($invitation),
+            'Invitation sent.'
+        );
+    }
+
+    /**
+     * POST /api/v1/vendor/staff/invitations/accept
+     * Public: the invitee sets a name and password and becomes staff.
+     */
+    public function acceptInvitation(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'token' => 'required|string',
+        ]);
+
+        $invitation = VendorStaffInvitation::where('token_hash', $this->invitations->hash($validated['token']))->first();
+
+        // An existing account already has a password, so only a new one must set it.
+        $needsAccount = ! $invitation || ! \App\Models\User::where('email', $invitation->email)->exists();
+
+        $validated = $request->validate([
+            'token'    => 'required|string',
+            'name'     => $needsAccount ? 'required|string|max:100' : 'sometimes|string|max:100',
+            'password' => $needsAccount ? 'required|string|min:8' : 'sometimes|string|min:8',
+        ]);
+
+        $staff = $this->invitations->accept(
+            $validated['token'],
+            $validated['name'] ?? null,
+            $validated['password'] ?? null,
+        );
+
+        return $this->successResponse([
+            'staff' => new VendorStaffResource($staff->load('user')),
+            'login_email' => $staff->user->email,
+        ], 'Invitation accepted. You can now sign in.');
+    }
+
+    private function invitationPayload(VendorStaffInvitation $invitation): array
+    {
+        return [
+            'uuid'        => $invitation->uuid,
+            'email'       => $invitation->email,
+            'role'        => $invitation->role,
+            'permissions' => $invitation->permissions,
+            'expires_at'  => $invitation->expires_at,
+            'created_at'  => $invitation->created_at,
+        ];
+    }
+
+    /**
      * PUT /api/v1/vendor/staff/{staff}
      * Update staff member role or permissions.
      */
@@ -105,6 +213,19 @@ class VendorStaffController
             'permissions' => 'sometimes|array',
             'permissions.*' => 'string',
         ]);
+
+        // A grant the vendor surface does not know is a typo, not a no-op: reject
+        // it instead of storing permissions that can never match a route.
+        $unknown = $this->permissionCatalog->unknown($validated['permissions'] ?? []);
+
+        if ($unknown !== []) {
+            return $this->errorResponse(
+                'Unknown staff permission(s): ' . implode(', ', $unknown)
+                    . '. Allowed permissions are: ' . implode(', ', $this->permissionCatalog->staff()) . '.',
+                ['unknown_permissions' => $unknown],
+                422
+            );
+        }
 
         $staff->update($validated);
 

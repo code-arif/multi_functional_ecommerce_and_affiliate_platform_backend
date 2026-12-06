@@ -166,19 +166,36 @@ class VendorService
      */
     public function addStaff(Vendor $vendor, User $user, string $role, ?array $permissions = null): VendorStaff
     {
-        $defaultPermissions = match ($role) {
-            'manager'         => ['products.*', 'orders.*', 'inventory.*', 'reviews.reply', 'coupons.*'],
-            'product_manager' => ['products.*', 'inventory.*'],
-            'order_processor' => ['orders.*', 'shipping.*'],
-            default           => ['orders.view', 'products.view'],
-        };
-
         return $vendor->staff()->create([
             'user_id'     => $user->id,
             'role'        => $role,
-            'permissions' => $permissions ?? $defaultPermissions,
+            'permissions' => $permissions ?? $this->defaultPermissionsForRole($role),
             'is_active'   => true,
         ]);
+    }
+
+    /**
+     * The grants a role starts with. Kept in one place so an invited staff member
+     * lands with the same defaults as one added directly from the panel.
+     *
+     * These are the exact names the routes gate on — `vendor.permission` matches
+     * the string literally, so wildcards such as `orders.*` would grant nothing.
+     *
+     * @return array<int, string>
+     */
+    public function defaultPermissionsForRole(string $role): array
+    {
+        return match ($role) {
+            'manager'         => [
+                'orders.view', 'orders.manage',
+                'products.view', 'products.manage',
+                'inventory.view', 'inventory.manage',
+                'shipping.view', 'shipping.manage',
+            ],
+            'product_manager' => ['products.view', 'products.manage', 'inventory.view', 'inventory.manage'],
+            'order_processor' => ['orders.view', 'orders.manage', 'shipping.view', 'shipping.manage'],
+            default           => ['orders.view', 'products.view'],
+        };
     }
 
     /**

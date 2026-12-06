@@ -17,6 +17,9 @@ return [
     // When an active product's content (not price/stock) changes, send it back for review.
     'require_moderation_on_content_change' => env('CATALOG_REQUIRE_MODERATION_ON_CONTENT_CHANGE', true),
     'vendor_url'     => env('VENDOR_URL', 'http://localhost:3003'),
+
+    // How long a staff invitation link stays usable before the owner must re-issue it.
+    'vendor_staff_invitation_ttl_days' => env('VENDOR_STAFF_INVITATION_TTL_DAYS', 7),
     'admin_url'      => env('ADMIN_URL', 'http://localhost:3001'),
     'admin_email'    => env('ADMIN_EMAIL', 'admin@gmail.com'),
 
