@@ -172,6 +172,33 @@ class RBACSeeder extends Seeder
             'logs.view',
         ]);
 
+        // ─── CATALOGUE MANAGER ───────────────────────────────────
+        // Owns the listing surface: products, categories, brands, moderation.
+        $catalogManager = Role::findOrCreate('catalog-manager', 'web');
+        $catalogManager->givePermissionTo([
+            'products.view', 'products.create', 'products.edit', 'products.delete',
+            'products.approve', 'products.feature',
+            'categories.view', 'categories.create', 'categories.edit', 'categories.delete',
+            'brands.view', 'brands.create', 'brands.edit', 'brands.delete', 'brands.manage',
+            'reviews.view', 'reviews.moderate',
+            'inventory.view', 'inventory.adjust',
+            'vendors.view',
+            'banners.view', 'banners.manage',
+            'promotions.view', 'promotions.create', 'promotions.edit', 'promotions.manage',
+        ]);
+
+        // ─── ORDER MANAGER ───────────────────────────────────────
+        // Runs the day-to-day order desk; no catalogue, finance or settings rights.
+        $orderManager = Role::findOrCreate('order-manager', 'web');
+        $orderManager->givePermissionTo([
+            'orders.view', 'orders.create', 'orders.edit', 'orders.manage',
+            'orders.cancel', 'orders.refund',
+            'shipping.view', 'shipping.manage', 'shipping.tracking',
+            'inventory.view', 'inventory.manage', 'inventory.adjust',
+            'products.view',
+            'reviews.view',
+        ]);
+
         // ─── VENDOR OWNER ────────────────────────────────────────
         $vendor = Role::findOrCreate('vendor', 'web');
         $vendor->givePermissionTo([
@@ -193,7 +220,7 @@ class RBACSeeder extends Seeder
         // their capabilities are enforced at the application layer.
         Role::findOrCreate('customer', 'web');
 
-        $this->command?->info('Roles seeded: 8');
+        $this->command?->info('Roles seeded: 10');
     }
 
     private function assignSuperAdmin(): void

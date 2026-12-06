@@ -19,6 +19,8 @@ class Refund extends Model
         'currency',
         'reason',
         'status',
+        'disbursement_method',
+        'disbursement_reference',
         'processed_by',
         'processed_at',
         'gateway_response',

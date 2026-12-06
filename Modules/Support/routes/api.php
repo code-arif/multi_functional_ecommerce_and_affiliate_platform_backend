@@ -41,27 +41,27 @@ Route::middleware(['auth:sanctum'])->prefix('support')->group(function () {
 Route::middleware(['auth:sanctum', 'admin'])->prefix('admin/support')->group(function () {
 
     // Ticket management
-    Route::get('tickets',                        [TicketController::class, 'index']);
-    Route::get('tickets/{ticket}',               [TicketController::class, 'show']);
-    Route::post('tickets/{ticket}/messages',     [TicketController::class, 'addMessage']);
-    Route::patch('tickets/{ticket}/status',      [TicketController::class, 'updateStatus']);
+    Route::get('tickets',                        [TicketController::class, 'index'])->middleware('permission:chat.view');
+    Route::get('tickets/{ticket}',               [TicketController::class, 'show'])->middleware('permission:chat.view');
+    Route::post('tickets/{ticket}/messages',     [TicketController::class, 'addMessage'])->middleware('permission:chat.manage');
+    Route::patch('tickets/{ticket}/status',      [TicketController::class, 'updateStatus'])->middleware('permission:chat.manage');
 
     // FAQ management
-    Route::get('faqs',                           [FaqController::class, 'index']);
-    Route::post('faqs',                          [FaqController::class, 'store']);
-    Route::get('faqs/{faq}',                     [FaqController::class, 'show']);
-    Route::put('faqs/{faq}',                     [FaqController::class, 'update']);
-    Route::delete('faqs/{faq}',                  [FaqController::class, 'destroy']);
+    Route::get('faqs',                           [FaqController::class, 'index'])->middleware('permission:chat.view');
+    Route::post('faqs',                          [FaqController::class, 'store'])->middleware('permission:chat.manage');
+    Route::get('faqs/{faq}',                     [FaqController::class, 'show'])->middleware('permission:chat.view');
+    Route::put('faqs/{faq}',                     [FaqController::class, 'update'])->middleware('permission:chat.manage');
+    Route::delete('faqs/{faq}',                  [FaqController::class, 'destroy'])->middleware('permission:chat.manage');
 
     // FAQ Categories management
-    Route::get('faq-categories',                 [FaqController::class, 'categories']);
-    Route::post('faq-categories',                [FaqController::class, 'storeCategory']);
-    Route::put('faq-categories/{faqCategory}',   [FaqController::class, 'updateCategory']);
-    Route::delete('faq-categories/{faqCategory}', [FaqController::class, 'destroyCategory']);
+    Route::get('faq-categories',                 [FaqController::class, 'categories'])->middleware('permission:chat.view');
+    Route::post('faq-categories',                [FaqController::class, 'storeCategory'])->middleware('permission:chat.manage');
+    Route::put('faq-categories/{faqCategory}',   [FaqController::class, 'updateCategory'])->middleware('permission:chat.manage');
+    Route::delete('faq-categories/{faqCategory}', [FaqController::class, 'destroyCategory'])->middleware('permission:chat.manage');
 
     // Chat management
-    Route::get('chat/rooms',                     [ChatController::class, 'adminRooms']);
-    Route::get('chat/rooms/{room}/messages',     [ChatController::class, 'messages']);
-    Route::post('chat/rooms/{room}/messages',    [ChatController::class, 'sendMessage']);
-    Route::post('chat/rooms/{room}/close',       [ChatController::class, 'closeRoom']);
+    Route::get('chat/rooms',                     [ChatController::class, 'adminRooms'])->middleware('permission:chat.view');
+    Route::get('chat/rooms/{room}/messages',     [ChatController::class, 'messages'])->middleware('permission:chat.view');
+    Route::post('chat/rooms/{room}/messages',    [ChatController::class, 'sendMessage'])->middleware('permission:chat.manage');
+    Route::post('chat/rooms/{room}/close',       [ChatController::class, 'closeRoom'])->middleware('permission:chat.manage');
 });

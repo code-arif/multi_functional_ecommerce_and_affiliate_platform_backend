@@ -26,6 +26,7 @@ class PaymentGateway extends Model
         'instructions',
         'icon',
         'mode',
+        'acceptance_tested_at',
         'is_active',
         'is_default',
         'requires_online_action',
@@ -48,6 +49,7 @@ class PaymentGateway extends Model
 
     protected $casts = [
         'is_active'              => 'boolean',
+        'acceptance_tested_at'   => 'datetime',
         'is_default'             => 'boolean',
         'requires_online_action' => 'boolean',
         'fee_amount'             => 'decimal:2',
@@ -106,6 +108,18 @@ class PaymentGateway extends Model
         }
 
         return in_array(strtoupper($currency), array_map('strtoupper', $this->supported_currencies), true);
+    }
+
+    /**
+     * A live online gateway may only take customer money once a real transaction
+     * has been confirmed through it. Offline methods never need acceptance, and
+     * sandbox mode is how the test is run, so both are exempt.
+     */
+    public function acceptancePending(): bool
+    {
+        return $this->requires_online_action
+            && $this->mode === 'live'
+            && $this->acceptance_tested_at === null;
     }
 
     public function amountEligibilityError(float $amount): ?string

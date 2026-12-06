@@ -90,6 +90,27 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | RBAC
+    |--------------------------------------------------------------------------
+    |
+    | Roles that may enter the admin surface at all. Each admin route still
+    | declares its own `permission:` middleware, so this list only decides who is
+    | staff; add a role here rather than editing the middleware.
+    */
+    'rbac' => [
+        'admin_roles' => [
+            'super-admin',
+            'admin',
+            'moderator',
+            'finance',
+            'support',
+            'catalog-manager',
+            'order-manager',
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Images
     |--------------------------------------------------------------------------
     */

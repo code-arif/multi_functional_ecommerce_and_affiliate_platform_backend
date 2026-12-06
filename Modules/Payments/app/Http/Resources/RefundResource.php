@@ -16,6 +16,8 @@ class RefundResource extends JsonResource
             'currency'          => $this->currency,
             'reason'            => $this->reason,
             'status'            => $this->status,
+            'disbursement_method'    => $this->disbursement_method,
+            'disbursement_reference' => $this->disbursement_reference,
             'processed_at'      => $this->processed_at,
             'created_at'        => $this->created_at,
         ];

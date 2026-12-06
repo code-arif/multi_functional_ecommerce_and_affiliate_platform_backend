@@ -114,6 +114,10 @@ class PaymentGatewayService
             throw new InvalidArgumentException("Payment method '{$code}' is currently unavailable.");
         }
 
+        if ($gateway->acceptancePending()) {
+            throw new InvalidArgumentException("Payment method '{$gateway->name}' is not available yet.");
+        }
+
         if (! $this->isSellable($gateway)) {
             throw new InvalidArgumentException("Payment method '{$gateway->name}' is not available yet.");
         }
@@ -144,7 +148,13 @@ class PaymentGatewayService
             return true;
         }
 
-        return array_key_exists($gateway->driver, PaymentService::driverClasses());
+        if (! array_key_exists($gateway->driver, PaymentService::driverClasses())) {
+            return false;
+        }
+
+        // A driver on paper is not proof that money moves: a live gateway stays
+        // unsellable until a real transaction has been confirmed through it.
+        return ! $gateway->acceptancePending();
     }
 
     public function listForAdmin(): array
@@ -232,6 +242,7 @@ class PaymentGatewayService
                 'instructions'           => $data['instructions'] ?? null,
                 'icon'                   => $data['icon'] ?? 'wallet',
                 'mode'                   => $data['mode'] ?? 'live',
+                'acceptance_tested_at'   => $data['acceptance_tested_at'] ?? null,
                 'is_active'              => (bool) ($data['is_active'] ?? false),
                 'is_default'             => (bool) ($data['is_default'] ?? false),
                 'requires_online_action' => (bool) ($data['requires_online_action'] ?? (($data['category'] ?? 'manual') === 'online')),
@@ -277,6 +288,13 @@ class PaymentGatewayService
 
             if (array_key_exists('config', $data) && is_array($data['config'])) {
                 $data['config'] = array_merge($gateway->config ?? [], $data['config']);
+            }
+
+            if (array_key_exists('mark_acceptance_tested', $data)) {
+                $data['acceptance_tested_at'] = $data['mark_acceptance_tested']
+                    ? ($gateway->acceptance_tested_at ?? now())
+                    : null;
+                unset($data['mark_acceptance_tested']);
             }
 
             $gateway->update($data);
@@ -333,6 +351,8 @@ class PaymentGatewayService
             'instructions'           => $gw->instructions,
             'icon'                   => $gw->icon,
             'mode'                   => $gw->mode,
+            'acceptance_tested_at'   => $gw->acceptance_tested_at?->toIso8601String(),
+            'acceptance_pending'     => $gw->acceptancePending(),
             'is_active'              => (bool) $gw->is_active,
             'is_default'             => (bool) $gw->is_default,
             'requires_online_action' => (bool) $gw->requires_online_action,

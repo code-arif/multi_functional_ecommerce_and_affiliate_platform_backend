@@ -60,11 +60,11 @@ Route::middleware(['auth:sanctum'])->group(function () {
 
     // Activity Logs — admin only
     Route::get('admin/currencies', [CurrencyController::class, 'adminIndex'])
-        ->middleware('admin');
+        ->middleware(['admin', 'permission:settings.view']);
     Route::get('admin/languages', [LanguageController::class, 'adminIndex'])
-        ->middleware('admin');
+        ->middleware(['admin', 'permission:settings.view']);
     Route::get('admin/logs', [ActivityLogController::class, 'index'])
-        ->middleware('admin');
+        ->middleware(['admin', 'permission:logs.view']);
     Route::get('admin/logs/{activityLog}', [ActivityLogController::class, 'show'])
-        ->middleware('admin');
+        ->middleware(['admin', 'permission:logs.view']);
 });

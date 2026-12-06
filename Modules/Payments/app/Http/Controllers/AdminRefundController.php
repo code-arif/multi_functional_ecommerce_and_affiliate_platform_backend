@@ -24,14 +24,34 @@ class AdminRefundController
         $validated = $request->validate([
             'amount' => 'required|numeric|min:0.01|max:' . $payment->amount,
             'reason' => 'nullable|string|max:500',
+            'disbursement_method'    => 'nullable|string|max:30',
+            'disbursement_reference' => 'nullable|string|max:120',
         ]);
 
-        $refund = $this->paymentService->processRefund(
-            $payment,
-            $validated['amount'],
-            $validated['reason'] ?? '',
-            $request->user()
-        );
+        $method = strtolower((string) ($payment->gateway ?: $payment->payment_method));
+        $disbursement = [
+            'method'    => $validated['disbursement_method'] ?? null,
+            'reference' => $validated['disbursement_reference'] ?? null,
+        ];
+
+        // COD and manual payments have no provider to refund through: the money
+        // leaves as cash or a transfer, so the refund is recorded with the payout
+        // reference instead of being pushed at a gateway that will refuse it.
+        $refund = in_array($method, ['cod', 'manual', 'bank_transfer'], true)
+            ? $this->paymentService->refundForOrder(
+                $payment->order,
+                (float) $validated['amount'],
+                $validated['reason'] ?? '',
+                $request->user(),
+                'refund',
+                $disbursement
+            )
+            : $this->paymentService->processRefund(
+                $payment,
+                $validated['amount'],
+                $validated['reason'] ?? '',
+                $request->user()
+            );
 
         return $this->successResponse(new RefundResource($refund), 'Refund processed.');
     }

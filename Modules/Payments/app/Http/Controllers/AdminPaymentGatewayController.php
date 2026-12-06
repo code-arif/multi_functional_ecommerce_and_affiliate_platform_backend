@@ -90,6 +90,8 @@ class AdminPaymentGatewayController
             'instructions'           => 'nullable|string|max:2000',
             'icon'                   => 'nullable|string|max:50',
             'mode'                   => 'sometimes|string|in:sandbox,live',
+            'acceptance_tested_at'   => 'nullable|date',
+            'mark_acceptance_tested' => 'sometimes|boolean',
             'is_active'              => 'sometimes|boolean',
             'is_default'             => 'sometimes|boolean',
             'fee_type'               => 'sometimes|string|in:none,fixed,percentage',

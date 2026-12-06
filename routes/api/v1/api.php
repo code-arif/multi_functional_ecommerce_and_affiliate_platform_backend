@@ -34,7 +34,8 @@ Route::middleware(['auth:sanctum', 'banned'])->group(function () {
 Route::middleware(['auth:sanctum', 'admin', 'banned'])->prefix('admin')->group(function () {
 
         // Dashboard
-        Route::get('dashboard',             [AdminDashboardController::class, 'index']);
+        Route::get('dashboard',             [AdminDashboardController::class, 'index'])
+            ->middleware('permission:reports.view,orders.view,finance.view,products.view');
 
         // Coupons
         Route::apiResource('coupons',       AdminCouponController::class)
@@ -104,8 +105,8 @@ Route::middleware(['auth:sanctum', 'admin', 'banned'])->prefix('admin')->group(f
             Route::post('room/{room}/close',     [ChatController::class, 'closeRoom']);
         });
 
-        // Security (admin only — role:admin strict)
-        Route::prefix('security')->middleware('role:admin')->group(function () {
+        // Security (account lockout / IP blocking / token revocation)
+        Route::prefix('security')->middleware('permission:settings.manage,users.ban')->group(function () {
             Route::post('unlock-account', function (\Illuminate\Http\Request $req) {
                 $req->validate(['email' => 'required|email']);
                 app(\Modules\Core\Services\Security\SecurityService::class)->unlockAccount($req->email);

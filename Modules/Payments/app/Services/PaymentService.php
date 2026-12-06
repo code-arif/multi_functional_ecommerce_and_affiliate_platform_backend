@@ -390,14 +390,20 @@ class PaymentService
     /**
      * Unified order refund supporting online gateways AND COD / manual / store-credit settlement refunds.
      */
+    /**
+     * @param  array{method?: string|null, reference?: string|null}|null  $disbursement
+     *         How the money left for a manual refund (cash, bank, bKash…). A
+     *         completed manual refund without it cannot be tied to a payout.
+     */
     public function refundForOrder(
         Order $order,
         float $amount,
         string $reason = '',
         ?User $processedBy = null,
-        string $resolutionType = 'refund'
+        string $resolutionType = 'refund',
+        ?array $disbursement = null
     ): Refund {
-        return DB::transaction(function () use ($order, $amount, $reason, $processedBy, $resolutionType) {
+        return DB::transaction(function () use ($order, $amount, $reason, $processedBy, $resolutionType, $disbursement) {
             $payment = Payment::where('order_id', $order->id)->latest('id')->lockForUpdate()->first();
 
             if (! $payment) {
@@ -434,11 +440,14 @@ class PaymentService
                 'currency'              => $payment->currency ?: 'BDT',
                 'reason'                => $reason,
                 'status'                => 'completed',
+                'disbursement_method'   => $disbursement['method'] ?? null,
+                'disbursement_reference'=> $disbursement['reference'] ?? null,
                 'processed_by'          => $processedBy?->id,
                 'processed_at'          => now(),
                 'gateway_response'      => [
                     'channel'         => $resolutionType === 'store_credit' ? 'store_credit' : ($method === 'cod' ? 'cod_manual_refund' : 'manual_refund'),
                     'original_method' => $method,
+                    'disbursement'    => $disbursement,
                 ],
             ]);
 
