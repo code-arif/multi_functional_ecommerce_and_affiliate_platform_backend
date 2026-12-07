@@ -152,6 +152,33 @@ class VendorStaffController
     }
 
     /**
+     * DELETE /api/v1/vendor/staff/invitations/{invitation}
+     * Cancel a pending invite: the link already in the invitee's inbox stops working.
+     */
+    public function revokeInvitation(Request $request, VendorStaffInvitation $invitation): JsonResponse
+    {
+        $vendor = $request->user()->vendor;
+
+        if (! $vendor || (int) $invitation->vendor_id !== (int) $vendor->id) {
+            return $this->errorResponse('Invitation not found.', null, 404);
+        }
+
+        // Revoking an accepted invitation would not remove the staff account, so
+        // say what the owner actually needs to do instead of pretending it worked.
+        if ($invitation->accepted_at !== null) {
+            return $this->errorResponse(
+                'This invitation has already been accepted. Remove the staff member instead.',
+                null,
+                422
+            );
+        }
+
+        $this->invitations->revoke($invitation);
+
+        return $this->noContentResponse('Invitation revoked. The emailed link no longer works.');
+    }
+
+    /**
      * POST /api/v1/vendor/staff/invitations/accept
      * Public: the invitee sets a name and password and becomes staff.
      */

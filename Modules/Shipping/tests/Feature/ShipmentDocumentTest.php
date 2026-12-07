@@ -275,6 +275,17 @@ class ShipmentDocumentTest extends TestCase
         $this->assertSame('DocTest Express', $data['courier_name']);
     }
 
+    public function test_the_label_including_its_barcode_fits_one_page(): void
+    {
+        $shipment = $this->dispatchedShipment();
+        $shipment->update(['notes' => str_repeat('Fragile, this side up. ', 6)]);
+
+        $pdf = app(ShipmentDocumentService::class)->awb($shipment->fresh());
+        $pdf->output();
+
+        $this->assertSame(1, $pdf->getDomPDF()->getCanvas()->get_page_count(), 'A 4×6 label must never spill onto a second page.');
+    }
+
     public function test_another_vendor_cannot_download_the_documents(): void
     {
         [$order, $boxA, $boxB, $shipmentA, $shipmentB] = $this->twoBoxShipments();

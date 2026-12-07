@@ -354,6 +354,112 @@ class VendorStaffInvitationTest extends TestCase
             VendorStaff::where('vendor_id', $vendor->id)->where('user_id', $existing->id)->exists()
         );
     }
+    public function test_revoking_a_pending_invitation_kills_the_emailed_link(): void
+    {
+        Notification::fake();
+
+        [$owner, $vendor] = $this->shop('Revoke');
+        $email = 'revoked-' . uniqid() . '@example.com';
+
+        $this->actingAs($owner, 'sanctum')
+            ->postJson('/api/v1/vendor/staff/invitations', ['email' => $email])
+            ->assertStatus(201);
+
+        $token = $this->invitedToken();
+        $invitation = VendorStaffInvitation::where('email', $email)->firstOrFail();
+
+        $this->actingAs($owner, 'sanctum')
+            ->deleteJson("/api/v1/vendor/staff/invitations/{$invitation->uuid}")
+            ->assertOk()
+            ->assertJsonPath('message', 'Invitation revoked. The emailed link no longer works.');
+
+        $this->assertNull(VendorStaffInvitation::where('email', $email)->first(), 'the invitation row is gone');
+
+        // The exact link that was emailed no longer resolves to anything.
+        $this->postJson('/api/v1/vendor/staff/invitations/accept', [
+            'token'    => $token,
+            'name'     => 'Revoked Link',
+            'password' => 'revoked-link-pass',
+        ])
+            ->assertStatus(422)
+            ->assertJsonPath('errors.token.0', 'This invitation link is not valid.');
+
+        $this->assertNull(User::where('email', $email)->first(), 'no account was created');
+        $this->assertSame(0, VendorStaff::where('vendor_id', $vendor->id)->count());
+
+        $this->actingAs($owner, 'sanctum')
+            ->getJson('/api/v1/vendor/staff/invitations')
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+
+        // Revoking frees the email slot: the owner can invite the same address again.
+        $this->actingAs($owner, 'sanctum')
+            ->postJson('/api/v1/vendor/staff/invitations', ['email' => $email])
+            ->assertStatus(201);
+    }
+
+    public function test_another_shop_cannot_revoke_the_invitation(): void
+    {
+        Notification::fake();
+
+        [$owner, $vendor] = $this->shop('Mine');
+        [$otherOwner] = $this->shop('Theirs');
+        $email = 'cross-shop-' . uniqid() . '@example.com';
+
+        $this->actingAs($owner, 'sanctum')
+            ->postJson('/api/v1/vendor/staff/invitations', ['email' => $email])
+            ->assertStatus(201);
+
+        $token = $this->invitedToken();
+        $invitation = VendorStaffInvitation::where('email', $email)->firstOrFail();
+
+        $this->actingAs($otherOwner, 'sanctum')
+            ->deleteJson("/api/v1/vendor/staff/invitations/{$invitation->uuid}")
+            ->assertStatus(404);
+
+        $this->assertNotNull(VendorStaffInvitation::where('email', $email)->first());
+
+        // And the surviving link still works, because nobody revoked it.
+        $this->postJson('/api/v1/vendor/staff/invitations/accept', [
+            'token'    => $token,
+            'name'     => 'Still Valid',
+            'password' => 'still-valid-pass',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.staff.user.email', $email);
+
+        $this->assertSame(1, VendorStaff::where('vendor_id', $vendor->id)->count());
+    }
+
+    public function test_an_accepted_invitation_cannot_be_revoked(): void
+    {
+        Notification::fake();
+
+        [$owner, $vendor] = $this->shop('Accepted');
+        $email = 'accepted-' . uniqid() . '@example.com';
+
+        $this->actingAs($owner, 'sanctum')
+            ->postJson('/api/v1/vendor/staff/invitations', ['email' => $email])
+            ->assertStatus(201);
+
+        $token = $this->invitedToken();
+
+        $this->postJson('/api/v1/vendor/staff/invitations/accept', [
+            'token'    => $token,
+            'name'     => 'Hired Already',
+            'password' => 'hired-already-pass',
+        ])->assertOk();
+
+        $invitation = VendorStaffInvitation::where('email', $email)->firstOrFail();
+
+        $this->actingAs($owner, 'sanctum')
+            ->deleteJson("/api/v1/vendor/staff/invitations/{$invitation->uuid}")
+            ->assertStatus(422)
+            ->assertJsonPath('message', 'This invitation has already been accepted. Remove the staff member instead.');
+
+        $this->assertSame(1, VendorStaff::where('vendor_id', $vendor->id)->count(), 'the staff account is untouched');
+    }
+
     public function test_every_role_default_is_a_grant_the_routes_actually_gate_on(): void
     {
         $catalog = app(\Modules\Vendor\Services\VendorPermissionCatalog::class)->staff();

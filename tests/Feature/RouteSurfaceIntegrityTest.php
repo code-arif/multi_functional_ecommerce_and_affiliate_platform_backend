@@ -93,25 +93,25 @@ it('registers every method and uri only once across route files', function () {
 |
 */
 
-it('keeps the audited route surface at 574 application routes', function () {
+it('keeps the audited route surface at 575 application routes', function () {
     $routes = collect(Route::getRoutes()->getRoutes())
         ->reject(fn ($route) => $route->uri() === '_boost/browser-logs')
         ->count();
 
     expect($routes)->toBe(
-        574,
+        575,
         'The registered route surface changed. If this addition or removal is intended, bump the '
         .'expected count here and update docs/ROUTE_SURFACE_AUDIT.md in the same commit.'
     );
 });
 
-it('keeps the audited api route surface at 547 routes', function () {
+it('keeps the audited api route surface at 548 routes', function () {
     $routes = collect(Route::getRoutes()->getRoutes())
         ->filter(fn ($route) => str_starts_with($route->uri(), 'api/'))
         ->count();
 
     expect($routes)->toBe(
-        547,
+        548,
         'The /api surface changed. If this is intended, bump the expected count here and update '
         .'docs/ROUTE_SURFACE_AUDIT.md in the same commit.'
     );

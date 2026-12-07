@@ -83,6 +83,7 @@ Route::prefix('v1')->group(function () {
 
         Route::get('staff/invitations', [VendorStaffController::class, 'invitations'])->middleware('vendor.owner'); // DONE: list pending staff invitations
         Route::post('staff/invitations', [VendorStaffController::class, 'invite'])->middleware('vendor.owner'); // DONE: invite a staff member by email
+        Route::delete('staff/invitations/{invitation}', [VendorStaffController::class, 'revokeInvitation'])->middleware('vendor.owner'); // P3.1: cancel a pending invite so the emailed link dies
         Route::get('staff', [VendorStaffController::class, 'index'])->middleware('vendor.owner'); // DONE: list shop staff
         Route::post('staff', [VendorStaffController::class, 'store'])->middleware('vendor.owner'); // DONE: invite/add shop staff
         Route::put('staff/{staff}', [VendorStaffController::class, 'update'])->middleware('vendor.owner'); // DONE: update staff role

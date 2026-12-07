@@ -7,6 +7,7 @@ use Barryvdh\DomPDF\Facade\Pdf as PdfFacade;
 use Illuminate\Support\Collection;
 use Modules\Orders\Models\OrderPackage;
 use Modules\Shipping\Models\Shipment;
+use Modules\Shipping\Support\Code128;
 
 /**
  * P4.5 — printable AWB (shipping label) and packing slip for a shipment.
@@ -28,6 +29,9 @@ class ShipmentDocumentService
     public function awb(Shipment $shipment): PDF
     {
         $data = $this->documentData($shipment);
+
+        // A scannable Code 128 of the tracking number sits on the label itself.
+        $data['barcode_html'] = Code128::html((string) $data['tracking'], 34);
 
         $this->markLabelPrinted($data['package']);
 

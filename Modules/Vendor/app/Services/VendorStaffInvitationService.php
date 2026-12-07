@@ -125,6 +125,19 @@ class VendorStaffInvitationService
         return $staff;
     }
 
+    /**
+     * Cancel a pending invitation.
+     *
+     * Deleting the row is what kills the link: acceptance resolves the emailed
+     * token through `token_hash`, so once the row is gone the token matches
+     * nothing and the invitee is told the link is not valid. It also frees the
+     * unique `(vendor_id, email)` slot, so the owner can invite again at once.
+     */
+    public function revoke(VendorStaffInvitation $invitation): void
+    {
+        $invitation->delete();
+    }
+
     public function hash(string $token): string
     {
         return hash('sha256', $token);
