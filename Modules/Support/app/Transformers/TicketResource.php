@@ -26,10 +26,14 @@ class TicketResource extends JsonResource
                 'uuid' => $this->vendor?->uuid,
                 'name' => $this->vendor->name,
             ]),
-            'assigned_to'    => $this->whenLoaded('assignedTo', fn() => [
-                'uuid' => $this->assignedTo?->uuid,
+            'assigned_to'    => $this->whenLoaded('assignedTo', fn() => $this->assignedTo ? [
+                'id'   => $this->assignedTo->id,
+                'uuid' => $this->assignedTo->uuid,
                 'name' => $this->assignedTo->name,
-            ]),
+            ] : null),
+            'first_response_due_at' => $this->first_response_due_at,
+            'first_responded_at'    => $this->first_responded_at,
+            'sla_breached_at'       => $this->sla_breached_at,
             'messages'       => TicketMessageResource::collection($this->whenLoaded('messages')),
             'messages_count' => $this->whenCounted('messages'),
             'resolved_at'    => $this->resolved_at,

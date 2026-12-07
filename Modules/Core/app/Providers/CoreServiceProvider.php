@@ -4,6 +4,7 @@ namespace Modules\Core\Providers;
 
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Gate;
+use Modules\Core\Console\SnapshotMetricsCommand;
 use Modules\Core\Models\Setting;
 use Modules\Core\Observers\SettingObserver;
 use Modules\Core\Policies\DashboardPolicy;
@@ -28,7 +29,9 @@ class CoreServiceProvider extends ModuleServiceProvider
      *
      * @var string[]
      */
-    // protected array $commands = [];
+    protected array $commands = [
+        SnapshotMetricsCommand::class,
+    ];
 
     /**
      * Provider classes to register.
@@ -57,11 +60,13 @@ class CoreServiceProvider extends ModuleServiceProvider
 
     /**
      * Define module schedules.
-     * 
+     *
      * @param $schedule
      */
-    // protected function configureSchedules(Schedule $schedule): void
-    // {
-    //     $schedule->command('inspire')->hourly();
-    // }
+    protected function configureSchedules(Schedule $schedule): void
+    {
+        // Freeze yesterday's operations numbers once a day, so the dashboard's
+        // trend strip survives later order edits.
+        $schedule->command('metrics:snapshot')->dailyAt('00:15')->withoutOverlapping();
+    }
 }

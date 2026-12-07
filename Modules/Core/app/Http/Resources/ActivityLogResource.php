@@ -10,10 +10,12 @@ class ActivityLogResource extends JsonResource
     {
         return [
             'uuid' => $this->uuid,
-            'user'           => $this->whenLoaded('user', fn() => [
-                'uuid' => $this->user?->uuid,
+            'user'           => $this->whenLoaded('user', fn() => $this->user ? [
+                'id'   => $this->user->id,
+                'uuid' => $this->user->uuid,
                 'name' => $this->user->name,
-            ]),
+            ] : null),
+            'user_id'        => $this->user_id,
             'module'         => $this->module,
             'action'         => $this->action,
             'subject_type'   => $this->subject_type,

@@ -9,6 +9,9 @@ use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
+use Modules\Notifications\Contracts\PushSender;
+use Modules\Notifications\Contracts\SmsSender;
+use Modules\Notifications\Models\NotificationPreference;
 use Modules\Notifications\Notifications\OrderShippedNotification;
 use Modules\Orders\Models\Order;
 use Throwable;
@@ -28,11 +31,28 @@ class SendShippingUpdateEmail implements ShouldQueue
     {
     }
 
-    public function handle(): void
+    public function handle(SmsSender $sms, PushSender $push): void
     {
         try {
             if ($this->order->user) {
-                $this->order->user->notify(new OrderShippedNotification($this->order));
+                // P5: opt-in SMS/push go out first, so a mail failure cannot
+                // swallow them; this job's retries cover the channel send.
+                $user = $this->order->user;
+
+                if ($user->phone && NotificationPreference::allows($user->id, 'orders', 'sms')) {
+                    $sms->send($user->phone, "Order {$this->order->order_number} is on its way.");
+                }
+
+                if (NotificationPreference::allows($user->id, 'orders', 'push')) {
+                    $push->send(
+                        (string) $user->id,
+                        'Order shipped',
+                        "Order {$this->order->order_number} has shipped.",
+                        ['order_uuid' => $this->order->uuid],
+                    );
+                }
+
+                $user->notify(new OrderShippedNotification($this->order));
             }
 
             Log::channel('orders')->info('Shipping email sent', [

@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use Modules\Support\Http\Controllers\ChatController;
 use Modules\Support\Http\Controllers\TicketController;
+use Modules\Support\Http\Controllers\CannedResponseController;
 use Modules\Support\Http\Controllers\FaqController;
 use Modules\Support\Http\Controllers\CustomerDisputeController;
 
@@ -44,7 +45,16 @@ Route::middleware(['auth:sanctum', 'admin'])->prefix('admin/support')->group(fun
     Route::get('tickets',                        [TicketController::class, 'index'])->middleware('permission:chat.view');
     Route::get('tickets/{ticket}',               [TicketController::class, 'show'])->middleware('permission:chat.view');
     Route::post('tickets/{ticket}/messages',     [TicketController::class, 'addMessage'])->middleware('permission:chat.manage');
-    Route::patch('tickets/{ticket}/status',      [TicketController::class, 'updateStatus'])->middleware('permission:chat.manage');
+            Route::patch('tickets/{ticket}/status',      [TicketController::class, 'updateStatus'])->middleware('permission:chat.manage');
+
+        // Support ops (P5): routing, priority and canned replies
+        Route::patch('tickets/{ticket}/assign',      [TicketController::class, 'assign'])->middleware('permission:chat.manage');
+        Route::patch('tickets/{ticket}/priority',    [TicketController::class, 'updatePriority'])->middleware('permission:chat.manage');
+
+        Route::get('canned-responses',               [CannedResponseController::class, 'index'])->middleware('permission:chat.view');
+        Route::post('canned-responses',              [CannedResponseController::class, 'store'])->middleware('permission:chat.manage');
+        Route::put('canned-responses/{cannedResponse}', [CannedResponseController::class, 'update'])->middleware('permission:chat.manage');
+        Route::delete('canned-responses/{cannedResponse}', [CannedResponseController::class, 'destroy'])->middleware('permission:chat.manage');
 
     // FAQ management
     Route::get('faqs',                           [FaqController::class, 'index'])->middleware('permission:chat.view');

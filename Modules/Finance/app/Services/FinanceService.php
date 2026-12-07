@@ -291,6 +291,12 @@ class FinanceService
                 'vendor_net_credit' => $netEarning,
             ]);
 
+            $this->audit('commission.approved', $lockedCommission, ['status' => 'pending'], [
+                'status'       => 'approved',
+                'net_earning'  => $netEarning,
+                'wallet_after' => $after,
+            ]);
+
             return $lockedCommission->fresh();
         });
     }
@@ -342,6 +348,7 @@ class FinanceService
                 ? max(0, (float) $data['courier_fee'])
                 : (float) $locked->courier_fee;
             $net = round(max(0, $collected - $courierFee), 2);
+            $previousStatus = $locked->settlement_status;
 
             $locked->update([
                 'collected_amount'      => $collected,
@@ -351,6 +358,12 @@ class FinanceService
                 'courier_remitted_at'   => now(),
                 'reference_code'        => $data['reference_code'] ?? $locked->reference_code,
                 'notes'                 => $data['notes'] ?? $locked->notes,
+            ]);
+
+            $this->audit('cod.remitted', $locked, ['settlement_status' => $previousStatus], [
+                'settlement_status'     => CodCollection::STATUS_REMITTED_TO_PLATFORM,
+                'net_remittable_amount' => $net,
+                'reference_code'        => $locked->reference_code,
             ]);
 
             return $locked->fresh(['order', 'vendor', 'courier']);
@@ -374,6 +387,11 @@ class FinanceService
                 'courier_remitted_at' => $locked->courier_remitted_at ?? now(),
                 'vendor_settled_at'   => now(),
                 'settlement_status'   => CodCollection::STATUS_SETTLED_TO_VENDOR,
+            ]);
+
+            $this->audit('cod.settled', $locked, [], [
+                'settlement_status' => CodCollection::STATUS_SETTLED_TO_VENDOR,
+                'vendor_id'         => $locked->vendor_id,
             ]);
 
             return $locked->fresh(['order', 'vendor', 'courier']);
@@ -618,6 +636,11 @@ class FinanceService
 
             $lockedPayout->vendor()->increment('total_withdrawn', $lockedPayout->amount);
 
+            $this->audit('payout.approved', $lockedPayout, ['status' => 'pending'], [
+                'status' => 'approved',
+                'amount' => (float) $lockedPayout->amount,
+            ], $admin->id);
+
             Log::info('Payout approved', [
                 'payout_id' => $lockedPayout->id,
                 'vendor_id' => $lockedPayout->vendor_id,
@@ -661,12 +684,20 @@ class FinanceService
                 'status'          => 'completed',
             ]);
 
+            $previous = $lockedPayout->status;
+
             $lockedPayout->update([
                 'status'       => 'rejected',
                 'approved_by'  => $admin->id,
                 'approved_at'  => now(),
                 'admin_notes'  => $reason,
             ]);
+
+            $this->audit('payout.rejected', $lockedPayout, ['status' => $previous], [
+                'status'      => 'rejected',
+                'admin_notes' => $reason,
+                'refunded'    => (float) $lockedPayout->amount,
+            ], $admin->id);
 
             return $lockedPayout->fresh();
         });
@@ -692,6 +723,11 @@ class FinanceService
             VendorWalletTransaction::where('reference_type', 'payout')
                 ->where('reference_id', $lockedPayout->id)
                 ->update(['status' => 'completed']);
+
+            $this->audit('payout.completed', $lockedPayout, ['status' => 'approved'], [
+                'status' => 'completed',
+                'amount' => (float) $lockedPayout->amount,
+            ]);
 
             return $lockedPayout->fresh();
         });
@@ -766,7 +802,7 @@ class FinanceService
 
         $totalPaid = $payouts->sum('amount');
 
-        return VendorSettlement::create([
+        $settlement = VendorSettlement::create([
             'vendor_id'       => $vendor->id,
             'period_label'    => date('F Y', strtotime($startDate)),
             'period_start'    => $startDate,
@@ -778,6 +814,14 @@ class FinanceService
             'balance_carried' => ($totalSales - $totalCommission) - $totalPaid,
             'status'          => 'draft',
         ]);
+
+        $this->audit('settlement.generated', $settlement, [], [
+            'period_start' => $startDate,
+            'period_end'   => $endDate,
+            'net_earnings' => (float) $settlement->net_earnings,
+        ]);
+
+        return $settlement;
     }
 
     /**
@@ -790,7 +834,17 @@ class FinanceService
             'finalized_at' => now(),
         ]);
 
+        $this->audit('settlement.finalized', $settlement, ['status' => 'draft'], ['status' => 'finalized']);
+
         return $settlement->fresh();
+    }
+
+    /**
+     * One audit row per money action, with the actor the request belongs to.
+     */
+    private function audit(string $action, \Illuminate\Database\Eloquent\Model $subject, array $old, array $new, ?int $actorId = null): void
+    {
+        app(\Modules\Core\Services\ActivityLogger::class)->log('finance', $action, $subject, $old, $new, $actorId);
     }
 
     /**

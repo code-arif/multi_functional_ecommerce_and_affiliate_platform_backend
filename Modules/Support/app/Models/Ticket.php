@@ -29,11 +29,27 @@ class Ticket extends Model
         'status',
         'assigned_to',
         'resolved_at',
+        'first_response_due_at',
+        'first_responded_at',
+        'sla_breached_at',
     ];
 
     protected $casts = [
-        'resolved_at' => 'datetime',
+        'resolved_at'           => 'datetime',
+        'first_response_due_at' => 'datetime',
+        'first_responded_at'    => 'datetime',
+        'sla_breached_at'       => 'datetime',
     ];
+
+    public function scopeBreached($query)
+    {
+        return $query->whereNotNull('sla_breached_at');
+    }
+
+    public function scopeAwaitingFirstResponse($query)
+    {
+        return $query->whereNull('first_responded_at');
+    }
 
     public function user(): BelongsTo
     {

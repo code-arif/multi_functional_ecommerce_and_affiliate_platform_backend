@@ -4,6 +4,7 @@ namespace Modules\Core\Http\Controllers;
 
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
+use Modules\Core\Services\OperationsMetricsService;
 use Modules\Core\Traits\ApiResponse;
 use Modules\Finance\Models\Commission;
 use Modules\Orders\Models\Order;
@@ -15,11 +16,18 @@ class DashboardController
 {
     use ApiResponse;
 
+    public function __construct(private OperationsMetricsService $metrics) {}
+
     public function index(): JsonResponse
     {
         return $this->successResponse([
             // ─── Core Stats ─────────────────────────────────────
             'stats' => $this->getCoreStats(),
+
+            // ─── Operations (P5) ────────────────────────────────
+            // Cached for a minute; `snapshots` is the frozen daily history.
+            'operations' => $this->metrics->current(),
+            'snapshots'  => $this->metrics->recentSnapshots(7),
 
             // ─── Vendor Performance ─────────────────────────────
             'vendor_stats' => $this->getVendorStats(),
@@ -114,11 +122,15 @@ class DashboardController
 
     private function getMonthlyCommissionTrend(): array
     {
-        $raw = Commission::selectRaw('
-                DATE_FORMAT(created_at, "%Y-%m") as month,
+        // DATE_FORMAT is MySQL-only; the suite and any SQLite install need strftime.
+        $month = config('database.default') === 'sqlite'
+            ? "strftime('%Y-%m', created_at)"
+            : 'DATE_FORMAT(created_at, "%Y-%m")';
+
+        $raw = Commission::selectRaw("{$month} as month,
                 SUM(commission_amount) as total,
                 COUNT(*) as count
-            ')
+            ")
             ->where('created_at', '>=', now()->subMonths(6)->startOfMonth())
             ->groupBy('month')
             ->orderBy('month')

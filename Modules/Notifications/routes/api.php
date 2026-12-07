@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 use Modules\Notifications\Http\Controllers\AdminNotificationController;
 use Modules\Notifications\Http\Controllers\NotificationController;
+use Modules\Notifications\Http\Controllers\NotificationPreferenceController;
 
 /*
 |--------------------------------------------------------------------------
@@ -17,6 +18,10 @@ Route::prefix('v1')->middleware('auth:sanctum')->group(function () {
     Route::post('notifications/read-all', [NotificationController::class, 'markAllAsRead']);
     Route::delete('notifications/{id}', [NotificationController::class, 'destroy']);
     Route::delete('notifications', [NotificationController::class, 'destroyAll']);
+
+    // P5: per-category SMS / push opt-in
+    Route::get('notifications/preferences', [NotificationPreferenceController::class, 'index']);
+    Route::put('notifications/preferences', [NotificationPreferenceController::class, 'update']);
 });
 
 Route::prefix('v1/admin/notifications')

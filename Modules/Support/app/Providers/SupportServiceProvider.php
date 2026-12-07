@@ -22,7 +22,9 @@ class SupportServiceProvider extends ModuleServiceProvider
      *
      * @var string[]
      */
-    // protected array $commands = [];
+    protected array $commands = [
+        \Modules\Support\Console\CheckSupportSlaCommand::class,
+    ];
 
     /**
      * Provider classes to register.
@@ -39,8 +41,9 @@ class SupportServiceProvider extends ModuleServiceProvider
      * 
      * @param $schedule
      */
-    // protected function configureSchedules(Schedule $schedule): void
-    // {
-    //     $schedule->command('inspire')->hourly();
-    // }
+    protected function configureSchedules(Schedule $schedule): void
+    {
+        // P5: first-response SLA sweep for the support queue.
+        $schedule->command('support:check-sla')->everyFifteenMinutes()->withoutOverlapping();
+    }
 }
