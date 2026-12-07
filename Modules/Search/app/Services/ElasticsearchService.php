@@ -24,6 +24,14 @@ class ElasticsearchService
      */
     private function connect(): void
     {
+        // P6: `database` is the default driver; only reach for a cluster when
+        // the configuration actually asks for one.
+        if (config('search.driver', 'database') !== 'elasticsearch') {
+            $this->available = false;
+
+            return;
+        }
+
         try {
             $hosts = config('search.elasticsearch.hosts', ['localhost:9200']);
             $this->client = ClientBuilder::create()
