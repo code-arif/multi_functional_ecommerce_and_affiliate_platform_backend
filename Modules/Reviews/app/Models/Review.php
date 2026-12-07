@@ -40,6 +40,18 @@ class Review extends Model
         'vendor_responded_at'  => 'datetime',
     ];
 
+    /**
+     * Mirror `order_id` into the non-nullable `order_key` the unique index uses.
+     * SQL treats NULLs as distinct, so the index on `order_id` alone never stopped a
+     * second order-less review for the same product.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (self $review) {
+            $review->order_key = $review->order_id ?? 0;
+        });
+    }
+
     // ─── Relationships ─────────────────────────────────────────────
 
     public function user(): BelongsTo

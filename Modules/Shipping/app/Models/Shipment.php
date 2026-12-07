@@ -43,14 +43,25 @@ class Shipment extends Model
         'meta',
         'shipped_at',
         'delivered_at',
+        'delivery_otp_hash',
+        'delivery_otp_sent_at',
+        'delivery_otp_expires_at',
+        'delivery_otp_attempts',
+    ];
+
+    protected $hidden = [
+        'delivery_otp_hash',
     ];
 
     protected $casts = [
         'weight'        => 'decimal:2',
         'shipping_cost' => 'decimal:2',
         'meta'          => 'array',
-        'shipped_at'    => 'datetime',
-        'delivered_at'  => 'datetime',
+        'shipped_at'             => 'datetime',
+        'delivered_at'           => 'datetime',
+        'delivery_otp_sent_at'   => 'datetime',
+        'delivery_otp_expires_at'=> 'datetime',
+        'delivery_otp_attempts'  => 'integer',
     ];
 
     // ─── Status Constants ─────────────────────────────────────────

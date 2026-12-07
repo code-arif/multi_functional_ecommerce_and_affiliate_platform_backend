@@ -7,6 +7,8 @@ use Illuminate\Http\Request;
 use Modules\Core\Traits\ApiResponse;
 use Modules\Orders\Models\Order;
 use Modules\Shipping\Http\Requests\AssignCourierRequest;
+use Modules\Shipping\Http\Requests\ConfirmDeliveryRequest;
+use Modules\Shipping\Http\Requests\OverrideDeliveryRequest;
 use Modules\Shipping\Http\Requests\StoreShipmentRequest;
 use Modules\Shipping\Http\Requests\UpdateShipmentStatusRequest;
 use Modules\Shipping\Transformers\ShipmentResource;
@@ -14,6 +16,8 @@ use Modules\Shipping\Transformers\TrackingHistoryResource;
 use Modules\Shipping\Models\Courier;
 use Modules\Shipping\Models\Shipment;
 use Modules\Shipping\Models\ShippingRate;
+use Modules\Shipping\Services\DeliveryProofService;
+use Modules\Shipping\Services\ShipmentDocumentService;
 use Modules\Shipping\Services\ShippingService;
 use Modules\Vendor\Models\Vendor;
 
@@ -346,6 +350,55 @@ class ShipmentController
         return $this->successResponse(new ShipmentResource($shipment), 'Shipment status updated.');
     }
 
+    /**
+     * POST /api/v1/shipping/shipments/{shipment}/confirm-delivery
+     * The customer confirms receipt with the delivery code from their email.
+     */
+    public function confirmDelivery(
+        ConfirmDeliveryRequest $request,
+        Shipment $shipment,
+        DeliveryProofService $proofService
+    ): JsonResponse {
+        $shipment = $proofService->confirmWithOtp($shipment, $request->validated('otp'), $request->user());
+
+        return $this->successResponse(new ShipmentResource($shipment), 'Delivery confirmed.');
+    }
+
+    /**
+     * POST /api/v1/shipping/shipments/{shipment}/resend-delivery-code
+     * The buyer requests a fresh delivery code after missing or letting it expire.
+     */
+    public function resendDeliveryCode(
+        Request $request,
+        Shipment $shipment,
+        DeliveryProofService $proofService
+    ): JsonResponse {
+        $shipment = $proofService->reissueOtp($shipment, $request->user());
+
+        return $this->successResponse(
+            new ShipmentResource($shipment),
+            'A new delivery code has been sent to your email.'
+        );
+    }
+
+    /**
+     * POST /api/v1/admin/shipping/shipments/{shipment}/confirm-delivery
+     * Audited override for deliveries that cannot be confirmed by the customer.
+     */
+    public function adminConfirmDelivery(
+        OverrideDeliveryRequest $request,
+        Shipment $shipment,
+        DeliveryProofService $proofService
+    ): JsonResponse {
+        $shipment = $proofService->confirmByAdmin(
+            $shipment,
+            $request->user(),
+            $request->validated('reason')
+        );
+
+        return $this->successResponse(new ShipmentResource($shipment), 'Delivery confirmed by admin override.');
+    }
+
     public function assignCourier(AssignCourierRequest $request, Shipment $shipment): JsonResponse
     {
         $courier = Courier::findByUuidOrFail($request->validated('courier_uuid'));
@@ -359,6 +412,51 @@ class ShipmentController
         );
 
         return $this->successResponse(new ShipmentResource($updated), 'Courier assigned.');
+    }
+
+    /**
+     * GET /api/v1/admin/shipping/shipments/{shipment}/awb
+     * Printable 4×6 shipping label for the shipment's package.
+     */
+    public function awb(Shipment $shipment, ShipmentDocumentService $documents)
+    {
+        return $documents->awb($shipment)->download($documents->awbFileName($shipment));
+    }
+
+    /**
+     * GET /api/v1/admin/shipping/shipments/{shipment}/packing-slip
+     */
+    public function packingSlip(Shipment $shipment, ShipmentDocumentService $documents)
+    {
+        return $documents->packingSlip($shipment)->download($documents->packingSlipFileName($shipment));
+    }
+
+    /**
+     * GET /api/v1/vendor/shipping/shipments/{shipment}/awb
+     */
+    public function vendorAwb(Request $request, Shipment $shipment, ShipmentDocumentService $documents)
+    {
+        $vendor = $request->user()->vendor;
+
+        if (!$vendor || (int) $shipment->vendor_id !== (int) $vendor->id) {
+            return $this->forbiddenResponse();
+        }
+
+        return $documents->awb($shipment)->download($documents->awbFileName($shipment));
+    }
+
+    /**
+     * GET /api/v1/vendor/shipping/shipments/{shipment}/packing-slip
+     */
+    public function vendorPackingSlip(Request $request, Shipment $shipment, ShipmentDocumentService $documents)
+    {
+        $vendor = $request->user()->vendor;
+
+        if (!$vendor || (int) $shipment->vendor_id !== (int) $vendor->id) {
+            return $this->forbiddenResponse();
+        }
+
+        return $documents->packingSlip($shipment)->download($documents->packingSlipFileName($shipment));
     }
 
     public function tracking(Shipment $shipment): JsonResponse

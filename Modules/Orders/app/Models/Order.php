@@ -82,6 +82,10 @@ class Order extends Model
         'returned_at',
         'cancelled_at',
         'refunded_at',
+        'delivery_proof',
+        'delivery_proof_at',
+        'delivery_proof_by',
+        'delivery_proof_note',
     ];
 
     protected static function booted(): void
@@ -122,6 +126,7 @@ class Order extends Model
         'returned_at'         => 'datetime',
         'cancelled_at'        => 'datetime',
         'refunded_at'         => 'datetime',
+        'delivery_proof_at'   => 'datetime',
     ];
 
     // ─────────────────────────────────────────────────────────────────────────

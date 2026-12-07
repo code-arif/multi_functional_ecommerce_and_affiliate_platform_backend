@@ -85,5 +85,3 @@
     <p class="muted" style="margin-top:24px;">This document is an immutable snapshot of the order at issue time. Amounts will not change.</p>
 </body>
 </html>
-EOF
-echo created

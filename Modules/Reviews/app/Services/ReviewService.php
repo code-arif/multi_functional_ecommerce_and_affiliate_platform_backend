@@ -6,9 +6,11 @@ use Modules\Reviews\Models\Review;
 use Modules\Reviews\Models\ReviewHelpfulVote;
 use Modules\Product\Models\Product;;
 use App\Models\User;
+use Modules\Orders\Enums\OrderStatus;
 use Modules\Orders\Models\Order;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
 class ReviewService
 {
@@ -17,27 +19,102 @@ class ReviewService
     public function createReview(User $user, array $data): Review
     {
         $product = Product::findByUuidOrFail($data['product_uuid']);
-        $order = !empty($data['order_uuid']) ? Order::findByUuidOrFail($data['order_uuid']) : null;
+        $order = $this->resolveReviewOrder($user, $product, $data['order_uuid'] ?? null);
+        $orderKey = $order?->id ?? 0;
 
-        $data['is_verified_purchase'] = $this->checkVerifiedPurchase($user->id, $product->id, $order?->id);
+        // The database enforces this too; the explicit check turns a constraint
+        // violation into a sentence the customer can act on. A soft-deleted review
+        // is reused instead of colliding with the unique index.
+        $existing = Review::withTrashed()
+            ->where('user_id', $user->id)
+            ->where('product_id', $product->id)
+            ->where('order_key', $orderKey)
+            ->first();
 
-        $review = Review::create([
-            'user_id'    => $user->id,
-            'product_id' => $product->id,
-            'order_id'   => $order?->id,
-            'rating'     => $data['rating'],
-            'title'      => $data['title'] ?? null,
-            'body'       => $data['body'],
-            'images'     => $data['images'] ?? [],
-            'is_verified_purchase' => $data['is_verified_purchase'],
-            'status'     => config('ecommerce.features.review_auto_approve', false) ? 'approved' : 'pending',
-        ]);
+        if ($existing && ! $existing->trashed()) {
+            throw ValidationException::withMessages([
+                'product_uuid' => 'You have already reviewed this product for this order.',
+            ]);
+        }
+
+        $attributes = [
+            'order_id'    => $order?->id,
+            'rating'      => $data['rating'],
+            'title'       => $data['title'] ?? null,
+            'body'        => $data['body'],
+            'images'      => $data['images'] ?? [],
+            // A resolved order is, by construction, this customer's delivered order
+            // containing this product.
+            'is_verified_purchase' => $order !== null,
+            'status'      => config('ecommerce.features.review_auto_approve', false) ? 'approved' : 'pending',
+        ];
+
+        if ($existing) {
+            $existing->restore();
+            $existing->update($attributes);
+            $review = $existing->fresh();
+        } else {
+            $review = Review::create($attributes + [
+                'user_id'    => $user->id,
+                'product_id' => $product->id,
+            ]);
+        }
 
         if ($review->status === 'approved') {
             $review->product->recalculateRating();
         }
 
         return $review;
+    }
+
+    /**
+     * Decide which purchase a review belongs to.
+     *
+     * A supplied order must be the reviewer's own, must contain the product and must
+     * be delivered — otherwise a review could be pinned to a stranger's order. When no
+     * order is supplied the qualifying delivered order is attached automatically, and
+     * with `reviews_require_purchase` on a customer without one is refused.
+     */
+    private function resolveReviewOrder(User $user, Product $product, ?string $orderUuid): ?Order
+    {
+        if (!empty($orderUuid)) {
+            $order = Order::findByUuidOrFail($orderUuid);
+
+            if ((int) $order->user_id !== (int) $user->id) {
+                throw ValidationException::withMessages([
+                    'order_uuid' => 'You can only review an order you placed.',
+                ]);
+            }
+
+            if (!$order->items()->where('product_id', $product->id)->exists()) {
+                throw ValidationException::withMessages([
+                    'order_uuid' => 'That order does not contain this product.',
+                ]);
+            }
+
+            if ($order->status !== OrderStatus::Delivered->value) {
+                throw ValidationException::withMessages([
+                    'order_uuid' => 'You can review a product once its order has been delivered.',
+                ]);
+            }
+
+            return $order;
+        }
+
+        $delivered = Order::where('user_id', $user->id)
+            ->where('status', OrderStatus::Delivered->value)
+            ->whereHas('items', fn ($q) => $q->where('product_id', $product->id))
+            ->orderByDesc('delivered_at')
+            ->orderByDesc('id')
+            ->first();
+
+        if (!$delivered && config('ecommerce.features.reviews_require_purchase', false)) {
+            throw ValidationException::withMessages([
+                'product_uuid' => 'You can only review a product you have received.',
+            ]);
+        }
+
+        return $delivered;
     }
 
     public function updateReview(Review $review, User $user, array $data): Review
@@ -268,23 +345,4 @@ class ReviewService
 
     // ─── Helpers ───────────────────────────────────────────────────
 
-    /**
-     * Check if a user has purchased this product (verified purchase).
-     */
-    private function checkVerifiedPurchase(int $userId, int $productId, ?int $orderId = null): bool
-    {
-        if ($orderId) {
-            return Order::where('id', $orderId)
-                ->where('user_id', $userId)
-                ->where('status', 'delivered')
-                ->whereHas('items', fn($q) => $q->where('product_id', $productId))
-                ->exists();
-        }
-
-        // Check all completed orders for this product
-        return Order::where('user_id', $userId)
-            ->where('status', 'delivered')
-            ->whereHas('items', fn($q) => $q->where('product_id', $productId))
-            ->exists();
-    }
 }

@@ -3,6 +3,7 @@
 use Illuminate\Support\Facades\Route;
 
 use Modules\Shipping\Http\Controllers\CourierController;
+use Modules\Shipping\Http\Controllers\CourierWebhookController;
 use Modules\Shipping\Http\Controllers\ZoneController;
 use Modules\Shipping\Http\Controllers\RateController;
 use Modules\Shipping\Http\Controllers\ShipmentController;
@@ -26,7 +27,22 @@ Route::prefix('shipping')->middleware('throttle:api')->group(function () {
     // List active couriers (unauthenticated)
     Route::get('couriers', [CourierController::class, 'index']);
     Route::get('couriers/{courier}', [CourierController::class, 'show']);
+
+    // Courier shipment callbacks (P4.3) — public because the courier has no
+    // session; the HMAC signature over the raw body is the authentication.
+    Route::post('webhook/{courier}', [CourierWebhookController::class, 'handle'])
+        ->where('courier', '[a-z0-9_]+');
 });
+
+// ─── Customer Routes ────────────────────────────────────────────
+Route::middleware(['auth:sanctum', 'banned'])
+    ->prefix('shipping')
+    ->group(function () {
+        // Customer confirms receipt with the delivery code (P4.2 proof of delivery)
+        Route::post('shipments/{shipment}/confirm-delivery', [ShipmentController::class, 'confirmDelivery']);
+        // Buyer asks for a fresh code when the first was missed or has expired
+        Route::post('shipments/{shipment}/resend-delivery-code', [ShipmentController::class, 'resendDeliveryCode']);
+    });
 
 // ─── Admin Routes ───────────────────────────────────────────────
 Route::middleware(['auth:sanctum', 'admin', 'banned'])
@@ -84,8 +100,16 @@ Route::middleware(['auth:sanctum', 'admin', 'banned'])
             ->middleware('permission:shipping.view'); // DONE: Admin shipment detail & tracking timeline (ShipmentsPage)
         Route::post('shipments/{shipment}/status', [ShipmentController::class, 'updateStatus'])
             ->middleware('permission:shipping.manage'); // DONE: Admin update shipment status (ShipmentsPage)
+        Route::post('shipments/{shipment}/confirm-delivery', [ShipmentController::class, 'adminConfirmDelivery'])
+            ->middleware('permission:shipping.manage'); // P4.2: audited proof-of-delivery override
         Route::post('shipments/{shipment}/assign-courier', [ShipmentController::class, 'assignCourier'])
             ->middleware('permission:shipping.manage'); // DONE: Admin assign courier & tracking (ShipmentsPage)
+
+        // Printable documents (P4.5) — generated from order_packages
+        Route::get('shipments/{shipment}/awb', [ShipmentController::class, 'awb'])
+            ->middleware('permission:shipping.view');
+        Route::get('shipments/{shipment}/packing-slip', [ShipmentController::class, 'packingSlip'])
+            ->middleware('permission:shipping.view');
 
         // Pickup Requests (admin view)
         Route::get('pickups', [PickupController::class, 'adminIndex'])
@@ -113,6 +137,10 @@ Route::middleware(['auth:sanctum', 'vendor', 'banned'])
         Route::get('shipments/{shipment}', [ShipmentController::class, 'vendorShow'])->middleware('vendor.permission:shipping.view,shipping.manage'); // DONE: Vendor shipment details & timeline (ShippingPage)
         Route::post('shipments/{shipment}/status', [ShipmentController::class, 'vendorUpdateStatus'])->middleware('vendor.permission:shipping.manage'); // DONE: Vendor update shipment status (ShippingPage)
         Route::post('shipments/{shipment}/assign-courier', [ShipmentController::class, 'vendorAssignCourier'])->middleware('vendor.permission:shipping.manage'); // DONE: Vendor assign courier & tracking (ShippingPage)
+
+        // Printable documents (P4.5) — package-scoped AWB and packing slip
+        Route::get('shipments/{shipment}/awb', [ShipmentController::class, 'vendorAwb'])->middleware('vendor.permission:shipping.view,shipping.manage');
+        Route::get('shipments/{shipment}/packing-slip', [ShipmentController::class, 'vendorPackingSlip'])->middleware('vendor.permission:shipping.view,shipping.manage');
 
         // Tracking (vendor scoped)
         Route::get('shipments/{shipment}/tracking', [ShipmentController::class, 'vendorTracking'])->middleware('vendor.permission:shipping.view,shipping.manage');

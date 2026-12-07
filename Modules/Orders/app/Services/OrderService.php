@@ -174,6 +174,17 @@ class OrderService
             throw InvalidOrderTransitionException::fromTo($from->label(), $to->label());
         }
 
+        // P4.2: an order cannot be marked delivered (which releases commission)
+        // without proof of delivery, when that gate is enabled. The proof is written
+        // by DeliveryProofService for the customer code or an admin override.
+        if (
+            $to === OrderStatus::Delivered
+            && config('ecommerce.features.delivery_require_proof', false)
+            && ! Order::whereKey($order->id)->value('delivery_proof')
+        ) {
+            abort(422, \Modules\Shipping\Services\DeliveryProofService::BLOCKED_MESSAGE);
+        }
+
         $updates = ['status' => $to->value];
 
         // Apply status timestamps
@@ -643,6 +654,7 @@ class OrderService
                         });
                 });
             })
+            ->when(! empty($filters['at_risk']), fn ($q) => $this->applyAtRiskFilter($q))
             ->search($filters['search'] ?? null)
             ->betweenDates($filters['from'] ?? null, $filters['to'] ?? null)
             ->latest('id')
@@ -662,6 +674,7 @@ class OrderService
                 fn ($q) => $q->forVendor($filters['vendor_id'])
             )
             ->when(! empty($filters['sla_breached']), fn ($q) => $q->whereNotNull('sla_breached_at'))
+            ->when(! empty($filters['at_risk']), fn ($q) => $this->applyAtRiskFilter($q))
             ->search($filters['search'] ?? null)
             ->betweenDates($filters['from'] ?? null, $filters['to'] ?? null)
             ->latest('id')
@@ -671,6 +684,28 @@ class OrderService
     // ─────────────────────────────────────────────────────────────────────────
     // Internals
     // ─────────────────────────────────────────────────────────────────────────
+
+    /**
+     * P4.4 — orders that are still inside their deadline but close to it, so a
+     * seller/admin list can show them before they breach. Already-flagged orders
+     * are excluded: they belong to the `sla_breached` filter instead.
+     */
+    private function applyAtRiskFilter($query): void
+    {
+        $hours = max(1, (int) config('ecommerce.features.sla_at_risk_hours', 12));
+        $now = now();
+        $until = now()->addHours($hours);
+
+        $query->whereNull('sla_breached_at')->where(function ($q) use ($now, $until) {
+            $q->where(function ($p) use ($now, $until) {
+                $p->where('status', OrderStatus::Pending->value)
+                    ->whereBetween('confirm_deadline_at', [$now, $until]);
+            })->orWhere(function ($p) use ($now, $until) {
+                $p->whereIn('status', [OrderStatus::Confirmed->value, OrderStatus::Processing->value])
+                    ->whereBetween('ship_deadline_at', [$now, $until]);
+            });
+        });
+    }
 
     /**
      * Return sold stock back to products/variants when an order is cancelled.

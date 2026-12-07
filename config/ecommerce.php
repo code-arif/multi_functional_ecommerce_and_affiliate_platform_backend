@@ -153,11 +153,48 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Couriers (P4.3)
+    |--------------------------------------------------------------------------
+    |
+    | One driver per courier slug. A courier with no entry here keeps working
+    | through manual status updates; booking through the API is refused. The
+    | Steadfast driver is off until its merchant credentials are provided, so a
+    | default install never half-books a parcel.
+    */
+    'couriers' => [
+        'drivers' => [
+            'steadfast' => [
+                'class'          => \Modules\Shipping\Services\Courier\SteadfastCourierDriver::class,
+                'enabled'        => env('STEADFAST_DRIVER_ENABLED', false),
+                'base_url'       => env('STEADFAST_BASE_URL', 'https://portal.packzy.com/api/v1'),
+                'api_key'        => env('STEADFAST_API_KEY'),
+                'secret_key'     => env('STEADFAST_SECRET_KEY'),
+                'webhook_secret' => env('STEADFAST_WEBHOOK_SECRET'),
+                'timeout'        => (int) env('STEADFAST_TIMEOUT_SECONDS', 15),
+            ],
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Features Flags
     |--------------------------------------------------------------------------
     */
     'features' => [
-        'reviews_require_purchase' => false,
+        // Reviews are tied to a delivered order; set to false to allow any review.
+        'reviews_require_purchase' => env('REVIEWS_REQUIRE_PURCHASE', true),
+        // P4.2: a delivery must be confirmed by the customer's delivery code or an
+        // audited admin override before it can release commission. Off by default
+        // so existing courier/vendor integrations keep working unchanged.
+        'delivery_require_proof'    => env('DELIVERY_REQUIRE_PROOF', false),
+        'delivery_otp_ttl_minutes'  => env('DELIVERY_OTP_TTL_MINUTES', 30),
+        // P4.4: the hourly orders:check-sla run tells the seller (and the
+        // escalation inbox) that an order missed its deadline. Off silences the
+        // mail/database notification; the flag on the order is still written.
+        'sla_notifications'        => env('SLA_NOTIFICATIONS', true),
+        'sla_escalation_email'     => env('SLA_ESCALATION_EMAIL', null),
+        // An open order whose deadline falls inside this window is "at risk".
+        'sla_at_risk_hours'        => (int) env('SLA_AT_RISK_HOURS', 12),
         'review_auto_approve'      => false,
         'guest_checkout'           => true,
         'wishlist_for_guests'      => false,

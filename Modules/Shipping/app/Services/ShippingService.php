@@ -309,6 +309,19 @@ class ShippingService
                 abort(422, "Invalid shipment transition from '{$shipment->status}' to '{$status}'.");
             }
 
+            // P4.2: a delivery may not be self-declared by the vendor (or a courier
+            // scan) when proof of delivery is required — it needs the customer's
+            // delivery code or an audited admin override, both recorded on the order.
+            if ($status === Shipment::STATUS_DELIVERED && DeliveryProofService::required()) {
+                $proof = $shipment->order_id
+                    ? Order::whereKey($shipment->order_id)->value('delivery_proof')
+                    : null;
+
+                if (! $proof) {
+                    abort(422, DeliveryProofService::BLOCKED_MESSAGE);
+                }
+            }
+
             $updateData = ['status' => $status];
 
             if (!empty($trackingNumber)) {
@@ -331,6 +344,11 @@ class ShippingService
 
             if (! self::$syncingFromOrder) {
                 $this->syncParentOrderFromShipment($shipment->fresh(['order', 'orderPackage', 'courier']), $status, $resolvedDescription);
+            }
+
+            // Issue the customer delivery code once the parcel is with the rider.
+            if ($status === Shipment::STATUS_OUT_FOR_DELIVERY) {
+                app(DeliveryProofService::class)->issueOtp($shipment->fresh());
             }
 
             return $shipment->fresh(['courier', 'vendor', 'warehouse', 'orderPackage', 'order:id,uuid,order_number,status,total_amount', 'shippingRate', 'trackingHistories']);

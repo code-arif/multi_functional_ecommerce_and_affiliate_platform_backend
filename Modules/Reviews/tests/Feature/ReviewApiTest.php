@@ -12,6 +12,7 @@ use Modules\Orders\Models\OrderItem;
 use Modules\Reviews\Models\Review;
 use Modules\Reviews\Models\ReviewHelpfulVote;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Modules\RBAC\Database\Seeders\RBACSeeder;
 
 class ReviewApiTest extends TestCase
 {
@@ -27,6 +28,8 @@ class ReviewApiTest extends TestCase
     {
         parent::setUp();
 
+        $this->seed(RBACSeeder::class);
+
         $this->user = User::factory()->create([
             'name'   => 'Reviewer',
             'email'  => 'reviewer@example.com',
@@ -38,6 +41,7 @@ class ReviewApiTest extends TestCase
             'email'  => 'vendor-reviews@example.com',
             'status' => 'active',
         ]);
+        $this->vendorUser->assignRole('vendor');
 
         $this->vendor = Vendor::factory()->create([
             'user_id'   => $this->vendorUser->id,
@@ -70,17 +74,29 @@ class ReviewApiTest extends TestCase
         ]);
     }
 
-    /** @test */
-    public function public_can_view_product_reviews(): void
+    /**
+     * Each extra review of the same product needs its own purchase: the unique index
+     * is (product, user, order).
+     */
+    private function orderFor(User $user): Order
+    {
+        return Order::factory()->create([
+            'user_id'      => $user->id,
+            'vendor_id'    => $this->vendor->id,
+            'status'       => 'delivered',
+            'delivered_at' => now(),
+        ]);
+    }
+
+    public function test_public_can_view_product_reviews(): void
     {
         $response = $this->getJson("/api/v1/products/{$this->product->slug}/reviews");
 
         $response->assertOk()
-            ->assertJsonStructure(['data', 'meta']);
+            ->assertJsonStructure(['data', 'pagination']);
     }
 
-    /** @test */
-    public function public_can_view_product_review_stats(): void
+    public function test_public_can_view_product_review_stats(): void
     {
         $response = $this->getJson("/api/v1/products/{$this->product->slug}/reviews/stats");
 
@@ -93,23 +109,42 @@ class ReviewApiTest extends TestCase
             ]);
     }
 
-    /** @test */
-    public function authenticated_user_can_create_review(): void
+    public function test_authenticated_user_can_create_review(): void
     {
+        // Reviews now require a delivered purchase of the product.
+        $order = Order::factory()->create([
+            'user_id'      => $this->user->id,
+            'vendor_id'    => $this->vendor->id,
+            'status'       => 'delivered',
+            'delivered_at' => now(),
+        ]);
+
+        OrderItem::create([
+            'order_id'     => $order->id,
+            'product_id'   => $this->product->id,
+            'vendor_id'    => $this->vendor->id,
+            'product_name' => $this->product->name,
+            'product_sku'  => $this->product->sku,
+            'unit_price'   => 100.00,
+            'quantity'     => 1,
+            'subtotal'     => 100.00,
+        ]);
+
         $response = $this->actingAs($this->user, 'sanctum')
             ->postJson('/api/v1/reviews', [
                 'product_uuid' => $this->product->uuid,
+                'order_uuid'   => $order->uuid,
                 'rating'     => 5,
                 'title'      => 'Amazing!',
                 'body'       => 'This product is amazing!',
             ]);
 
         $response->assertStatus(201)
-            ->assertJsonPath('data.rating', 5);
+            ->assertJsonPath('data.rating', 5)
+            ->assertJsonPath('data.is_verified_purchase', true);
     }
 
-    /** @test */
-    public function user_can_view_their_own_reviews(): void
+    public function test_user_can_view_their_own_reviews(): void
     {
         $response = $this->actingAs($this->user, 'sanctum')
             ->getJson('/api/v1/reviews/mine');
@@ -118,12 +153,12 @@ class ReviewApiTest extends TestCase
             ->assertJsonCount(1, 'data');
     }
 
-    /** @test */
-    public function user_can_update_own_pending_review(): void
+    public function test_user_can_update_own_pending_review(): void
     {
         $pendingReview = Review::create([
             'user_id'    => $this->user->id,
             'product_id' => $this->product->id,
+            'order_id'   => $this->orderFor($this->user)->id,
             'rating'     => 3,
             'body'       => 'Okay product.',
             'status'     => 'pending',
@@ -139,8 +174,7 @@ class ReviewApiTest extends TestCase
             ->assertJsonPath('data.rating', 4);
     }
 
-    /** @test */
-    public function user_cannot_update_approved_review(): void
+    public function test_user_cannot_update_approved_review(): void
     {
         $response = $this->actingAs($this->user, 'sanctum')
             ->putJson("/api/v1/reviews/{$this->review->uuid}", [
@@ -150,14 +184,14 @@ class ReviewApiTest extends TestCase
         $response->assertStatus(400);
     }
 
-    /** @test */
-    public function user_cannot_update_others_review(): void
+    public function test_user_cannot_update_others_review(): void
     {
         $otherUser = User::factory()->create(['email' => 'other@example.com', 'status' => 'active']);
 
         $pendingReview = Review::create([
             'user_id'    => $this->user->id,
             'product_id' => $this->product->id,
+            'order_id'   => $this->orderFor($this->user)->id,
             'rating'     => 3,
             'body'       => 'Okay.',
             'status'     => 'pending',
@@ -171,12 +205,12 @@ class ReviewApiTest extends TestCase
         $response->assertStatus(403);
     }
 
-    /** @test */
-    public function user_can_delete_own_review(): void
+    public function test_user_can_delete_own_review(): void
     {
         $ownReview = Review::create([
             'user_id'    => $this->user->id,
             'product_id' => $this->product->id,
+            'order_id'   => $this->orderFor($this->user)->id,
             'rating'     => 3,
             'body'       => 'Temporary review.',
             'status'     => 'pending',
@@ -189,8 +223,7 @@ class ReviewApiTest extends TestCase
         $this->assertSoftDeleted($ownReview);
     }
 
-    /** @test */
-    public function user_can_mark_review_helpful(): void
+    public function test_user_can_mark_review_helpful(): void
     {
         $response = $this->actingAs($this->user, 'sanctum')
             ->postJson("/api/v1/reviews/{$this->review->uuid}/helpful");
@@ -200,8 +233,7 @@ class ReviewApiTest extends TestCase
             ->assertJsonPath('data.count', 1);
     }
 
-    /** @test */
-    public function user_can_unmark_review_helpful(): void
+    public function test_user_can_unmark_review_helpful(): void
     {
         // First mark as helpful
         $this->actingAs($this->user, 'sanctum')
@@ -216,8 +248,7 @@ class ReviewApiTest extends TestCase
             ->assertJsonPath('data.count', 0);
     }
 
-    /** @test */
-    public function vendor_can_respond_to_review(): void
+    public function test_vendor_can_respond_to_review(): void
     {
         $response = $this->actingAs($this->vendorUser, 'sanctum')
             ->postJson("/api/v1/vendor/reviews/{$this->review->uuid}/respond", [
@@ -228,8 +259,7 @@ class ReviewApiTest extends TestCase
             ->assertJsonPath('data.vendor_response', 'Thank you for your feedback!');
     }
 
-    /** @test */
-    public function non_vendor_cannot_respond_to_review(): void
+    public function test_non_vendor_cannot_respond_to_review(): void
     {
         $regularUser = User::factory()->create(['email' => 'regular@example.com', 'status' => 'active']);
 
@@ -241,8 +271,7 @@ class ReviewApiTest extends TestCase
         $response->assertStatus(403);
     }
 
-    /** @test */
-    public function vendor_can_list_reviews_for_their_products(): void
+    public function test_vendor_can_list_reviews_for_their_products(): void
     {
         $response = $this->actingAs($this->vendorUser, 'sanctum')
             ->getJson('/api/v1/vendor/reviews');
@@ -251,13 +280,13 @@ class ReviewApiTest extends TestCase
             ->assertJsonCount(1, 'data');
     }
 
-    /** @test */
-    public function review_stats_returns_correct_distribution(): void
+    public function test_review_stats_returns_correct_distribution(): void
     {
         // Add a few more reviews with different ratings
         Review::create([
             'user_id'    => $this->user->id,
             'product_id' => $this->product->id,
+            'order_id'   => $this->orderFor($this->user)->id,
             'rating'     => 5,
             'body'       => 'Excellent!',
             'status'     => 'approved',
@@ -265,10 +294,15 @@ class ReviewApiTest extends TestCase
         Review::create([
             'user_id'    => $this->user->id,
             'product_id' => $this->product->id,
+            'order_id'   => $this->orderFor($this->user)->id,
             'rating'     => 3,
             'body'       => 'Average.',
             'status'     => 'approved',
         ]);
+
+        // `total_reviews` is the denormalised column refreshed on approval, so mirror
+        // what moderation does after inserting reviews directly.
+        $this->product->recalculateRating();
 
         $response = $this->getJson("/api/v1/products/{$this->product->slug}/reviews/stats");
 
@@ -280,8 +314,7 @@ class ReviewApiTest extends TestCase
         $this->assertEquals(1, $stats['distribution']['3']['count']);
     }
 
-    /** @test */
-    public function unauthenticated_user_cannot_create_review(): void
+    public function test_unauthenticated_user_cannot_create_review(): void
     {
         $response = $this->postJson('/api/v1/reviews', [
             'product_uuid' => $this->product->uuid,

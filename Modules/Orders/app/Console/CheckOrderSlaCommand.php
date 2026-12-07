@@ -15,7 +15,7 @@ class CheckOrderSlaCommand extends Command
     {
         $result = $slaService->evaluate((bool) $this->option('auto-cancel'));
 
-        $this->info("SLA Check completed: {$result['flagged_count']} flagged, {$result['auto_cancelled_count']} auto-cancelled.");
+        $this->info("SLA Check completed: {$result['flagged_count']} flagged, {$result['notified_count']} notifications sent, {$result['auto_cancelled_count']} auto-cancelled.");
 
         return self::SUCCESS;
     }

@@ -55,7 +55,7 @@ class OrderController
     {
         $orders = $this->orderService->getVendorOrders(
             $this->vendor($request)->id,
-            $request->only(['status', 'sla_breached', 'search', 'from', 'to', 'per_page'])
+            $request->only(['status', 'sla_breached', 'at_risk', 'search', 'from', 'to', 'per_page'])
         );
 
         return $this->paginatedResponse(OrderResource::collection($orders), 'Shop orders fetched successfully.');

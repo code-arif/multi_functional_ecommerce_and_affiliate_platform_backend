@@ -38,7 +38,7 @@ class OrderController
     public function index(Request $request): JsonResponse
     {
         $orders = $this->orderService->getAdminOrders(
-            $request->only(['status', 'payment_status', 'vendor_id', 'sla_breached', 'search', 'from', 'to', 'per_page'])
+            $request->only(['status', 'payment_status', 'vendor_id', 'sla_breached', 'at_risk', 'search', 'from', 'to', 'per_page'])
         );
 
         return $this->paginatedResponse(OrderResource::collection($orders), 'Orders fetched successfully.');
