@@ -1,5 +1,6 @@
 <?php
 
+use Modules\Auth\Http\Middleware\TwoFactorMiddleware;
 use Modules\Core\Http\Middleware\AdminMiddleware;
 use Modules\Core\Http\Middleware\VendorAuthMiddleware;
 use Modules\Core\Http\Middleware\VendorMiddleware;
@@ -68,6 +69,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'role' => RoleMiddleware::class,
             'permission' => PermissionMiddleware::class,
             'banned' => BannedUserMiddleware::class,
+            'twofactor' => TwoFactorMiddleware::class,
             'throttle' => ThrottleRequests::class,
             'verified' => EnsureEmailIsVerified::class,
         ]);

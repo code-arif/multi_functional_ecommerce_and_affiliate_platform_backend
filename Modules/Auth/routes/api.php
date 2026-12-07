@@ -10,6 +10,7 @@ use Modules\Auth\Http\Controllers\OtpController;
 use Modules\Auth\Http\Controllers\PasswordResetController;
 use Modules\Auth\Http\Controllers\EmailVerificationController;
 use Modules\Auth\Http\Controllers\DeviceController;
+use Modules\Auth\Http\Controllers\TwoFactorController;
 
 /*
 |--------------------------------------------------------------------------
@@ -74,6 +75,14 @@ Route::group(['prefix' => 'v1'], function () {
         Route::delete('auth/devices',             [DeviceController::class, 'revokeAll']);
         Route::post('auth/devices/{device}/trust', [DeviceController::class, 'trust']);
         Route::delete('auth/devices/{device}',    [DeviceController::class, 'destroy']);
+
+        // Two-factor: enrol, confirm, and the step-up challenge the money routes ask for
+        Route::get('auth/2fa/status',     [TwoFactorController::class, 'status']);
+        Route::post('auth/2fa/enrol',     [TwoFactorController::class, 'enrol']);
+        // A code is worth guessing: five wrong ones a minute, then wait.
+        Route::post('auth/2fa/confirm',   [TwoFactorController::class, 'confirm'])->middleware('throttle:two-factor');
+        Route::post('auth/2fa/challenge', [TwoFactorController::class, 'challenge'])->middleware('throttle:two-factor');
+        Route::delete('auth/2fa',         [TwoFactorController::class, 'disable']);
 
         // Addresses
         Route::apiResource('addresses', AddressController::class);

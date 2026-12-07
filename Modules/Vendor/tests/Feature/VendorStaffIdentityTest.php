@@ -348,4 +348,23 @@ class VendorStaffIdentityTest extends TestCase
             $this->assertNotContains($ownerOnly, $catalog);
         }
     }
+
+    public function test_the_profile_endpoint_returns_the_grants_the_panel_builds_its_menu_from(): void
+    {
+        [$owner, $vendor] = $this->shop();
+        $staff = $this->staff($vendor, ['products.view', 'inventory.manage']);
+
+        $this->actingAs($staff, 'sanctum')
+            ->getJson('/api/v1/auth/me')
+            ->assertOk()
+            ->assertJsonPath('data.is_vendor_owner', false)
+            ->assertJsonPath('data.vendor_permissions', ['products.view', 'inventory.manage']);
+
+        // The owner is not enumerated: `*` means every gated module.
+        $this->actingAs($owner, 'sanctum')
+            ->getJson('/api/v1/auth/me')
+            ->assertOk()
+            ->assertJsonPath('data.is_vendor_owner', true)
+            ->assertJsonPath('data.vendor_permissions', ['*']);
+    }
 }

@@ -69,8 +69,10 @@ Route::middleware(['auth:sanctum', 'admin', 'banned'])
         Route::get('payments/transactions', [AdminPaymentGatewayController::class, 'transactions'])
             ->middleware('permission:payments.view');
 
+        // Money out of the business: permission first, then a 2FA step-up for
+        // accounts that have it on.
         Route::post('payments/{payment}/refund', [AdminRefundController::class, 'refund'])
-            ->middleware('permission:payments.refund');
+            ->middleware(['permission:payments.refund', 'twofactor']);
 
         Route::get('orders/{order}/payments', [AdminRefundController::class, 'orderPayment'])
             ->middleware('permission:payments.view');

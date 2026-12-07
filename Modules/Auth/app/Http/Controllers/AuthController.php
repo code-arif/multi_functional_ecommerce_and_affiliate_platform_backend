@@ -10,6 +10,7 @@ use Modules\Auth\Http\Requests\VendorRegisterRequest;
 use Modules\Auth\Services\AuthService;
 use Modules\Auth\Transformers\UserResource;
 use Modules\Core\Traits\ApiResponse;
+use Modules\Vendor\Services\VendorContextService;
 use Modules\Vendor\Transformers\VendorResource;
 
 class AuthController
@@ -112,7 +113,16 @@ class AuthController
     public function me(Request $request): JsonResponse
     {
         $user = $request->user()->load('roles', 'defaultAddress', 'vendor');
-        return $this->successResponse(new UserResource($user));
+        $payload = (new UserResource($user))->resolve();
+
+        // The vendor panel decides what to mount from these, so a token issued
+        // before a grant changed still renders the right menu after a refresh.
+        if ($context = app(VendorContextService::class)->forUser($user)) {
+            $payload['vendor_permissions'] = $context->permissions();
+            $payload['is_vendor_owner'] = $context->isOwner();
+        }
+
+        return $this->successResponse($payload);
     }
 
     // Update the authenticated user's profile

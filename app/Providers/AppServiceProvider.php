@@ -42,6 +42,14 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perMinute(10)->by($request->ip());
         });
 
+        // Two-factor codes: 5 tries a minute per account. A six-digit code must not
+        // be brute-forceable by someone holding a stolen session.
+        RateLimiter::for('two-factor', function (Request $request) {
+            return Limit::perMinute(5)->by(
+                ($request->user()?->id ?: $request->ip()) . '|twofactor'
+            );
+        });
+
         // Checkout: 5 per minute per user/IP
         RateLimiter::for('checkout', function (Request $request) {
             return Limit::perMinute(5)->by(
