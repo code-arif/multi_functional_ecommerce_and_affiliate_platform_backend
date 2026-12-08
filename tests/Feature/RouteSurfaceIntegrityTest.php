@@ -99,7 +99,7 @@ it('keeps the audited route surface at 580 application routes', function () {
         ->count();
 
     expect($routes)->toBe(
-        593,
+        595,
         'The registered route surface changed. If this addition or removal is intended, bump the '
         .'expected count here and update docs/ROUTE_SURFACE_AUDIT.md in the same commit.'
     );
@@ -111,7 +111,7 @@ it('keeps the audited api route surface at 553 routes', function () {
         ->count();
 
     expect($routes)->toBe(
-        566,
+        568,
         'The /api surface changed. If this is intended, bump the expected count here and update '
         .'docs/ROUTE_SURFACE_AUDIT.md in the same commit.'
     );

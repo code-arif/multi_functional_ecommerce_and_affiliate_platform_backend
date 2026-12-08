@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 
+use Modules\Auth\Http\Controllers\AccountPrivacyController;
 use Modules\Auth\Http\Controllers\AuthController;
 use Modules\Auth\Http\Controllers\AdminPassLessAuthController;
 use Modules\Auth\Http\Controllers\VendorPassLessAuthController;
@@ -61,6 +62,10 @@ Route::group(['prefix' => 'v1'], function () {
         Route::get('auth/me',              [AuthController::class, 'me']); // DONE: Get authenticated user profile
         Route::put('auth/profile',         [AuthController::class, 'updateProfile']);
         Route::post('auth/avatar',         [AuthController::class, 'updateAvatar']);
+
+        // P7 privacy: export everything we hold, or erase the account
+        Route::get('auth/data-export', [AccountPrivacyController::class, 'export']);
+        Route::delete('auth/account',  [AccountPrivacyController::class, 'destroy']);
 
         // Email Verification
         Route::post('auth/email/verify/send', [EmailVerificationController::class, 'sendVerification']);
