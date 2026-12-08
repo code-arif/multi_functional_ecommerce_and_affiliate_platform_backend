@@ -18,6 +18,7 @@ class FlashSaleReservation extends Model
     protected $fillable = [
         'flash_sale_item_id',
         'user_id',
+        'cart_item_id',
         'quantity',
         'status',
         'order_id',

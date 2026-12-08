@@ -27,6 +27,7 @@ use Modules\Product\Models\Product;
 use Modules\Product\Models\ProductVariant;
 use Modules\Promotions\Models\Coupon;
 use Modules\Promotions\Models\CouponUsage;
+use Modules\Promotions\Services\FlashSaleService;
 use Modules\Shipping\Services\ShippingService;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -39,7 +40,8 @@ class CheckoutService
         private ShippingService $shippingService,
         private WarehouseAllocationService $warehouseAllocationService,
         private WarehouseStockService $warehouseStockService,
-        private TaxCalculator $taxCalculator
+        private TaxCalculator $taxCalculator,
+        private FlashSaleService $flashSales
     ) {}
 
     /**
@@ -283,6 +285,14 @@ class CheckoutService
 
             if ($lockedCart->items->isEmpty()) {
                 abort(400, 'Your cart is empty.');
+            }
+
+            // P6: the flash-sale pool is the second stock gate. A line can only
+            // check out with the units its pool claim actually covers.
+            try {
+                $this->flashSales->assertCheckoutPools($lockedCart, $user->id);
+            } catch (\Modules\Promotions\Exceptions\FlashSaleException $e) {
+                abort(422, $e->getMessage());
             }
 
             $shippingAddress = $this->resolveAddress($data, $user);
@@ -611,6 +621,9 @@ class CheckoutService
                     'discount_amount' => $couponDiscount,
                 ]);
             }
+
+            // Cart holds become order holds before the cart is emptied.
+            $this->flashSales->consumeForCart($lockedCart, $orders);
 
             $lockedCart->items()->delete();
             $lockedCart->update([

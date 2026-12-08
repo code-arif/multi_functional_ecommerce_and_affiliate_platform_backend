@@ -52,6 +52,10 @@ return [
         'guest_expiry_days' => 7,
         'user_expiry_days'  => 30,
         'max_quantity'      => 100,
+
+        // P6: how long a cart line may hold flash-sale pool units before the
+        // abandoned-cart sweep returns them to the pool.
+        'flash_reservation_minutes' => (int) env('CART_FLASH_RESERVATION_MINUTES', 60),
     ],
 
     /*

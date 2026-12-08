@@ -10,10 +10,16 @@ use Modules\Cart\Models\Cart;
 use Modules\Cart\Models\CartItem;
 use Modules\Product\Models\Product;
 use Modules\Product\Models\ProductVariant;
+use Modules\Promotions\Exceptions\FlashSaleException;
 use Modules\Promotions\Models\Coupon;
+use Modules\Promotions\Services\FlashSaleService;
 
 class CartService
 {
+    public function __construct(private FlashSaleService $flashSales)
+    {
+    }
+
     public function loadCartRelations(Cart $cart): Cart
     {
         return $cart->load([
@@ -110,6 +116,10 @@ class CartService
                 ]);
             }
 
+            // P6: a cart line that hits a flash-sale pool claims its units now,
+            // so the pool — not just warehouse stock — bounds the order.
+            $this->syncFlashReservation($savedItem, $newQty, $cart->user_id);
+
             $this->touchAndRecalculate($cart);
 
             return $savedItem;
@@ -126,6 +136,7 @@ class CartService
 
         if ($quantity <= 0) {
             $cart = $item->cart;
+            $this->flashSales->releaseForCartItem($item);
             $item->delete();
             $this->touchAndRecalculate($cart);
             CartUpdated::dispatch($cart);
@@ -152,6 +163,8 @@ class CartService
                 'total_price' => round($unitPrice * $quantity, 2),
             ]);
 
+            $this->syncFlashReservation($lockedItem->fresh(), $quantity, $lockedItem->cart?->user_id);
+
             $this->touchAndRecalculate($lockedItem->cart);
 
             return $lockedItem->fresh();
@@ -165,6 +178,7 @@ class CartService
     public function removeItem(CartItem $item): Cart
     {
         $cart = $item->cart;
+        $this->flashSales->releaseForCartItem($item);
         $item->delete();
         $this->touchAndRecalculate($cart);
         CartUpdated::dispatch($cart);
@@ -174,6 +188,7 @@ class CartService
 
     public function clearCart(Cart $cart): Cart
     {
+        $this->flashSales->releaseForCart($cart);
         $cart->items()->delete();
         $cart->update([
             'coupon_id'        => null,
@@ -444,6 +459,16 @@ class CartService
                     $warnings[] = "Price updated for {$product->name}.";
                 }
 
+                // P6: a line can only leave the cart with what its pool hold covers.
+                try {
+                    $this->flashSales->syncCartLine($item, $newQty, $cart->user_id);
+                } catch (FlashSaleException $e) {
+                    $held = $this->flashSales->reservationForCartItem($item);
+                    $newQty = $held ? (int) $held->quantity : 0;
+                    $valid = false;
+                    $warnings[] = $e->getMessage();
+                }
+
                 if ($priceChanged || $newQty !== (int) $item->quantity) {
                     $item->update([
                         'quantity'    => $newQty,
@@ -461,6 +486,20 @@ class CartService
             'warnings' => $warnings,
             'cart'     => $this->loadCartRelations($cart->fresh()),
         ];
+    }
+
+    /**
+     * Align the cart line's flash-sale reservation with its quantity.
+     *
+     * @throws \Symfony\Component\HttpKernel\Exception\HttpException 422 when the pool cannot cover it
+     */
+    private function syncFlashReservation(CartItem $item, int $quantity, ?int $userId): void
+    {
+        try {
+            $this->flashSales->syncCartLine($item, $quantity, $userId);
+        } catch (FlashSaleException $e) {
+            abort(422, $e->getMessage());
+        }
     }
 
     private function assertStockAvailable(Product $product, ?ProductVariant $variant, int $quantity): void

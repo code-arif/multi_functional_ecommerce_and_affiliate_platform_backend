@@ -6,6 +6,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Cart\Models\Cart;
 use Modules\Core\Services\Cache\CacheService;
 use Modules\Product\Models\Product;
+use Modules\Promotions\Services\FlashSaleService;
 
 uses(RefreshDatabase::class);
 
@@ -20,7 +21,7 @@ it('clean expired carts job removes only expired guest carts', function () {
         'expires_at' => now()->addHour(),
     ]);
 
-    (new CleanExpiredCarts)->handle();
+    (new CleanExpiredCarts)->handle(app(FlashSaleService::class));
 
     $this->assertDatabaseMissing('carts', ['id' => $expired->id]);
     $this->assertDatabaseHas('carts', ['id' => $live->id]);

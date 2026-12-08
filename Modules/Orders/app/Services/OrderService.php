@@ -19,6 +19,7 @@ use Modules\Orders\Models\Order;
 use Modules\Orders\Models\OrderItem;
 use Modules\Orders\Models\OrderPackage;
 use Modules\Orders\Models\OrderStatusHistory;
+use Modules\Promotions\Services\FlashSaleService;
 
 class OrderService
 {
@@ -219,6 +220,8 @@ class OrderService
 
         if ($to === OrderStatus::Cancelled) {
             $this->restoreStock($order, $actor, $note);
+            // P6: the units this order took from a flash-sale pool go back too.
+            app(FlashSaleService::class)->releaseForOrder($order);
         }
 
         $order->update($updates);
@@ -550,7 +553,12 @@ class OrderService
 
     public function refundOrder(Order $order, ?string $note = null, ?User $actor = null): Order
     {
-        return $this->updateStatus($order, OrderStatus::Refunded->value, $note, $actor, 'admin');
+        $refunded = $this->updateStatus($order, OrderStatus::Refunded->value, $note, $actor, 'admin');
+
+        // P6: a refund puts the flash-sale units back on the shelf.
+        app(FlashSaleService::class)->releaseForOrder($refunded);
+
+        return $refunded;
     }
 
     public function markPaid(Order $order, ?User $actor = null): Order

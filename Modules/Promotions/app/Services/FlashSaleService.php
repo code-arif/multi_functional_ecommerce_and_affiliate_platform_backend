@@ -4,6 +4,9 @@ namespace Modules\Promotions\Services;
 
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Modules\Cart\Models\Cart;
+use Modules\Cart\Models\CartItem;
+use Modules\Orders\Models\Order;
 use Modules\Product\Models\Product;
 use Modules\Promotions\Exceptions\FlashSaleException;
 use Modules\Promotions\Models\FlashSaleItem;
@@ -16,8 +19,9 @@ use Modules\Promotions\Models\Promotion;
  * `reserve()` is the oversell barrier: the quantity is claimed by a single
  * conditional UPDATE (`sold_count + qty <= stock_pool`) so two concurrent
  * requests can never both take the last unit, whichever process wins the row
- * lock. A reservation row then tracks the claim for per-user limits and for
- * `release()`/`consume()`.
+ * lock. A reservation row then tracks the claim for per-user limits, cart
+ * lifecycle (release on remove/abandon) and orders (consume at checkout,
+ * release on cancel/refund).
  */
 class FlashSaleService
 {
@@ -122,8 +126,13 @@ class FlashSaleService
      *
      * @throws FlashSaleException when the pool or the per-user limit is exhausted
      */
-    public function reserve(FlashSaleItem $item, int $quantity, ?int $userId = null, ?int $ttlMinutes = null): FlashSaleReservation
-    {
+    public function reserve(
+        FlashSaleItem $item,
+        int $quantity,
+        ?int $userId = null,
+        ?int $ttlMinutes = null,
+        ?int $cartItemId = null,
+    ): FlashSaleReservation {
         if ($quantity < 1) {
             throw new \InvalidArgumentException('A flash-sale reservation needs at least one unit.');
         }
@@ -137,7 +146,7 @@ class FlashSaleService
             throw FlashSaleException::poolExhausted($quantity, 0);
         }
 
-        return DB::transaction(function () use ($item, $quantity, $userId, $ttlMinutes) {
+        return DB::transaction(function () use ($item, $quantity, $userId, $ttlMinutes, $cartItemId) {
             if ($userId && $item->per_user_limit) {
                 $held = (int) FlashSaleReservation::query()
                     ->where('flash_sale_item_id', $item->id)
@@ -150,29 +159,37 @@ class FlashSaleService
                 }
             }
 
-            // The oversell barrier: one statement, conditional on the pool.
-            $claimed = DB::table('flash_sale_items')
-                ->where('id', $item->id)
-                ->whereRaw('sold_count + ? <= stock_pool', [$quantity])
-                ->update(['sold_count' => DB::raw('sold_count + ' . (int) $quantity)]);
+            $this->claim($item, $quantity);
 
-            if ($claimed === 0) {
-                $item->refresh();
-                throw FlashSaleException::poolExhausted($quantity, $item->remaining);
-            }
-
-            $reservation = FlashSaleReservation::create([
+            return FlashSaleReservation::create([
                 'flash_sale_item_id' => $item->id,
                 'user_id' => $userId,
+                'cart_item_id' => $cartItemId,
                 'quantity' => $quantity,
                 'status' => FlashSaleReservation::STATUS_RESERVED,
                 'expires_at' => $ttlMinutes ? now()->addMinutes($ttlMinutes) : null,
             ]);
-
-            $item->refresh();
-
-            return $reservation;
         });
+    }
+
+    /**
+     * The oversell barrier: one conditional statement per claim.
+     *
+     * @throws FlashSaleException
+     */
+    private function claim(FlashSaleItem $item, int $quantity): void
+    {
+        $claimed = DB::table('flash_sale_items')
+            ->where('id', $item->id)
+            ->whereRaw('sold_count + ? <= stock_pool', [$quantity])
+            ->update(['sold_count' => DB::raw('sold_count + ' . (int) $quantity)]);
+
+        if ($claimed === 0) {
+            $item->refresh();
+            throw FlashSaleException::poolExhausted($quantity, $item->remaining);
+        }
+
+        $item->refresh();
     }
 
     /**
@@ -185,12 +202,7 @@ class FlashSaleService
                 return $reservation;
             }
 
-            $quantity = (int) $reservation->quantity;
-
-            DB::table('flash_sale_items')
-                ->where('id', $reservation->flash_sale_item_id)
-                ->update(['sold_count' => DB::raw('CASE WHEN sold_count >= ' . $quantity
-                    . ' THEN sold_count - ' . $quantity . ' ELSE 0 END')]);
+            $this->giveBack($reservation->flash_sale_item_id, (int) $reservation->quantity);
 
             $reservation->update(['status' => FlashSaleReservation::STATUS_RELEASED]);
 
@@ -213,7 +225,7 @@ class FlashSaleService
     }
 
     /**
-     * Active pool for a product, if any (the checkout hook reads this).
+     * Active pool for a product, if any.
      */
     public function poolForProduct(Product $product, ?int $variantId = null): ?FlashSaleItem
     {
@@ -224,5 +236,233 @@ class FlashSaleService
             ->whereHas('promotion', fn ($q) => $q->active())
             ->orderByDesc('id')
             ->first();
+    }
+
+    // ─── Cart lifecycle ──────────────────────────────────────────
+
+    public function reservationForCartItem(CartItem $item): ?FlashSaleReservation
+    {
+        return FlashSaleReservation::query()
+            ->where('cart_item_id', $item->id)
+            ->holding()
+            ->orderByDesc('id')
+            ->first();
+    }
+
+    /**
+     * Make the reservation held for a cart line match its quantity.
+     *
+     * Called on add/update and again at checkout, so the pool is authoritative
+     * even when a cart row was written by something other than the cart API.
+     *
+     * @throws FlashSaleException
+     */
+    public function syncCartLine(CartItem $item, int $quantity, ?int $userId = null): ?FlashSaleReservation
+    {
+        $item->loadMissing(['product', 'variant']);
+
+        if (! $item->product) {
+            return null;
+        }
+
+        $pool = $this->poolForProduct($item->product, $item->variant_id);
+        $held = $this->reservationForCartItem($item);
+
+        // No live pool (sale ended or never applied): holding units is wrong.
+        if (! $pool) {
+            if ($held) {
+                $this->release($held);
+            }
+
+            return null;
+        }
+
+        if ($quantity <= 0) {
+            if ($held) {
+                $this->release($held);
+            }
+
+            return null;
+        }
+
+        return DB::transaction(function () use ($pool, $held, $quantity, $userId, $item) {
+            if (! $held) {
+                return $this->reserve($pool, $quantity, $userId, $this->ttlMinutes(), $item->id);
+            }
+
+            $heldQty = (int) $held->quantity;
+
+            if ($quantity > $heldQty) {
+                $extra = $quantity - $heldQty;
+
+                if ($userId && $held->flash_sale_item_id && $pool->per_user_limit) {
+                    $total = (int) FlashSaleReservation::query()
+                        ->where('flash_sale_item_id', $pool->id)
+                        ->where('user_id', $userId)
+                        ->holding()
+                        ->sum('quantity');
+
+                    if ($total + $extra > $pool->per_user_limit) {
+                        throw FlashSaleException::userLimitReached($pool->per_user_limit);
+                    }
+                }
+
+                $this->claim($pool->fresh(), $extra);
+            } elseif ($quantity < $heldQty) {
+                $this->giveBack($held->flash_sale_item_id, $heldQty - $quantity);
+            }
+
+            $held->update([
+                'quantity' => $quantity,
+                'expires_at' => $this->expiry(),
+            ]);
+
+            return $held->refresh();
+        });
+    }
+
+    /**
+     * Release whatever a cart line is holding (remove / quantity zero).
+     */
+    public function releaseForCartItem(CartItem $item): void
+    {
+        if ($held = $this->reservationForCartItem($item)) {
+            $this->release($held);
+        }
+    }
+
+    /**
+     * Release every reservation held by a cart (cleared / merged away).
+     */
+    public function releaseForCart(Cart $cart): int
+    {
+        $reservations = FlashSaleReservation::query()
+            ->whereIn('cart_item_id', $cart->items()->select('id'))
+            ->holding()
+            ->get();
+
+        $reservations->each(fn (FlashSaleReservation $reservation) => $this->release($reservation));
+
+        return $reservations->count();
+    }
+
+    /**
+     * Release reservations for carts that are about to be deleted.
+     *
+     * @param  array<int, int>  $cartIds
+     */
+    public function releaseForCarts(array $cartIds): int
+    {
+        if (empty($cartIds)) {
+            return 0;
+        }
+
+        $reservations = FlashSaleReservation::query()
+            ->whereIn('cart_item_id', CartItem::query()->whereIn('cart_id', $cartIds)->select('id'))
+            ->holding()
+            ->get();
+
+        $reservations->each(fn (FlashSaleReservation $reservation) => $this->release($reservation));
+
+        return $reservations->count();
+    }
+
+    /**
+     * Abandoned-cart sweep: reservations whose hold expired are given back.
+     */
+    public function releaseExpiredReservations(): int
+    {
+        $reservations = FlashSaleReservation::query()
+            ->where('status', FlashSaleReservation::STATUS_RESERVED)
+            ->whereNotNull('expires_at')
+            ->where('expires_at', '<=', now())
+            ->get();
+
+        $reservations->each(fn (FlashSaleReservation $reservation) => $this->release($reservation));
+
+        return $reservations->count();
+    }
+
+    // ─── Checkout & orders ───────────────────────────────────────
+
+    /**
+     * Checkout gate: no cart line may leave with more units than its pool
+     * claim covers. Tops up when the pool still has stock, refuses otherwise.
+     *
+     * @throws FlashSaleException
+     */
+    public function assertCheckoutPools(Cart $cart, ?int $userId = null): void
+    {
+        foreach ($cart->items as $item) {
+            $this->syncCartLine($item, (int) $item->quantity, $userId);
+        }
+    }
+
+    /**
+     * Turn cart holds into order holds once the order exists.
+     *
+     * @param  array<int, Order>  $orders
+     */
+    public function consumeForCart(Cart $cart, array $orders): int
+    {
+        $cartItemIds = $cart->items()->pluck('id');
+
+        $reservations = FlashSaleReservation::query()
+            ->whereIn('cart_item_id', $cartItemIds)
+            ->holding()
+            ->get();
+
+        $consumed = 0;
+
+        foreach ($reservations as $reservation) {
+            $cartItem = CartItem::find($reservation->cart_item_id);
+
+            $order = collect($orders)->first(fn (Order $candidate) => $candidate->items
+                ->contains(fn ($line) => $line->product_id === $cartItem?->product_id));
+
+            $this->consume($reservation, $order?->id ?? $orders[0]->id ?? 0);
+            $consumed++;
+        }
+
+        return $consumed;
+    }
+
+    /**
+     * Cancellation/refund: return the units the order took from its pools.
+     */
+    public function releaseForOrder(Order $order): int
+    {
+        $reservations = FlashSaleReservation::query()
+            ->where('order_id', $order->id)
+            ->where('status', FlashSaleReservation::STATUS_CONSUMED)
+            ->get();
+
+        $reservations->each(fn (FlashSaleReservation $reservation) => $this->release($reservation));
+
+        return $reservations->count();
+    }
+
+    // ─── Internals ───────────────────────────────────────────────
+
+    private function giveBack(int $flashSaleItemId, int $quantity): void
+    {
+        if ($quantity <= 0) {
+            return;
+        }
+
+        DB::table('flash_sale_items')
+            ->where('id', $flashSaleItemId)
+            ->update(['sold_count' => DB::raw('CASE WHEN sold_count >= ' . (int) $quantity
+                . ' THEN sold_count - ' . (int) $quantity . ' ELSE 0 END')]);
+    }
+
+    private function ttlMinutes(): int
+    {
+        return max(1, (int) config('ecommerce.cart.flash_reservation_minutes', 60));
+    }
+
+    private function expiry(): \Illuminate\Support\Carbon
+    {
+        return now()->addMinutes($this->ttlMinutes());
     }
 }
