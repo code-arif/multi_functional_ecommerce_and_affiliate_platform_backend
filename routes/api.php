@@ -75,10 +75,6 @@ Route::group([], base_path('Modules/Orders/routes/api.php'));
 Route::group([], base_path('Modules/RBAC/routes/api.php'));
 Route::group([], base_path('Modules/Vendor/routes/api.php'));
 
-// Health check (versioned; /up remains the unversioned liveness probe)
-Route::get('v1/health', fn () => response()->json([
-    'status' => 'ok',
-    'message' => 'API is healthy and running.',
-    'version' => 'v1',
-    'time' => now()->toDateTimeString(),
-]));
+// Health/liveness + readiness now live in the Core module
+// (GET /api/v1/health, GET /api/v1/health/ready); /up stays the unversioned
+// framework probe.

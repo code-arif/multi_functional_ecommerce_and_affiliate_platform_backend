@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use Modules\Core\Http\Controllers\ActivityLogController;
 use Modules\Core\Http\Controllers\CoreController;
 use Modules\Core\Http\Controllers\CurrencyController;
+use Modules\Core\Http\Controllers\HealthController;
 use Modules\Core\Http\Controllers\LanguageController;
 use Modules\Core\Http\Controllers\LocationController;
 use Modules\Core\Http\Controllers\MediaController;
@@ -33,6 +34,10 @@ Route::get('languages', [LanguageController::class, 'index']);
 
 // App info
 Route::get('info', [CoreController::class, 'info']);
+
+// P7: probe endpoints for the load balancer and monitoring
+Route::get('health', [HealthController::class, 'live']);
+Route::get('health/ready', [HealthController::class, 'ready']);
 
 // ─── Authenticated Routes ──────────────────────────────────────────
 

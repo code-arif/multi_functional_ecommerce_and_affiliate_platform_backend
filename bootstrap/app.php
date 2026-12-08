@@ -12,6 +12,7 @@ use App\Exceptions\Handler as ApiExceptionHandler;
 use App\Http\Middleware\BannedUserMiddleware;
 use App\Http\Middleware\ForceJsonResponse;
 use App\Http\Middleware\MaintenanceModeMiddleware;
+use App\Http\Middleware\RequestId;
 use App\Http\Middleware\SanitizeInput;
 use App\Http\Middleware\SecurityHeaders;
 use App\Jobs\CleanExpiredCarts;
@@ -40,6 +41,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware) {
 
         // Global Middleware (every request)
+        // Correlation id first: everything logged after it can be tied to one request.
+        $middleware->prepend(RequestId::class);
         $middleware->append(SecurityHeaders::class);
         $middleware->append(SanitizeInput::class);
 
