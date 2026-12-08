@@ -21,6 +21,7 @@ use Modules\Payments\Models\Refund;
 use Modules\Payments\Services\PaymentService;
 use Modules\Product\Models\Product;
 use Modules\Product\Models\ProductVariant;
+use Modules\Promotions\Services\FlashSaleService;
 use Modules\Shipping\Services\ShippingService;
 
 class ReturnService
@@ -452,6 +453,9 @@ class ReturnService
                 }
             }
 
+            // P6: only the units this RMA actually took back go to the pools again.
+            $this->releaseFlashSaleUnits($locked);
+
             $locked->update([
                 'status'          => ReturnRequest::STATUS_REFUNDED,
                 'refunded_amount' => $refundAmount,
@@ -489,6 +493,43 @@ class ReturnService
             ->when(! empty($filters['search']), fn ($q) => $q->where('rma_number', 'like', trim($filters['search']) . '%'))
             ->latest('id')
             ->paginate(min(max((int) ($filters['per_page'] ?? 20), 1), 100));
+    }
+
+    /**
+     * Give the flash-sale pool back only the units this RMA returned.
+     *
+     * Restockable units (or units an admin refunded before QC arrived) go back
+     * on sale; damaged and missing units were refunded but cannot be resold, so
+     * their flash-pool slots stay spent. Returns how many units went back.
+     */
+    private function releaseFlashSaleUnits(ReturnRequest $rma): int
+    {
+        if (! class_exists(FlashSaleService::class) || ! $rma->order) {
+            return 0;
+        }
+
+        $rma->loadMissing('items');
+
+        $quantitiesByOrderItem = [];
+
+        foreach ($rma->items as $returnItem) {
+            $quantity = match ($returnItem->qc_outcome) {
+                ReturnItem::QC_RESTOCKABLE => (int) $returnItem->restocked_quantity,
+                ReturnItem::QC_PENDING => (int) $returnItem->quantity,
+                default => 0,
+            };
+
+            if ($quantity > 0) {
+                $orderItemId = (int) $returnItem->order_item_id;
+                $quantitiesByOrderItem[$orderItemId] = ($quantitiesByOrderItem[$orderItemId] ?? 0) + $quantity;
+            }
+        }
+
+        if ($quantitiesByOrderItem === []) {
+            return 0;
+        }
+
+        return app(FlashSaleService::class)->releaseForOrderLines($rma->order, $quantitiesByOrderItem);
     }
 
     /**

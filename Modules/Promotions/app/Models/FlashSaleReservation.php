@@ -20,13 +20,16 @@ class FlashSaleReservation extends Model
         'user_id',
         'cart_item_id',
         'quantity',
+        'released_quantity',
         'status',
         'order_id',
+        'order_item_id',
         'expires_at',
     ];
 
     protected $casts = [
         'quantity' => 'integer',
+        'released_quantity' => 'integer',
         'expires_at' => 'datetime',
     ];
 
@@ -35,8 +38,29 @@ class FlashSaleReservation extends Model
         return $this->belongsTo(FlashSaleItem::class, 'flash_sale_item_id');
     }
 
+    public function orderItem()
+    {
+        return $this->belongsTo(\Modules\Orders\Models\OrderItem::class);
+    }
+
     public function scopeHolding($query)
     {
         return $query->whereIn('status', [self::STATUS_RESERVED, self::STATUS_CONSUMED]);
+    }
+
+    /**
+     * Units still held by this reservation (claimed but not yet given back).
+     */
+    public function outstandingQuantity(): int
+    {
+        return max(0, (int) $this->quantity - (int) $this->released_quantity);
+    }
+
+    /**
+     * Reservations that still hold units: some may have been partially returned.
+     */
+    public function scopeOutstanding($query)
+    {
+        return $query->holding()->whereColumn('released_quantity', '<', 'quantity');
     }
 }
