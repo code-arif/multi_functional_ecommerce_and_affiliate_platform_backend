@@ -230,4 +230,73 @@ return [
         'default_retention_days' => (int) env('LOG_RETENTION_DAYS', 14),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Alert Rules (P7)
+    |--------------------------------------------------------------------------
+    |
+    | `alerts:check` measures one number per rule from the running application
+    | and compares it with these thresholds: reaching `warning` is reported,
+    | reaching `critical` makes the command exit 1 so a cron supervisor or
+    | uptime monitor can page on it. `unit` only appears in the message. A rule
+    | with no `warning` is binary — readiness is either green or not.
+    |
+    */
+    'alerts' => [
+        'enabled'   => (bool) env('ALERT_RULES_ENABLED', true),
+        'recipient' => env('ALERT_EMAIL'),
+
+        // How long a rule stays quiet after it has been emailed once, so an
+        // hourly run does not send the same mail every hour.
+        'repeat_minutes' => (int) env('ALERT_REPEAT_MINUTES', 240),
+
+        // The directory `log_disk_mb` measures.
+        'log_path' => env('ALERT_LOG_PATH', storage_path('logs')),
+
+        'rules' => [
+            'readiness' => [
+                'label'    => 'Readiness',
+                'unit'     => 'failing dependency(s)',
+                'warning'  => null,
+                'critical' => 1,
+            ],
+            'queue_backlog' => [
+                'label'    => 'Queue backlog',
+                'unit'     => 'waiting job(s)',
+                'warning'  => (int) env('ALERT_QUEUE_BACKLOG_WARNING', 500),
+                'critical' => (int) env('ALERT_QUEUE_BACKLOG_CRITICAL', 2000),
+            ],
+            'failed_jobs_24h' => [
+                'label'    => 'Failed queue jobs (24h)',
+                'unit'     => 'failure(s)',
+                'warning'  => (int) env('ALERT_FAILED_JOBS_WARNING', 10),
+                'critical' => (int) env('ALERT_FAILED_JOBS_CRITICAL', 50),
+            ],
+            'failed_payments_24h' => [
+                'label'    => 'Failed payments (24h)',
+                'unit'     => 'payment(s)',
+                'warning'  => (int) env('ALERT_FAILED_PAYMENTS_WARNING', 10),
+                'critical' => (int) env('ALERT_FAILED_PAYMENTS_CRITICAL', 50),
+            ],
+            'sla_breaches_open' => [
+                'label'    => 'Open SLA breaches',
+                'unit'     => 'order(s)',
+                'warning'  => (int) env('ALERT_SLA_BREACHES_WARNING', 10),
+                'critical' => (int) env('ALERT_SLA_BREACHES_CRITICAL', 50),
+            ],
+            'refund_rate_7d' => [
+                'label'    => 'Refund rate (7d)',
+                'unit'     => '%',
+                'warning'  => (float) env('ALERT_REFUND_RATE_WARNING', 5),
+                'critical' => (float) env('ALERT_REFUND_RATE_CRITICAL', 15),
+            ],
+            'log_disk_mb' => [
+                'label'    => 'Log directory size',
+                'unit'     => 'MB',
+                'warning'  => (int) env('ALERT_LOG_DISK_WARNING_MB', 1024),
+                'critical' => (int) env('ALERT_LOG_DISK_CRITICAL_MB', 4096),
+            ],
+        ],
+    ],
+
 ];

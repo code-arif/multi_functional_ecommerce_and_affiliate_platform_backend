@@ -4,6 +4,7 @@ namespace Modules\Core\Providers;
 
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Gate;
+use Modules\Core\Console\CheckAlertsCommand;
 use Modules\Core\Console\PruneLogsCommand;
 use Modules\Core\Console\SnapshotMetricsCommand;
 use Modules\Core\Models\Setting;
@@ -33,6 +34,7 @@ class CoreServiceProvider extends ModuleServiceProvider
     protected array $commands = [
         SnapshotMetricsCommand::class,
         PruneLogsCommand::class,
+        CheckAlertsCommand::class,
     ];
 
     /**
@@ -75,5 +77,10 @@ class CoreServiceProvider extends ModuleServiceProvider
         // applied on a schedule. Idempotent: a file is picked only by the date in
         // its name, and the active file is never a candidate.
         $schedule->command('logs:prune')->dailyAt('02:30')->withoutOverlapping();
+
+        // P7: evaluate the alert rules every hour and exit non-zero on a
+        // critical, so whatever supervises the scheduler can react. `--notify`
+        // stays opt-in because it needs a verified mailbox (ALERT_EMAIL).
+        $schedule->command('alerts:check')->hourly()->withoutOverlapping();
     }
 }
