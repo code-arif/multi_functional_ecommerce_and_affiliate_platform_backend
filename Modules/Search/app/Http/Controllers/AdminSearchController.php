@@ -82,6 +82,7 @@ class AdminSearchController
         $indexExists = $available ? $this->elasticsearch->indexExists() : false;
 
         return $this->successResponse([
+            'driver'          => config('search.driver', 'database'),
             'available'       => $available,
             'index_exists'    => $indexExists,
             'index_name'      => config('search.index.products', 'products'),

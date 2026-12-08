@@ -64,6 +64,7 @@ Route::prefix('products')->middleware('throttle:api')->group(function () {
     // Route::get('{slug}/reviews/stats',  [ReviewController::class, 'stats']);
     // Route::get('{slug}/reviews',        [ReviewController::class, 'index']);
     Route::get('{slug}/related', [NewProductController::class, 'related']); // DONE: Related products for storefront PDP
+    Route::get('{slug}/recommendations', [NewProductController::class, 'recommendations']); // P6: also-bought + similar
     Route::get('{slug}', [NewProductController::class, 'show']); // DONE: Public single product details for storefront PDP
 });
 

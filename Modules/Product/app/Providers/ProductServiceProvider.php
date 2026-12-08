@@ -2,8 +2,9 @@
 
 namespace Modules\Product\Providers;
 
-use Nwidart\Modules\Support\ModuleServiceProvider;
 use Illuminate\Console\Scheduling\Schedule;
+use Modules\Product\Console\ComputeCooccurrenceCommand;
+use Nwidart\Modules\Support\ModuleServiceProvider;
 
 class ProductServiceProvider extends ModuleServiceProvider
 {
@@ -22,7 +23,9 @@ class ProductServiceProvider extends ModuleServiceProvider
      *
      * @var string[]
      */
-    // protected array $commands = [];
+    protected array $commands = [
+        ComputeCooccurrenceCommand::class,
+    ];
 
     /**
      * Provider classes to register.
@@ -36,11 +39,11 @@ class ProductServiceProvider extends ModuleServiceProvider
 
     /**
      * Define module schedules.
-     * 
-     * @param $schedule
      */
-    // protected function configureSchedules(Schedule $schedule): void
-    // {
-    //     $schedule->command('inspire')->hourly();
-    // }
+    protected function configureSchedules(Schedule $schedule): void
+    {
+        // Refresh "also bought" once a day, off-peak, so recommendations never
+        // read a half-written graph.
+        $schedule->command('search:cooccurrence')->dailyAt('03:10')->withoutOverlapping();
+    }
 }

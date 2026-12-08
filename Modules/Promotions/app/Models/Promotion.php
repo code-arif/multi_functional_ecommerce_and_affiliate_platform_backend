@@ -71,6 +71,14 @@ class Promotion extends Model
         return $this->hasMany(Coupon::class);
     }
 
+    /**
+     * Flash-sale stock pools (P6).
+     */
+    public function flashItems(): HasMany
+    {
+        return $this->hasMany(FlashSaleItem::class);
+    }
+
     // ─── Scopes ────────────────────────────────────────────────────
 
     public function scopeActive($query)

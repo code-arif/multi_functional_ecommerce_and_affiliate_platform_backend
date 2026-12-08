@@ -6,6 +6,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Modules\Core\Traits\ApiResponse;
 use Modules\Product\Services\ProductService;
+use Modules\Product\Services\RecommendationService;
 use Modules\Product\Transformers\ProductListResource;
 use Modules\Product\Transformers\ProductResource;
 
@@ -69,6 +70,22 @@ class NewProductController
         $products = $this->productService->getBestsellers(min((int) ($request->limit ?? 10), 50));
 
         return $this->successResponse(ProductListResource::collection($products));
+    }
+
+    /**
+     * GET /api/v1/products/{slug}/recommendations
+     * Public — also-bought (order co-occurrence) plus similar products.
+     */
+    public function recommendations(string $slug, Request $request, RecommendationService $recommendations): JsonResponse
+    {
+        $product = $this->productService->getBySlug($slug);
+        $limit = min((int) ($request->limit ?? 8), 24);
+        $result = $recommendations->forProduct($product, $limit);
+
+        return $this->successResponse([
+            'also_bought' => ProductListResource::collection($result['also_bought'])->resolve(),
+            'similar' => ProductListResource::collection($result['similar'])->resolve(),
+        ]);
     }
 
     public function related(string $slug, Request $request): JsonResponse

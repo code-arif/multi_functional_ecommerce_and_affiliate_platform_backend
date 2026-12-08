@@ -9,6 +9,7 @@ use Modules\Core\Http\Controllers\DashboardController as AdminDashboardControlle
 use Modules\Core\Http\Controllers\ReportController as AdminReportController;
 use Modules\Core\Http\Controllers\SettingController as AdminSettingController;
 use Modules\Promotions\Http\Controllers\AdminCouponController;
+use Modules\Promotions\Http\Controllers\AdminFlashSalePoolController;
 use Modules\Promotions\Http\Controllers\AdminPromotionController;
 use Modules\Reviews\Http\Controllers\AdminReviewController;
 use Modules\Support\Http\Controllers\ChatController;
@@ -70,6 +71,8 @@ Route::middleware(['auth:sanctum', 'admin', 'banned'])->prefix('admin')->group(f
             Route::post('earnings/mark-paid',          [AdminAffiliateController::class, 'markAsPaid'])->middleware('permission:affiliate.manage');
         });
         Route::get('promotions/{promotion}',        [AdminPromotionController::class, 'show'])->middleware('permission:promotions.view');
+        Route::get('promotions/{promotion}/flash-items',  [AdminFlashSalePoolController::class, 'index'])->middleware('permission:promotions.view');
+        Route::post('promotions/{promotion}/flash-items', [AdminFlashSalePoolController::class, 'store'])->middleware('permission:promotions.manage');
         Route::put('promotions/{promotion}',        [AdminPromotionController::class, 'update'])->middleware('permission:promotions.edit');
         Route::post('promotions/{promotion}/toggle', [AdminPromotionController::class, 'toggle'])->middleware('permission:promotions.manage');
         Route::delete('promotions/{promotion}',     [AdminPromotionController::class, 'destroy'])->middleware('permission:promotions.delete');
