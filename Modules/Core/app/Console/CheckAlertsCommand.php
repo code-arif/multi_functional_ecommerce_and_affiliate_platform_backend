@@ -3,6 +3,7 @@
 namespace Modules\Core\Console;
 
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Modules\Core\Services\AlertRuleService;
 use Throwable;
@@ -25,6 +26,11 @@ class CheckAlertsCommand extends Command
 
         $evaluation = $alerts->evaluate();
 
+        // A cron entry discards the exit code, so every firing rule also goes
+        // to the log: a log-based pager (or the operator reading storage/logs)
+        // then sees the alarm even when nobody emails it.
+        $this->record($evaluation);
+
         if ($this->option('json')) {
             $this->line((string) json_encode($evaluation, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
         } else {
@@ -42,6 +48,34 @@ class CheckAlertsCommand extends Command
         return $evaluation['status'] === AlertRuleService::CRITICAL
             ? self::FAILURE
             : self::SUCCESS;
+    }
+
+    /**
+     * @param  array<string, mixed>  $evaluation
+     */
+    private function record(array $evaluation): void
+    {
+        foreach ($evaluation['rules'] as $rule) {
+            if ($rule['ok']) {
+                continue;
+            }
+
+            $context = [
+                'rule' => $rule['key'],
+                'level' => $rule['level'],
+                'value' => $rule['value'],
+                'warning' => $rule['warning'],
+                'critical' => $rule['critical'],
+            ];
+
+            if ($rule['level'] === AlertRuleService::CRITICAL) {
+                Log::critical('[alerts] ' . $rule['message'], $context);
+
+                continue;
+            }
+
+            Log::warning('[alerts] ' . $rule['message'], $context);
+        }
     }
 
     /**

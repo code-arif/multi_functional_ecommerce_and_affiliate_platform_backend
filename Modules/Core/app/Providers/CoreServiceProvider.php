@@ -78,9 +78,20 @@ class CoreServiceProvider extends ModuleServiceProvider
         // its name, and the active file is never a candidate.
         $schedule->command('logs:prune')->dailyAt('02:30')->withoutOverlapping();
 
-        // P7: evaluate the alert rules every hour and exit non-zero on a
-        // critical, so whatever supervises the scheduler can react. `--notify`
-        // stays opt-in because it needs a verified mailbox (ALERT_EMAIL).
-        $schedule->command('alerts:check')->hourly()->withoutOverlapping();
+        // P7: a cron entry never sees the command's exit code, so the scheduled
+        // run has to deliver the alarm itself. With a mailbox configured it
+        // sends the firing rules (`--notify`, one mail per repeat window) and
+        // Laravel emails the run's output if it still fails; without one the
+        // run only writes the alarm to the log and the scheduler output.
+        $recipient = config('ecommerce.alerts.recipient');
+        $hasRecipient = is_string($recipient) && $recipient !== '';
+
+        $alerts = $schedule->command($hasRecipient ? 'alerts:check --notify' : 'alerts:check')
+            ->hourly()
+            ->withoutOverlapping();
+
+        if ($hasRecipient) {
+            $alerts->emailOutputOnFailure($recipient);
+        }
     }
 }

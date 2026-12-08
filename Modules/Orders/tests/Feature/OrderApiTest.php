@@ -105,11 +105,19 @@ it('customer can download order invoice', function () {
     $customer = makeCustomerUser();
     $order = makeOrderForTest($customer);
 
-    $this->actingAs($customer, 'sanctum')
+    $response = $this->actingAs($customer, 'sanctum')
         ->getJson('/api/v1/orders/' . $order->order_number . '/invoice')
         ->assertOk()
-        ->assertJsonPath('data.order_number', $order->order_number)
-        ->assertJsonPath('data.total_amount', (float) $order->total_amount);
+        ->assertJsonPath('data.order_number', $order->order_number);
+
+    // `assertJsonPath` compares with identity, so a factory total that lands on
+    // a whole number fails as 190 vs 190.0 at random. Compare as a delta.
+    $this->assertEqualsWithDelta(
+        (float) $order->total_amount,
+        (float) $response->json('data.total_amount'),
+        0.01,
+        'invoice total must match the order total',
+    );
 });
 
 // ─── Guest tracking ──────────────────────────────────────────────

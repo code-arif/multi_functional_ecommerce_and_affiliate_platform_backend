@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Modules\Core\Services\AlertRuleService;
 use Modules\Core\Services\HealthService;
@@ -324,6 +325,26 @@ it('sends one email per repeat window and re-arms after it', function () {
     $this->artisan('alerts:check', ['--notify' => true])
         ->expectsOutputToContain('Emailed 1 rule(s) to ops@example.com.')
         ->assertExitCode(1);
+});
+
+it('writes a firing critical to the log for a log-based pager', function () {
+    Log::spy();
+
+    $order = alertsOrder();
+    foreach (range(1, 50) as $ignored) {
+        alertsFailedPayment($order);
+    }
+
+    $this->artisan('alerts:check')->assertExitCode(1);
+
+    Log::shouldHaveReceived('critical')
+        ->withArgs(fn (string $message, array $context = []) => str_contains($message, 'Failed payments')
+            && $context['rule'] === 'failed_payments_24h'
+            && $context['level'] === 'critical')
+        ->once();
+
+    // A critical must not be downgraded by also logging it as a warning.
+    Log::shouldNotHaveReceived('warning');
 });
 
 it('refuses to notify without a recipient instead of pretending to', function () {
