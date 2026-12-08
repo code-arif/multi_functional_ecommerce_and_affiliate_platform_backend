@@ -77,6 +77,37 @@ function alertsFailedPayment(Order $order, int $ageDays = 0): Payment
     return $payment;
 }
 
+/**
+ * Write a backup manifest claiming it was written `$ageHours` ago, so the
+ * freshness rule has something to measure.
+ */
+function alertsBackup(string $dir, float $ageHours): string
+{
+    File::ensureDirectoryExists($dir);
+
+    $at = now()->subMinutes((int) round($ageHours * 60));
+    $path = $dir . '/backup-' . $at->format('Ymd-His') . '-' . uniqid() . '.json';
+
+    file_put_contents($path, json_encode([
+        'format' => 1,
+        'created_at' => $at->toIso8601String(),
+        'created_by' => 'test',
+        'driver' => 'sqlite',
+        'database' => ':memory:',
+        'file' => basename($path, '.json') . '.sql.gz',
+        'bytes' => 1024,
+        'sha256' => str_repeat('0', 64),
+        'tables' => ['users' => 1],
+    ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+
+    return $path;
+}
+
+function alertsBackupDir(): string
+{
+    return (string) config('ecommerce.backups.path');
+}
+
 function alertsHealthy(): void
 {
     app()->instance(HealthService::class, new class extends HealthService
@@ -96,12 +127,22 @@ beforeEach(function () {
     alertsHealthy();
 
     // The readiness probe is faked (see alertsHealthy) and the log-directory
-    // rule points at nothing, so a default install is quiet.
+    // rule points at nothing, so a default install is quiet. A store that is
+    // healthy also has a fresh backup, which is what the fixture writes.
+    $backups = storage_path('framework/testing/alerts-backups-' . uniqid());
+
     config([
         'ecommerce.alerts.enabled' => true,
         'ecommerce.alerts.recipient' => null,
         'ecommerce.alerts.log_path' => storage_path('framework/testing/logs-alerts-missing'),
+        'ecommerce.backups.path' => $backups,
     ]);
+
+    alertsBackup($backups, 1);
+});
+
+afterEach(function () {
+    File::deleteDirectory(alertsBackupDir());
 });
 
 it('reports every rule green on a quiet store', function () {
@@ -117,10 +158,11 @@ it('reports every rule green on a quiet store', function () {
             'sla_breaches_open',
             'refund_rate_7d',
             'log_disk_mb',
+            'backup_age_hours',
         ]);
 
     $this->artisan('alerts:check')
-        ->expectsOutputToContain('All 7 alert rule(s) within limits.')
+        ->expectsOutputToContain('All 8 alert rule(s) within limits.')
         ->assertExitCode(0);
 });
 
@@ -300,6 +342,81 @@ it('measures the log directory the config points at', function () {
         ->and($rule['level'])->toBe('warning');
 
     File::deleteDirectory($dir);
+});
+
+it('warns when the newest backup is older than the warning band', function () {
+    $dir = alertsBackupDir();
+    File::cleanDirectory($dir);
+    alertsBackup($dir, 40);
+
+    $rule = app(AlertRuleService::class)->evaluate()['rules']['backup_age_hours'];
+
+    // 40 hours old against a 36/60 band: one nightly run was missed.
+    expect($rule['level'])->toBe('warning')
+        ->and($rule['value'])->toBeGreaterThan(39.9)
+        ->and($rule['value'])->toBeLessThan(40.1)
+        ->and($rule['detail'])->toContain('newest backup backup-');
+
+    $this->artisan('alerts:check')
+        ->expectsOutputToContain('[WARNING] Backup age')
+        ->assertExitCode(0);
+});
+
+it('is critical when the backups have stopped for days', function () {
+    $dir = alertsBackupDir();
+    File::cleanDirectory($dir);
+    alertsBackup($dir, 72);
+
+    $rule = app(AlertRuleService::class)->evaluate()['rules']['backup_age_hours'];
+
+    expect($rule['level'])->toBe('critical')
+        ->and($rule['value'])->toBeGreaterThan(71.9);
+
+    $this->artisan('alerts:check')->assertExitCode(1);
+});
+
+it('measures the newest backup, not the oldest one lying around', function () {
+    $dir = alertsBackupDir();
+    alertsBackup($dir, 80);
+    alertsBackup($dir, 2);
+
+    $rule = app(AlertRuleService::class)->evaluate()['rules']['backup_age_hours'];
+
+    expect($rule['level'])->toBe('ok')
+        ->and($rule['value'])->toBeLessThan(2.1);
+});
+
+it('reports an unknown backup age when no backup exists at all', function () {
+    $empty = storage_path('framework/testing/alerts-backups-empty-' . uniqid());
+    config(['ecommerce.backups.path' => $empty]);
+
+    $rule = app(AlertRuleService::class)->evaluate()['rules']['backup_age_hours'];
+
+    expect($rule['level'])->toBe('unknown')
+        ->and($rule['value'])->toBeNull()
+        ->and($rule['ok'])->toBeFalse()
+        ->and($rule['detail'])->toContain('no backup manifest')
+        ->and($rule['message'])->toContain('not measured');
+
+    // A blind spot must be loud but not a pager-waking critical.
+    $this->artisan('alerts:check')
+        ->expectsOutputToContain('[UNKNOWN] Backup age')
+        ->assertExitCode(0);
+
+    expect(is_dir($empty))->toBeFalse();
+})
+    ->after(fn () => File::deleteDirectory((string) config('ecommerce.backups.path')));
+
+it('treats an unreadable backup manifest as unknown, never green', function () {
+    $dir = alertsBackupDir();
+    File::cleanDirectory($dir);
+    file_put_contents("{$dir}/backup-broken.json", '{"format": 1, "created_at": "not-a-date"}');
+
+    $rule = app(AlertRuleService::class)->evaluate()['rules']['backup_age_hours'];
+
+    expect($rule['level'])->toBe('unknown')
+        ->and($rule['value'])->toBeNull()
+        ->and($rule['detail'])->toContain('unreadable created_at');
 });
 
 it('sends one email per repeat window and re-arms after it', function () {

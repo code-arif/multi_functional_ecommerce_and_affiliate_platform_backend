@@ -34,7 +34,7 @@ class AlertRuleService
 
     private const NOTIFIED_KEY = 'alerts:notified:';
 
-    public function __construct(private HealthService $health)
+    public function __construct(private HealthService $health, private BackupService $backups)
     {
     }
 
@@ -141,6 +141,7 @@ class AlertRuleService
             'sla_breaches_open' => $this->slaBreaches(),
             'refund_rate_7d' => $this->refundRate(),
             'log_disk_mb' => $this->logDiskMb(),
+            'backup_age_hours' => $this->backupAge(),
             default => ['value' => null, 'detail' => 'no probe is implemented for this rule'],
         };
     }
@@ -275,6 +276,22 @@ class AlertRuleService
         return [
             'value' => round($bytes / 1048576, 2),
             'detail' => "{$files} log file(s) in {$path}",
+        ];
+    }
+
+    /**
+     * The age of the newest backup. No manifest at all is `unknown` rather than
+     * green: a store whose backups were never written has no evidence to trust.
+     *
+     * @return array{value: ?float, detail: string}
+     */
+    private function backupAge(): array
+    {
+        $freshness = $this->backups->freshness();
+
+        return [
+            'value' => $freshness['hours'],
+            'detail' => $freshness['detail'],
         ];
     }
 

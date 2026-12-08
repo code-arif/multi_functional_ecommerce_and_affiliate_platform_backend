@@ -2,6 +2,7 @@
 
 namespace Modules\Core\Services;
 
+use Carbon\CarbonImmutable;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Support\Facades\DB;
 use PDO;
@@ -27,13 +28,80 @@ class BackupService
 
     public function directory(): string
     {
-        $path = (string) config('ecommerce.backups.path', storage_path('backups'));
+        $path = $this->storagePath();
 
         if (! is_dir($path) && ! @mkdir($path, 0775, true) && ! is_dir($path)) {
             throw new RuntimeException("Cannot create the backup directory at {$path}.");
         }
 
-        return rtrim($path, '/');
+        return $path;
+    }
+
+    /**
+     * The directory backups live in, without creating it: a probe must not have
+     * side effects on the machine it is meant to watch.
+     */
+    private function storagePath(): string
+    {
+        return rtrim((string) config('ecommerce.backups.path', storage_path('backups')), '/');
+    }
+
+    /**
+     * How old the newest backup is. `alerts:check` pages on this, so a scheduler
+     * that quietly stops running a backup is noticed before the day it matters.
+     *
+     * @return array{hours: ?float, path: ?string, created_at: ?string, directory: string, detail: string}
+     */
+    public function freshness(): array
+    {
+        $directory = $this->storagePath();
+        $manifests = $this->manifestFiles();
+
+        if ($manifests === []) {
+            return [
+                'hours' => null,
+                'path' => null,
+                'created_at' => null,
+                'directory' => $directory,
+                'detail' => "no backup manifest in {$directory}",
+            ];
+        }
+
+        $newest = $manifests[0];
+        $created = $this->readManifest($newest)['created_at'] ?? null;
+
+        if (! is_string($created) || $created === '') {
+            return [
+                'hours' => null,
+                'path' => $newest,
+                'created_at' => null,
+                'directory' => $directory,
+                'detail' => 'the newest manifest (' . basename($newest) . ') has no created_at',
+            ];
+        }
+
+        try {
+            $at = CarbonImmutable::parse($created);
+        } catch (Throwable) {
+            return [
+                'hours' => null,
+                'path' => $newest,
+                'created_at' => $created,
+                'directory' => $directory,
+                'detail' => 'the newest manifest (' . basename($newest) . ") has an unreadable created_at: {$created}",
+            ];
+        }
+
+        // A creation time in the future (clock skew) is not negative age.
+        $hours = round(max(0.0, $at->diffInMinutes(now(), true)) / 60, 2);
+
+        return [
+            'hours' => $hours,
+            'path' => $newest,
+            'created_at' => $at->toIso8601String(),
+            'directory' => $directory,
+            'detail' => 'newest backup ' . basename($newest) . ' written ' . $at->toIso8601String(),
+        ];
     }
 
     /**
@@ -206,7 +274,15 @@ class BackupService
      */
     public function manifests(): array
     {
-        $files = glob($this->directory() . '/backup-*.json') ?: [];
+        return $this->manifestFiles();
+    }
+
+    /**
+     * @return string[] manifest paths, newest first, without creating the directory
+     */
+    private function manifestFiles(): array
+    {
+        $files = glob($this->storagePath() . '/backup-*.json') ?: [];
 
         usort($files, function (string $left, string $right): int {
             $a = (string) ($this->readManifest($left)['created_at'] ?? '');

@@ -322,6 +322,15 @@ return [
                 'warning'  => (int) env('ALERT_LOG_DISK_WARNING_MB', 1024),
                 'critical' => (int) env('ALERT_LOG_DISK_CRITICAL_MB', 4096),
             ],
+            // Hours since the newest backup manifest. The nightly backup runs at
+            // 01:30, so 36 hours means one run was missed and 60 means two: the
+            // rule exists because a backup that stops running is silent.
+            'backup_age_hours' => [
+                'label'    => 'Backup age',
+                'unit'     => 'h',
+                'warning'  => (float) env('ALERT_BACKUP_AGE_WARNING_HOURS', 36),
+                'critical' => (float) env('ALERT_BACKUP_AGE_CRITICAL_HOURS', 60),
+            ],
         ],
     ],
 
