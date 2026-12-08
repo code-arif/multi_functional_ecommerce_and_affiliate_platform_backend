@@ -232,6 +232,32 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Backups (P7)
+    |--------------------------------------------------------------------------
+    |
+    | `backups:create` writes a gzipped dump plus a manifest (checksum, driver,
+    | one row count per table) into this directory; `backups:verify` proves it is
+    | restorable. MySQL uses the `mysqldump`/`mysql` clients, SQLite a logical
+    | dump, so both need only the database credentials already configured.
+    |
+    | `verify_database` names a throwaway database the nightly drill imports the
+    | dump into and compares row counts against. Leave it empty to verify MySQL
+    | backups structurally only. The name must differ from the live database and
+    | contain `restore`, `verify`, `scratch` or `drill` — the drill drops it.
+    |
+    */
+    'backups' => [
+        'enabled'   => (bool) env('BACKUPS_ENABLED', true),
+        'path'      => env('BACKUP_PATH', storage_path('backups')),
+        'keep'      => (int) env('BACKUP_KEEP', 14),
+        'mysqldump' => env('MYSQLDUMP_BINARY', 'mysqldump'),
+        'mysql'     => env('MYSQL_BINARY', 'mysql'),
+
+        'verify_database' => env('BACKUP_VERIFY_DATABASE'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Alert Rules (P7)
     |--------------------------------------------------------------------------
     |

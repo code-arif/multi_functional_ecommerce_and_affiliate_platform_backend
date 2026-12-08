@@ -4,9 +4,11 @@ namespace Modules\Core\Providers;
 
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Gate;
+use Modules\Core\Console\BackupDatabaseCommand;
 use Modules\Core\Console\CheckAlertsCommand;
 use Modules\Core\Console\PruneLogsCommand;
 use Modules\Core\Console\SnapshotMetricsCommand;
+use Modules\Core\Console\VerifyBackupCommand;
 use Modules\Core\Models\Setting;
 use Modules\Core\Observers\SettingObserver;
 use Modules\Core\Policies\DashboardPolicy;
@@ -35,6 +37,8 @@ class CoreServiceProvider extends ModuleServiceProvider
         SnapshotMetricsCommand::class,
         PruneLogsCommand::class,
         CheckAlertsCommand::class,
+        BackupDatabaseCommand::class,
+        VerifyBackupCommand::class,
     ];
 
     /**
@@ -78,14 +82,29 @@ class CoreServiceProvider extends ModuleServiceProvider
         // its name, and the active file is never a candidate.
         $schedule->command('logs:prune')->dailyAt('02:30')->withoutOverlapping();
 
+        $recipient = config('ecommerce.alerts.recipient');
+        $hasRecipient = is_string($recipient) && $recipient !== '';
+
+        // P7: a backup nobody restores is a hope, so the nightly pair writes one
+        // and then proves it can be restored, comparing row counts in the
+        // throwaway database named by BACKUP_VERIFY_DATABASE.
+        if (config('ecommerce.backups.enabled', true)) {
+            $schedule->command('backups:create')->dailyAt('01:30')->withoutOverlapping();
+
+            $verify = $schedule->command(
+                config('ecommerce.backups.verify_database') ? 'backups:verify --restore' : 'backups:verify',
+            )->dailyAt('03:00')->withoutOverlapping();
+
+            if ($hasRecipient) {
+                $verify->emailOutputOnFailure($recipient);
+            }
+        }
+
         // P7: a cron entry never sees the command's exit code, so the scheduled
         // run has to deliver the alarm itself. With a mailbox configured it
         // sends the firing rules (`--notify`, one mail per repeat window) and
         // Laravel emails the run's output if it still fails; without one the
         // run only writes the alarm to the log and the scheduler output.
-        $recipient = config('ecommerce.alerts.recipient');
-        $hasRecipient = is_string($recipient) && $recipient !== '';
-
         $alerts = $schedule->command($hasRecipient ? 'alerts:check --notify' : 'alerts:check')
             ->hourly()
             ->withoutOverlapping();

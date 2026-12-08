@@ -20,6 +20,7 @@
 /public/storage
 /public/sitemap.xml
 /storage/*.key
+/storage/backups
 /storage/pail
 /vendor
 Homestead.json
