@@ -4,6 +4,7 @@ namespace Modules\Core\Providers;
 
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Gate;
+use Modules\Core\Console\PruneLogsCommand;
 use Modules\Core\Console\SnapshotMetricsCommand;
 use Modules\Core\Models\Setting;
 use Modules\Core\Observers\SettingObserver;
@@ -31,6 +32,7 @@ class CoreServiceProvider extends ModuleServiceProvider
      */
     protected array $commands = [
         SnapshotMetricsCommand::class,
+        PruneLogsCommand::class,
     ];
 
     /**
@@ -68,5 +70,10 @@ class CoreServiceProvider extends ModuleServiceProvider
         // Freeze yesterday's operations numbers once a day, so the dashboard's
         // trend strip survives later order edits.
         $schedule->command('metrics:snapshot')->dailyAt('00:15')->withoutOverlapping();
+
+        // P7: daily log channels rotate but never delete, so retention has to be
+        // applied on a schedule. Idempotent: a file is picked only by the date in
+        // its name, and the active file is never a candidate.
+        $schedule->command('logs:prune')->dailyAt('02:30')->withoutOverlapping();
     }
 }

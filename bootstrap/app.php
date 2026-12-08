@@ -124,8 +124,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $schedule->command('queue:prune-failed --hours=168') // 7 days
             ->weekly();
 
-        // Log cleanup
-        $schedule->command('log:clear')
-            ->monthly();
+        // Log retention moved to the Core module: `logs:prune` applies each
+        // channel's own `days` setting (see Modules/Core/app/Providers).
+        // The old `log:clear` entry named a command this app never registers.
     })
     ->create();

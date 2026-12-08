@@ -216,4 +216,18 @@ return [
         'search'   => env('THROTTLE_SEARCH', '30,1'),    // 30 per minute
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Log Retention
+    |--------------------------------------------------------------------------
+    |
+    | `logs:prune` deletes a channel's rotated files once they are older than
+    | that channel's `days` setting in config/logging.php. This is only the
+    | fallback for a channel that declares no `days` of its own.
+    |
+    */
+    'logs' => [
+        'default_retention_days' => (int) env('LOG_RETENTION_DAYS', 14),
+    ],
+
 ];
