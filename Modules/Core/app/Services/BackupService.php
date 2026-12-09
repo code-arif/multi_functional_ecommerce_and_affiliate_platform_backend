@@ -246,11 +246,22 @@ class BackupService
 
         $disk = Storage::disk($diskName);
 
-        $disk->put($object, $sealed);
-        $disk->put($manifestObject, (string) json_encode(
+        // A disk configured with throw=false reports a failed upload by
+        // returning false, not by throwing. Treat that as a failed backup: a
+        // backup that never left the box must not be logged as shipped.
+        if ($disk->put($object, $sealed) === false) {
+            throw new RuntimeException("Uploading {$object} to {$diskName} failed (check the bucket, credentials and endpoint).");
+        }
+
+        if ($disk->put($manifestObject, (string) json_encode(
             array_merge($manifest, ['offsite' => $offsite]),
             JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES,
-        ));
+        )) === false) {
+            // Never leave an object in the bucket that nothing describes.
+            $disk->delete($object);
+
+            throw new RuntimeException("Uploading {$manifestObject} to {$diskName} failed; the sealed object was removed again.");
+        }
 
         return $offsite;
     }
@@ -398,8 +409,7 @@ class BackupService
 
         file_put_contents((string) $target, $plaintext);
 
-        $add('file', true, (string) $target);
-
+        // No `file` check here: check() reports the decrypted dump itself.
         return [
             'ok' => true,
             'manifest' => $decoded,

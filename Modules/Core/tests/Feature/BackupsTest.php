@@ -274,6 +274,20 @@ it('cannot open a copy sealed with a different key', function () {
         ->and(collect($result['checks'])->firstWhere('check', 'decrypt')['detail'])->toContain('the key is wrong or the object was modified');
 });
 
+it('fails loudly when the upload itself fails', function () {
+    backupsOffsite();
+
+    // A disk with throw=false reports a failed upload by returning false. That
+    // must fail the backup instead of logging it as shipped.
+    $disk = \Mockery::mock(\Illuminate\Filesystem\FilesystemAdapter::class);
+    $disk->shouldReceive('put')->once()->andReturn(false);
+
+    app('filesystem')->set('offsite', $disk);
+
+    expect(fn () => app(BackupService::class)->create())
+        ->toThrow(RuntimeException::class, 'Uploading');
+});
+
 it('refuses to ship a backup without an encryption key', function () {
     backupsOffsite();
     config(['ecommerce.backups.offsite.key' => null]);
