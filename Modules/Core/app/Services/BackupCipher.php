@@ -40,10 +40,15 @@ class BackupCipher
 
     public function seal(string $plaintext): string
     {
-        $key = $this->key() ?? throw new RuntimeException(
-            'Cannot encrypt a backup without BACKUP_ENCRYPTION_KEY (openssl rand -base64 32).',
-        );
+        return $this->sealWith($this->requireKey(), $plaintext);
+    }
 
+    /**
+     * Seal with an explicit key, which is what key rotation needs: the old key
+     * opens a copy and the new key seals it again.
+     */
+    public function sealWith(string $key, string $plaintext): string
+    {
         $iv = random_bytes(self::IV_BYTES);
         $tag = '';
         $ciphertext = openssl_encrypt(
@@ -66,10 +71,11 @@ class BackupCipher
 
     public function open(string $sealed): string
     {
-        $key = $this->key() ?? throw new RuntimeException(
-            'Cannot decrypt a backup without BACKUP_ENCRYPTION_KEY (openssl rand -base64 32).',
-        );
+        return $this->openWith($this->requireKey(), $sealed);
+    }
 
+    public function openWith(string $key, string $sealed): string
+    {
         $header = strlen(self::MAGIC) + self::IV_BYTES + self::TAG_BYTES;
 
         if (strlen($sealed) <= $header || ! str_starts_with($sealed, self::MAGIC)) {
@@ -95,22 +101,42 @@ class BackupCipher
         return $plaintext;
     }
 
-    private function key(): ?string
+    /**
+     * The configured key as raw bytes, or null when none is set.
+     */
+    public function configuredKey(): ?string
     {
-        $encoded = trim((string) config('ecommerce.backups.offsite.key', ''));
+        return $this->key();
+    }
 
-        if ($encoded === '') {
-            return null;
-        }
-
-        $key = base64_decode($encoded, true);
+    /**
+     * Turn a base64 key from the environment into raw bytes, refusing anything
+     * that is not exactly 32 bytes.
+     */
+    public function keyFrom(string $encoded, string $name = 'BACKUP_ENCRYPTION_KEY'): string
+    {
+        $key = base64_decode(trim($encoded), true);
 
         if ($key === false || strlen($key) !== self::KEY_BYTES) {
             throw new RuntimeException(
-                'BACKUP_ENCRYPTION_KEY must be ' . self::KEY_BYTES . ' bytes of base64 (openssl rand -base64 32).',
+                "{$name} must be " . self::KEY_BYTES . ' bytes of base64 (openssl rand -base64 32).',
             );
         }
 
         return $key;
+    }
+
+    private function requireKey(): string
+    {
+        return $this->key() ?? throw new RuntimeException(
+            'Cannot encrypt or decrypt a backup without BACKUP_ENCRYPTION_KEY (openssl rand -base64 32).',
+        );
+    }
+
+    private function key(): ?string
+    {
+        $encoded = trim((string) config('ecommerce.backups.offsite.key', ''));
+
+        return $encoded === '' ? null : $this->keyFrom($encoded);
     }
 }

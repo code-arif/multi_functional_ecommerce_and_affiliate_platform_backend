@@ -514,6 +514,174 @@ class BackupService
     }
 
     /**
+     * Re-seal every retained off-site copy under the current key.
+     *
+     * Rotating BACKUP_ENCRYPTION_KEY would otherwise make the whole retained
+     * window unreadable, which turns a security fix into a data loss event. Each
+     * object is opened with the previous key, sealed with the new one, uploaded
+     * back to the same path, and then read again to prove the copy in the bucket
+     * opens with the new key. The manifest digest is updated with it.
+     *
+     * Safe to re-run: an object that already opens with the new key is reported
+     * as such and only its manifest is refreshed, so a rotation interrupted
+     * halfway can be finished by running the same command again.
+     *
+     * @return array{rotated: int, already: int, failed: int, objects: array<int, array{object: string, status: string, detail: string}>}
+     */
+    public function rotateKey(string $previousKey, bool $dryRun = false, ?string $manifestObject = null): array
+    {
+        $diskName = $this->offsiteDisk() ?? throw new RuntimeException(
+            'No off-site disk is configured (BACKUP_OFFSITE_DISK).',
+        );
+
+        $newKey = $this->cipher->configuredKey() ?? throw new RuntimeException(
+            'BACKUP_ENCRYPTION_KEY must hold the new key before rotating.',
+        );
+
+        $oldKey = $this->cipher->keyFrom($previousKey, 'BACKUP_ENCRYPTION_KEY_PREVIOUS');
+
+        if (hash_equals($oldKey, $newKey)) {
+            throw new RuntimeException('The previous key and the current key are the same: there is nothing to rotate.');
+        }
+
+        $manifests = $manifestObject === null ? $this->offsiteManifests() : [$manifestObject];
+        $disk = Storage::disk($diskName);
+        $objects = [];
+        $rotated = 0;
+        $already = 0;
+        $failed = 0;
+
+        foreach ($manifests as $path) {
+            $manifest = json_decode((string) $disk->get($path), true);
+            $object = is_array($manifest) ? (string) ($manifest['offsite']['object'] ?? '') : '';
+
+            if (! is_array($manifest)) {
+                $objects[] = ['object' => $path, 'status' => 'failed', 'detail' => 'the manifest cannot be read as JSON'];
+                $failed++;
+
+                continue;
+            }
+
+            if ($object === '') {
+                $objects[] = ['object' => $path, 'status' => 'failed', 'detail' => 'the manifest does not describe a sealed object'];
+                $failed++;
+
+                continue;
+            }
+
+            if (! $disk->exists($object)) {
+                $objects[] = ['object' => $object, 'status' => 'failed', 'detail' => 'the sealed object is missing from the bucket'];
+                $failed++;
+
+                continue;
+            }
+
+            $sealed = (string) $disk->get($object);
+
+            if ($this->opensWith($newKey, $sealed)) {
+                // A previous run already re-sealed this one; only the manifest
+                // may still carry the old digest.
+                if (! $dryRun) {
+                    $this->writeOffsiteManifest($disk, $path, $manifest, $object, $sealed);
+                }
+
+                $objects[] = ['object' => $object, 'status' => 'already', 'detail' => 'already sealed with the current key'];
+                $already++;
+
+                continue;
+            }
+
+            try {
+                $plaintext = $this->cipher->openWith($oldKey, $sealed);
+            } catch (Throwable $e) {
+                $objects[] = ['object' => $object, 'status' => 'failed', 'detail' => 'the previous key does not open it: ' . $e->getMessage()];
+                $failed++;
+
+                continue;
+            }
+
+            if ($dryRun) {
+                $objects[] = ['object' => $object, 'status' => 'would-rotate', 'detail' => number_format(strlen($plaintext)) . ' byte(s) would be re-sealed'];
+                $rotated++;
+
+                continue;
+            }
+
+            $resealed = $this->cipher->sealWith($newKey, $plaintext);
+
+            if ($disk->put($object, $resealed) === false) {
+                $objects[] = ['object' => $object, 'status' => 'failed', 'detail' => "uploading the re-sealed object to {$diskName} failed"];
+                $failed++;
+
+                continue;
+            }
+
+            $this->writeOffsiteManifest($disk, $path, $manifest, $object, $resealed);
+
+            // Read back what the bucket now holds: the copy that matters is the
+            // one on the remote, not the bytes that were in memory.
+            if (! $this->opensWith($newKey, (string) $disk->get($object))) {
+                $objects[] = ['object' => $object, 'status' => 'failed', 'detail' => 'the re-sealed object does not open with the new key'];
+                $failed++;
+
+                continue;
+            }
+
+            $objects[] = ['object' => $object, 'status' => 'rotated', 'detail' => number_format(strlen($plaintext)) . ' byte(s) re-sealed'];
+            $rotated++;
+        }
+
+        return ['rotated' => $rotated, 'already' => $already, 'failed' => $failed, 'objects' => $objects];
+    }
+
+    private function opensWith(string $key, string $sealed): bool
+    {
+        try {
+            $this->cipher->openWith($key, $sealed);
+
+            return true;
+        } catch (Throwable) {
+            return false;
+        }
+    }
+
+    /**
+     * Write the off-site manifest with the digest of the object now in the
+     * bucket, and keep the local copy of that manifest in step.
+     *
+     * @param  array<string, mixed>  $manifest
+     */
+    private function writeOffsiteManifest(mixed $disk, string $path, array $manifest, string $object, string $sealed): void
+    {
+        $manifest['offsite']['object'] = $object;
+        $manifest['offsite']['encryption'] = array_merge(
+            (array) ($manifest['offsite']['encryption'] ?? []),
+            [
+                'cipher' => BackupCipher::CIPHER,
+                'sealed_bytes' => strlen($sealed),
+                'sealed_sha256' => hash('sha256', $sealed),
+                'rotated_at' => now()->toIso8601String(),
+            ],
+        );
+
+        $disk->put($path, (string) json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+
+        // The local manifest records the same block; a stale digest there would
+        // make a later local check disagree with the bucket.
+        $local = $this->storagePath() . '/' . basename($path);
+
+        if (is_file($local)) {
+            $decoded = $this->readManifest($local);
+
+            if ($decoded !== null) {
+                $decoded['offsite'] = $manifest['offsite'];
+                unset($decoded['manifest']);
+                file_put_contents($local, (string) json_encode($decoded, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+            }
+        }
+    }
+
+    /**
      * Run the format, file, checksum and restore checks against one manifest and
      * one dump file. Shared by the local verify and the off-site download, so a
      * remote copy is held to exactly the same standard as a local one.

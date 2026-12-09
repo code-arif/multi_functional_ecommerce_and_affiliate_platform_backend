@@ -382,6 +382,114 @@ it('fails the off-site command when nothing has been shipped', function () {
         ->assertExitCode(1);
 });
 
+it('re-seals the retained off-site copies under a new key', function () {
+    backupsOffsite();
+
+    $backups = app(BackupService::class);
+    $first = $backups->create();
+    $second = $backups->create();
+
+    // Rotate: the new key is in place, the old one is only used to open.
+    config([
+        'ecommerce.backups.offsite.key' => backupsKey('n'),
+        'ecommerce.backups.offsite.previous_key' => backupsKey('k'),
+    ]);
+
+    // Before the rotation the new key cannot open the copies.
+    expect($backups->verifyOffsite($first['offsite']['manifest_object'])['ok'])->toBeFalse();
+
+    $this->artisan('backups:rotate-key')
+        ->expectsOutputToContain('2 re-sealed, 0 already current, 0 failed.')
+        ->assertExitCode(0);
+
+    foreach ([$first, $second] as $manifest) {
+        $object = $manifest['offsite']['object'];
+        $sealed = (string) Storage::disk('offsite')->get($object);
+        $remote = json_decode((string) Storage::disk('offsite')->get($manifest['offsite']['manifest_object']), true);
+
+        // The copy in the bucket opens with the new key and still holds the
+        // same dump, and its manifest describes the bytes that are there now.
+        expect(hash('sha256', app(BackupCipher::class)->open($sealed)))->toBe($manifest['sha256'])
+            ->and($remote['offsite']['encryption']['sealed_sha256'])->toBe(hash('sha256', $sealed))
+            ->and($remote['offsite']['encryption']['sealed_bytes'])->toBe(strlen($sealed))
+            ->and($remote['offsite']['encryption']['rotated_at'])->not->toBeNull();
+    }
+
+    // The full drill passes with only the new key configured.
+    $result = $backups->verifyOffsite($second['offsite']['manifest_object']);
+
+    expect($result['ok'])->toBeTrue()
+        ->and($result['drill'])->toBe('sqlite-restore');
+});
+
+it('does not touch the bucket on a dry run', function () {
+    backupsOffsite();
+
+    $manifest = app(BackupService::class)->create();
+    $object = $manifest['offsite']['object'];
+    $before = (string) Storage::disk('offsite')->get($object);
+    $manifestBefore = (string) Storage::disk('offsite')->get($manifest['offsite']['manifest_object']);
+
+    config(['ecommerce.backups.offsite.key' => backupsKey('n')]);
+
+    $result = app(BackupService::class)->rotateKey(backupsKey('k'), dryRun: true);
+
+    expect($result['rotated'])->toBe(1)
+        ->and($result['failed'])->toBe(0)
+        ->and($result['objects'][0]['status'])->toBe('would-rotate')
+        ->and((string) Storage::disk('offsite')->get($object))->toBe($before)
+        ->and((string) Storage::disk('offsite')->get($manifest['offsite']['manifest_object']))->toBe($manifestBefore);
+});
+
+it('finishes an interrupted rotation when it runs again', function () {
+    backupsOffsite();
+
+    $backups = app(BackupService::class);
+    $backups->create();
+
+    config(['ecommerce.backups.offsite.key' => backupsKey('n')]);
+
+    $first = $backups->rotateKey(backupsKey('k'));
+    $second = $backups->rotateKey(backupsKey('k'));
+
+    expect($first['rotated'])->toBe(1)
+        ->and($second['rotated'])->toBe(0)
+        ->and($second['already'])->toBe(1)
+        ->and($second['failed'])->toBe(0)
+        ->and($backups->verifyOffsite()['ok'])->toBeTrue();
+});
+
+it('refuses to rotate with the wrong previous key and leaves the copies alone', function () {
+    backupsOffsite();
+
+    $manifest = app(BackupService::class)->create();
+    $object = $manifest['offsite']['object'];
+    $before = (string) Storage::disk('offsite')->get($object);
+
+    config(['ecommerce.backups.offsite.key' => backupsKey('n')]);
+
+    $result = app(BackupService::class)->rotateKey(backupsKey('z'));
+
+    expect($result['failed'])->toBe(1)
+        ->and($result['rotated'])->toBe(0)
+        ->and($result['objects'][0]['detail'])->toContain('the previous key does not open it')
+        ->and((string) Storage::disk('offsite')->get($object))->toBe($before);
+});
+
+it('asks for the previous key instead of guessing', function () {
+    backupsOffsite();
+    app(BackupService::class)->create();
+
+    config([
+        'ecommerce.backups.offsite.key' => backupsKey('n'),
+        'ecommerce.backups.offsite.previous_key' => null,
+    ]);
+
+    $this->artisan('backups:rotate-key')
+        ->expectsOutputToContain('BACKUP_ENCRYPTION_KEY_PREVIOUS')
+        ->assertExitCode(1);
+});
+
 it('prunes the off-site copies along with the local backups', function () {
     backupsOffsite();
 

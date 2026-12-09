@@ -265,6 +265,11 @@ return [
             'disk'   => env('BACKUP_OFFSITE_DISK'),
             'prefix' => env('BACKUP_OFFSITE_PREFIX', 'backups'),
             'key'    => env('BACKUP_ENCRYPTION_KEY'),
+
+            // The key the shipped copies were sealed with, used only by
+            // `backups:rotate-key` to open them before re-sealing under `key`.
+            // Remove it from the environment once the rotation reports success.
+            'previous_key' => env('BACKUP_ENCRYPTION_KEY_PREVIOUS'),
         ],
     ],
 

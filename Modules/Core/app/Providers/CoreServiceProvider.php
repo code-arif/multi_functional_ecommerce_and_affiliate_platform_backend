@@ -8,6 +8,7 @@ use Modules\Core\Console\BackupDatabaseCommand;
 use Modules\Core\Console\CheckAlertsCommand;
 use Modules\Core\Console\FetchBackupCommand;
 use Modules\Core\Console\PruneLogsCommand;
+use Modules\Core\Console\RotateBackupKeyCommand;
 use Modules\Core\Console\SnapshotMetricsCommand;
 use Modules\Core\Console\VerifyBackupCommand;
 use Modules\Core\Models\Setting;
@@ -41,6 +42,7 @@ class CoreServiceProvider extends ModuleServiceProvider
         BackupDatabaseCommand::class,
         VerifyBackupCommand::class,
         FetchBackupCommand::class,
+        RotateBackupKeyCommand::class,
     ];
 
     /**
