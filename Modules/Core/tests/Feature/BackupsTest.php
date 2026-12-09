@@ -5,7 +5,10 @@ namespace Modules\Core\Tests\Feature;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Storage;
+use Modules\Core\Services\BackupCipher;
 use Modules\Core\Services\BackupService;
+use RuntimeException;
 use Tests\TestCase;
 
 uses(TestCase::class, RefreshDatabase::class);
@@ -19,11 +22,34 @@ function backupsDir(): string
     return (string) config('ecommerce.backups.path');
 }
 
+/**
+ * Point backups at a fake object storage disk, which is what proves the upload
+ * path without any network or credentials.
+ */
+function backupsOffsite(): void
+{
+    Storage::fake('offsite');
+
+    config([
+        'ecommerce.backups.offsite.disk' => 'offsite',
+        'ecommerce.backups.offsite.prefix' => 'backups',
+        'ecommerce.backups.offsite.key' => backupsKey(),
+    ]);
+}
+
+function backupsKey(string $byte = 'k'): string
+{
+    return base64_encode(str_repeat($byte, 32));
+}
+
 beforeEach(function () {
     config([
         'ecommerce.backups.enabled' => true,
         'ecommerce.backups.path' => storage_path('framework/testing/backups-' . uniqid()),
         'ecommerce.backups.keep' => 3,
+        'ecommerce.backups.offsite.disk' => null,
+        'ecommerce.backups.offsite.prefix' => 'backups',
+        'ecommerce.backups.offsite.key' => backupsKey(),
     ]);
 });
 
@@ -162,4 +188,206 @@ it('does nothing when backups are switched off', function () {
         ->assertExitCode(0);
 
     expect(glob(backupsDir() . '/backup-*.json') ?: [])->toBe([]);
+});
+
+/*
+|--------------------------------------------------------------------------
+| Off-site object storage
+|--------------------------------------------------------------------------
+|
+| The copy that survives this machine: sealed with AES-256-GCM, uploaded with
+| its manifest, downloaded and drilled again.
+*/
+
+it('ships a sealed copy and its manifest to object storage', function () {
+    backupsOffsite();
+
+    $manifest = app(BackupService::class)->create();
+    $offsite = $manifest['offsite'];
+    $sealed = Storage::disk('offsite')->get($offsite['object']);
+
+    Storage::disk('offsite')->assertExists($offsite['object']);
+    Storage::disk('offsite')->assertExists($offsite['manifest_object']);
+
+    expect(str_starts_with($sealed, BackupCipher::MAGIC))->toBeTrue()
+        // A sealed object must never contain the dump in a readable form.
+        ->and($sealed)->not->toContain('INSERT INTO')
+        ->and($offsite['disk'])->toBe('offsite')
+        ->and($offsite['encryption']['cipher'])->toBe('aes-256-gcm')
+        ->and($offsite['encryption']['sealed_bytes'])->toBe(strlen($sealed))
+        ->and($offsite['encryption']['sealed_sha256'])->toBe(hash('sha256', $sealed))
+        ->and(hash('sha256', app(BackupCipher::class)->open($sealed)))->toBe($manifest['sha256']);
+
+    $remote = json_decode((string) Storage::disk('offsite')->get($offsite['manifest_object']), true);
+
+    // The shipped manifest is the local one plus where the sealed copy went, so
+    // a machine that lost its local disk can still describe its own backups.
+    expect($remote['sha256'])->toBe($manifest['sha256'])
+        ->and($remote['tables'])->toHaveKey('orders')
+        ->and($remote['offsite']['object'])->toBe($offsite['object'])
+        ->and(app(BackupService::class)->readManifest($manifest['manifest'])['offsite']['object'])->toBe($offsite['object']);
+});
+
+it('downloads the off-site copy and drills it like a local backup', function () {
+    backupsOffsite();
+    app(BackupService::class)->create();
+
+    $result = app(BackupService::class)->verifyOffsite();
+    $checks = array_column($result['checks'], 'ok', 'check');
+
+    expect($result['ok'])->toBeTrue()
+        ->and($result['drill'])->toBe('sqlite-restore')
+        ->and($checks)->toHaveKeys([
+            'manifest', 'offsite', 'transport', 'decrypt', 'format', 'file', 'size', 'checksum', 'restore', 'tables',
+        ])
+        ->and($checks['transport'])->toBeTrue()
+        ->and($checks['decrypt'])->toBeTrue()
+        ->and($checks['checksum'])->toBeTrue()
+        ->and($checks['restore'])->toBeTrue();
+});
+
+it('fails the off-site drill when the stored object was replaced', function () {
+    backupsOffsite();
+
+    $manifest = app(BackupService::class)->create();
+    Storage::disk('offsite')->put($manifest['offsite']['object'], BackupCipher::MAGIC . str_repeat('x', 64));
+
+    $result = app(BackupService::class)->verifyOffsite();
+    $checks = array_column($result['checks'], 'ok', 'check');
+
+    expect($result['ok'])->toBeFalse()
+        ->and($checks['transport'])->toBeFalse();
+});
+
+it('cannot open a copy sealed with a different key', function () {
+    backupsOffsite();
+    app(BackupService::class)->create();
+
+    config(['ecommerce.backups.offsite.key' => backupsKey('z')]);
+
+    $result = app(BackupService::class)->verifyOffsite();
+    $checks = array_column($result['checks'], 'ok', 'check');
+
+    expect($result['ok'])->toBeFalse()
+        ->and($checks['transport'])->toBeTrue()
+        ->and($checks['decrypt'])->toBeFalse()
+        ->and(collect($result['checks'])->firstWhere('check', 'decrypt')['detail'])->toContain('the key is wrong or the object was modified');
+});
+
+it('refuses to ship a backup without an encryption key', function () {
+    backupsOffsite();
+    config(['ecommerce.backups.offsite.key' => null]);
+
+    expect(fn () => app(BackupService::class)->create())
+        ->toThrow(RuntimeException::class, 'BACKUP_ENCRYPTION_KEY');
+
+    // Nothing readable may reach the bucket on a misconfiguration.
+    expect(Storage::disk('offsite')->allFiles())->toBe([]);
+});
+
+it('keeps working locally when no off-site disk is configured', function () {
+    Storage::fake('offsite');
+
+    $manifest = app(BackupService::class)->create();
+
+    expect($manifest)->not->toHaveKey('offsite')
+        ->and(Storage::disk('offsite')->allFiles())->toBe([]);
+
+    $result = app(BackupService::class)->verifyOffsite();
+
+    expect($result['ok'])->toBeFalse()
+        ->and($result['drill'])->toBe('none')
+        ->and($result['checks'][0]['detail'])->toContain('BACKUP_OFFSITE_DISK');
+});
+
+it('fetches and decrypts the off-site backup for a restore', function () {
+    backupsOffsite();
+
+    $manifest = app(BackupService::class)->create();
+    $to = storage_path('framework/testing/restore-' . uniqid() . '.sql.gz');
+
+    $this->artisan('backups:fetch', ['--to' => $to])
+        ->expectsOutputToContain('Fetched')
+        ->expectsOutputToContain('gunzip -c')
+        ->assertExitCode(0);
+
+    $handle = gzopen($to, 'rb');
+    $sql = '';
+
+    while ($handle !== false && ! gzeof($handle)) {
+        $sql .= (string) gzread($handle, 1 << 16);
+    }
+
+    if ($handle !== false) {
+        gzclose($handle);
+    }
+
+    expect(is_file($to))->toBeTrue()
+        ->and(hash_file('sha256', $to))->toBe($manifest['sha256'])
+        ->and($sql)->toContain('INSERT INTO');
+
+    @unlink($to);
+});
+
+it('verifies the off-site copy from the command', function () {
+    backupsOffsite();
+    app(BackupService::class)->create();
+
+    $exit = Artisan::call('backups:verify', ['--offsite' => true]);
+    $output = Artisan::output();
+
+    expect($exit)->toBe(0)
+        ->and($output)->toContain('[ok] decrypt')
+        ->and($output)->toContain('Backup verified with a sqlite-restore drill.');
+});
+
+it('lists what has been shipped so a restore can pick one', function () {
+    backupsOffsite();
+
+    $first = app(BackupService::class)->create();
+    $second = app(BackupService::class)->create();
+
+    $exit = Artisan::call('backups:fetch', ['--list' => true]);
+    $output = Artisan::output();
+
+    expect($exit)->toBe(0)
+        ->and($output)->toContain(basename($first['offsite']['manifest_object']))
+        ->and($output)->toContain(basename($second['offsite']['manifest_object']))
+        ->and($output)->toContain('table(s)');
+});
+
+it('fails the off-site command when nothing has been shipped', function () {
+    backupsOffsite();
+
+    $this->artisan('backups:verify', ['--offsite' => true])
+        ->expectsOutputToContain('no backup manifest has been shipped')
+        ->assertExitCode(1);
+
+    $this->artisan('backups:fetch')
+        ->expectsOutputToContain('Nothing was fetched')
+        ->assertExitCode(1);
+});
+
+it('prunes the off-site copies along with the local backups', function () {
+    backupsOffsite();
+
+    $backups = app(BackupService::class);
+    $first = $backups->create();
+    $backups->create();
+
+    // Make the ordering explicit instead of relying on two timestamps landing
+    // in the same second.
+    $aged = $backups->readManifest($first['manifest']);
+    $aged['created_at'] = now()->subDay()->toIso8601String();
+    unset($aged['manifest']);
+    file_put_contents($first['manifest'], json_encode($aged));
+
+    Storage::disk('offsite')->assertExists($first['offsite']['object']);
+
+    $pruned = $backups->prune(1);
+
+    expect(count($pruned['offsite_deleted']))->toBe(2);
+
+    Storage::disk('offsite')->assertMissing($first['offsite']['object']);
+    Storage::disk('offsite')->assertMissing($first['offsite']['manifest_object']);
 });

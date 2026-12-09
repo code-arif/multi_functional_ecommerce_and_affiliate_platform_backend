@@ -5,6 +5,7 @@ namespace Modules\Core\Services;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use PDO;
 use RuntimeException;
 use Symfony\Component\Process\Process;
@@ -21,10 +22,20 @@ use Throwable;
  * when a scratch database is configured — actually imports the dump into a
  * throwaway database and compares the row counts with the manifest. A backup
  * nobody has restored is a hope, not a backup.
+ *
+ * With `ecommerce.backups.offsite.disk` set, a finished dump is also sealed
+ * with AES-256-GCM (`BackupCipher`) and shipped to object storage together
+ * with its manifest, so losing this machine does not lose the backups. The
+ * off-site copy is pulled back and put through the same drill, which is what
+ * makes it a backup rather than an upload.
  */
 class BackupService
 {
     public const FORMAT = 1;
+
+    public function __construct(private BackupCipher $cipher)
+    {
+    }
 
     public function directory(): string
     {
@@ -105,9 +116,10 @@ class BackupService
     }
 
     /**
+     * @param  bool  $offsite  ship the finished dump and manifest when a disk is configured
      * @return array<string, mixed> the manifest, with `manifest` holding its path
      */
-    public function create(): array
+    public function create(bool $offsite = true): array
     {
         $connection = DB::connection();
         $driver = $connection->getDriverName();
@@ -144,7 +156,297 @@ class BackupService
 
         $manifest['manifest'] = $manifestPath;
 
+        if ($offsite && $this->offsiteEnabled()) {
+            $manifest['offsite'] = $this->ship($manifest, $manifestPath);
+
+            // The local manifest records where the sealed copy went, so
+            // `backups:fetch` and retention do not have to guess object names.
+            file_put_contents(
+                $manifestPath,
+                json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n",
+            );
+        }
+
         return $manifest;
+    }
+
+    public function offsiteEnabled(): bool
+    {
+        return $this->offsiteDisk() !== null;
+    }
+
+    /**
+     * The configured off-site disk, or null when shipping is off.
+     */
+    public function offsiteDisk(): ?string
+    {
+        $disk = config('ecommerce.backups.offsite.disk');
+
+        if (! is_string($disk)) {
+            return null;
+        }
+
+        $disk = trim($disk);
+
+        return $disk === '' ? null : $disk;
+    }
+
+    private function offsitePrefix(): string
+    {
+        return trim((string) config('ecommerce.backups.offsite.prefix', 'backups'), '/');
+    }
+
+    private function offsitePath(string $name): string
+    {
+        $prefix = $this->offsitePrefix();
+
+        return $prefix === '' ? $name : "{$prefix}/{$name}";
+    }
+
+    /**
+     * Seal the finished dump and upload it with its manifest.
+     *
+     * The dump goes first: a manifest on the remote that points at a missing
+     * object would look like a backup that exists.
+     *
+     * @param  array<string, mixed>  $manifest
+     * @return array<string, mixed> the `offsite` block recorded in the manifest
+     */
+    public function ship(array $manifest, string $manifestPath): array
+    {
+        $diskName = $this->offsiteDisk() ?? throw new RuntimeException(
+            'No off-site disk is configured (BACKUP_OFFSITE_DISK).',
+        );
+
+        $file = dirname($manifestPath) . '/' . (string) ($manifest['file'] ?? '');
+
+        if (! is_file($file)) {
+            throw new RuntimeException("Cannot ship the backup: {$file} is missing.");
+        }
+
+        // Fail before touching the bucket when the key is missing or malformed:
+        // a backup storage account must never hold a readable database.
+        $sealed = $this->cipher->seal((string) file_get_contents($file));
+
+        $base = basename($manifestPath, '.json');
+        $object = $this->offsitePath($base . '.sql.gz.enc');
+        $manifestObject = $this->offsitePath($base . '.json');
+
+        $offsite = [
+            'disk' => $diskName,
+            'object' => $object,
+            'manifest_object' => $manifestObject,
+            'shipped_at' => now()->toIso8601String(),
+            'encryption' => [
+                'cipher' => BackupCipher::CIPHER,
+                'sealed_bytes' => strlen($sealed),
+                'sealed_sha256' => hash('sha256', $sealed),
+            ],
+        ];
+
+        $disk = Storage::disk($diskName);
+
+        $disk->put($object, $sealed);
+        $disk->put($manifestObject, (string) json_encode(
+            array_merge($manifest, ['offsite' => $offsite]),
+            JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES,
+        ));
+
+        return $offsite;
+    }
+
+    /**
+     * @return string[] off-site manifest objects, newest first
+     */
+    public function offsiteManifests(): array
+    {
+        $diskName = $this->offsiteDisk();
+
+        if ($diskName === null) {
+            return [];
+        }
+
+        $files = array_values(array_filter(
+            Storage::disk($diskName)->files($this->offsitePrefix()),
+            fn (string $path) => str_ends_with($path, '.json'),
+        ));
+
+        usort($files, function (string $left, string $right) use ($diskName): int {
+            $read = fn (string $path) => (string) (json_decode(
+                (string) Storage::disk($diskName)->get($path),
+                true,
+            )['created_at'] ?? '');
+
+            return [$read($right), basename($right)] <=> [$read($left), basename($left)];
+        });
+
+        return $files;
+    }
+
+    public function latestOffsite(): ?string
+    {
+        return $this->offsiteManifests()[0] ?? null;
+    }
+
+    /**
+     * Download an off-site backup, prove the transport and the cipher, and write
+     * the plaintext dump to `$destination` (or a temporary file).
+     *
+     * @return array{ok: bool, manifest: ?array<string, mixed>, object: ?string, file: ?string, temporary: bool, checks: array<int, array{check: string, ok: bool, detail: string}>}
+     */
+    public function pullOffsite(?string $manifestObject = null, ?string $destination = null): array
+    {
+        $checks = [];
+        $add = function (string $check, bool $ok, string $detail) use (&$checks): void {
+            $checks[] = ['check' => $check, 'ok' => $ok, 'detail' => $detail];
+        };
+        // By reference: a failure must return the checks it has already
+        // collected, so the operator sees which step refused.
+        $fail = function () use (&$checks): array {
+            return [
+                'ok' => false,
+                'manifest' => null,
+                'object' => null,
+                'file' => null,
+                'temporary' => false,
+                'checks' => $checks,
+            ];
+        };
+
+        $diskName = $this->offsiteDisk();
+
+        if ($diskName === null) {
+            $add('offsite', false, 'no off-site disk is configured (BACKUP_OFFSITE_DISK)');
+
+            return $fail();
+        }
+
+        $manifestObject = $manifestObject ?: $this->latestOffsite();
+
+        if ($manifestObject === null) {
+            $add('offsite', false, "no backup manifest has been shipped to {$diskName}");
+
+            return $fail();
+        }
+
+        $disk = Storage::disk($diskName);
+        $decoded = json_decode((string) ($disk->exists($manifestObject) ? $disk->get($manifestObject) : ''), true);
+
+        if (! is_array($decoded)) {
+            $add('offsite', false, "cannot read the off-site manifest {$manifestObject}");
+
+            return $fail();
+        }
+
+        $offsite = (array) ($decoded['offsite'] ?? []);
+        $object = (string) ($offsite['object'] ?? '');
+
+        if ($object === '') {
+            $add('offsite', false, "{$manifestObject} does not describe a sealed object");
+
+            return $fail();
+        }
+
+        $add('offsite', true, "{$diskName}:{$object} shipped " . ($offsite['shipped_at'] ?? 'unknown'));
+
+        if (! $disk->exists($object)) {
+            $add('object', false, "missing from {$diskName}: {$object}");
+
+            return $fail();
+        }
+
+        $sealed = (string) $disk->get($object);
+        $digest = hash('sha256', $sealed);
+        $expected = (string) ($offsite['encryption']['sealed_sha256'] ?? '');
+
+        $add('transport', $expected !== '' && hash_equals($expected, $digest), "sealed sha256 {$digest}");
+
+        if ($expected === '' || ! hash_equals($expected, $digest)) {
+            return $fail();
+        }
+
+        try {
+            $plaintext = $this->cipher->open($sealed);
+        } catch (Throwable $e) {
+            $add('decrypt', false, 'cannot open the sealed object: ' . $e->getMessage());
+
+            return $fail();
+        }
+
+        $add('decrypt', true, sprintf('%s opened %d byte(s)', (string) ($offsite['encryption']['cipher'] ?? 'unknown'), strlen($plaintext)));
+
+        $temporary = $destination === null;
+        $target = $destination;
+
+        if ($temporary) {
+            $target = tempnam(sys_get_temp_dir(), 'backup-offsite-');
+
+            if ($target === false) {
+                $add('file', false, 'cannot create a temporary file for the download');
+
+                return $fail();
+            }
+        } else {
+            $directory = dirname((string) $target);
+
+            if (! is_dir($directory) && ! @mkdir($directory, 0775, true) && ! is_dir($directory)) {
+                $add('file', false, "cannot create the directory {$directory}");
+
+                return $fail();
+            }
+        }
+
+        file_put_contents((string) $target, $plaintext);
+
+        $add('file', true, (string) $target);
+
+        return [
+            'ok' => true,
+            'manifest' => $decoded,
+            'object' => $object,
+            'file' => $target,
+            'temporary' => $temporary,
+            'checks' => $checks,
+        ];
+    }
+
+    /**
+     * The off-site copy of the newest (or named) backup, put through the same
+     * drill as a local one: download, transport checksum, decrypt, then the
+     * real restore against the manifest row counts.
+     *
+     * @return array{ok: bool, manifest: string, drill: string, checks: array<int, array{check: string, ok: bool, detail: string}>}
+     */
+    public function verifyOffsite(?string $manifestObject = null, bool $restore = false, bool $keepScratch = false): array
+    {
+        $pull = $this->pullOffsite($manifestObject);
+
+        if (! $pull['ok'] || $pull['manifest'] === null || $pull['file'] === null) {
+            return ['ok' => false, 'manifest' => (string) ($manifestObject ?? ''), 'drill' => 'none', 'checks' => $pull['checks']];
+        }
+
+        try {
+            $result = $this->check($pull['manifest'], $pull['file'], $restore, $keepScratch, (string) $pull['object']);
+        } finally {
+            if ($pull['temporary']) {
+                @unlink($pull['file']);
+            }
+        }
+
+        array_unshift($result['checks'], [
+            'check' => 'manifest',
+            'ok' => true,
+            'detail' => sprintf(
+                '%s backup of %s, written %s',
+                $pull['manifest']['driver'] ?? 'unknown',
+                $pull['manifest']['database'] ?? 'unknown',
+                $pull['manifest']['created_at'] ?? 'unknown',
+            ),
+        ], ...$pull['checks']);
+
+        $result['object'] = $pull['object'];
+
+        return $result;
     }
 
     /**
@@ -167,34 +469,62 @@ class BackupService
             ];
         }
 
+        $manifest = $this->readManifest($manifestPath);
+
+        if ($manifest === null) {
+            return [
+                'ok' => false,
+                'manifest' => $manifestPath,
+                'drill' => 'none',
+                'checks' => [[
+                    'check' => 'manifest',
+                    'ok' => false,
+                    'detail' => "cannot read a backup manifest at {$manifestPath}",
+                ]],
+            ];
+        }
+
+        $file = dirname($manifestPath) . '/' . (string) ($manifest['file'] ?? '');
+        $result = $this->check($manifest, $file, $restore, $keepScratch, $file);
+
+        array_unshift($result['checks'], [
+            'check' => 'manifest',
+            'ok' => true,
+            'detail' => sprintf(
+                '%s backup of %s, written %s',
+                $manifest['driver'] ?? 'unknown',
+                $manifest['database'] ?? 'unknown',
+                $manifest['created_at'] ?? 'unknown',
+            ),
+        ]);
+
+        $result['manifest'] = $manifestPath;
+
+        return $result;
+    }
+
+    /**
+     * Run the format, file, checksum and restore checks against one manifest and
+     * one dump file. Shared by the local verify and the off-site download, so a
+     * remote copy is held to exactly the same standard as a local one.
+     *
+     * @param  array<string, mixed>  $manifest
+     * @return array{ok: bool, manifest: string, drill: string, checks: array<int, array{check: string, ok: bool, detail: string}>}
+     */
+    private function check(array $manifest, string $file, bool $restore, bool $keepScratch, string $label): array
+    {
         $checks = [];
         $add = function (string $check, bool $ok, string $detail) use (&$checks): void {
             $checks[] = ['check' => $check, 'ok' => $ok, 'detail' => $detail];
         };
-
-        $manifest = $this->readManifest($manifestPath);
         $drill = 'none';
-
-        if ($manifest === null) {
-            $add('manifest', false, "cannot read a backup manifest at {$manifestPath}");
-
-            return ['ok' => false, 'manifest' => $manifestPath, 'drill' => $drill, 'checks' => $checks];
-        }
-
-        $add('manifest', true, sprintf(
-            '%s backup of %s, written %s',
-            $manifest['driver'] ?? 'unknown',
-            $manifest['database'] ?? 'unknown',
-            $manifest['created_at'] ?? 'unknown',
-        ));
         $add('format', ($manifest['format'] ?? null) === self::FORMAT, 'format ' . ($manifest['format'] ?? 'missing') . ' (this build reads ' . self::FORMAT . ')');
 
-        $file = dirname($manifestPath) . '/' . (string) ($manifest['file'] ?? '');
         $exists = is_file($file);
-        $add('file', $exists, $exists ? $file : "missing: {$file}");
+        $add('file', $exists, $exists ? $label : "missing: {$label}");
 
         if (! $exists) {
-            return ['ok' => false, 'manifest' => $manifestPath, 'drill' => $drill, 'checks' => $checks];
+            return ['ok' => false, 'manifest' => $label, 'drill' => $drill, 'checks' => $checks];
         }
 
         $bytes = (int) filesize($file);
@@ -235,23 +565,29 @@ class BackupService
 
         return [
             'ok' => array_reduce($checks, fn (bool $carry, array $check) => $carry && $check['ok'], true),
-            'manifest' => $manifestPath,
+            'manifest' => $label,
             'drill' => $drill,
             'checks' => $checks,
         ];
     }
 
     /**
-     * @return array{kept: int, deleted: string[]}
+     * @return array{kept: int, deleted: string[], offsite_deleted: string[]}
      */
     public function prune(?int $keep = null): array
     {
         $keep = max(1, $keep ?? (int) config('ecommerce.backups.keep', 14));
         $manifests = $this->manifests();
         $deleted = [];
+        $offsiteDeleted = [];
 
         foreach (array_slice($manifests, $keep) as $manifestPath) {
             $manifest = $this->readManifest($manifestPath);
+
+            // Retention applies to the bucket too: an off-site copy that is never
+            // pruned turns a 14-day window into an unbounded bill and an
+            // unbounded blast radius.
+            $offsiteDeleted = array_merge($offsiteDeleted, $this->removeOffsite($manifest, $manifestPath));
 
             if (isset($manifest['file'])) {
                 $file = dirname($manifestPath) . '/' . (string) $manifest['file'];
@@ -266,7 +602,57 @@ class BackupService
             }
         }
 
-        return ['kept' => min(count($manifests), $keep), 'deleted' => $deleted];
+        return [
+            'kept' => min(count($manifests), $keep),
+            'deleted' => $deleted,
+            'offsite_deleted' => $offsiteDeleted,
+        ];
+    }
+
+    /**
+     * Delete the off-site objects belonging to a pruned backup, using the
+     * manifest when it says where they are and the naming convention otherwise.
+     *
+     * @param  array<string, mixed>|null  $manifest
+     * @return string[]
+     */
+    private function removeOffsite(?array $manifest, string $manifestPath): array
+    {
+        $diskName = $this->offsiteDisk();
+
+        if ($diskName === null) {
+            return [];
+        }
+
+        $offsite = (array) ($manifest['offsite'] ?? []);
+        $objects = [];
+
+        foreach (['object', 'manifest_object'] as $key) {
+            if (isset($offsite[$key]) && (string) $offsite[$key] !== '') {
+                $objects[] = (string) $offsite[$key];
+            }
+        }
+
+        if ($objects === []) {
+            $base = basename($manifestPath, '.json');
+            $objects = [$this->offsitePath($base . '.json'), $this->offsitePath($base . '.sql.gz.enc')];
+        }
+
+        $disk = Storage::disk($diskName);
+        $removed = [];
+
+        foreach ($objects as $object) {
+            try {
+                if ($disk->exists($object) && $disk->delete($object)) {
+                    $removed[] = $object;
+                }
+            } catch (Throwable) {
+                // A failed delete must not stop the local prune; the object is
+                // retried on the next run because the manifest is still counted.
+            }
+        }
+
+        return $removed;
     }
 
     /**

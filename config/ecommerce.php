@@ -245,6 +245,12 @@ return [
     | backups structurally only. The name must differ from the live database and
     | contain `restore`, `verify`, `scratch` or `drill` — the drill drops it.
     |
+    | `offsite` is where the copy that survives this machine goes. Set `disk` to
+    | a filesystem disk from config/filesystems.php (an S3 bucket, for example)
+    | and every finished dump is sealed with AES-256-GCM under `prefix` before it
+    | is uploaded with its manifest. `key` is REQUIRED whenever `disk` is set:
+    | without it the backup fails instead of uploading a readable database.
+    |
     */
     'backups' => [
         'enabled'   => (bool) env('BACKUPS_ENABLED', true),
@@ -254,6 +260,12 @@ return [
         'mysql'     => env('MYSQL_BINARY', 'mysql'),
 
         'verify_database' => env('BACKUP_VERIFY_DATABASE'),
+
+        'offsite' => [
+            'disk'   => env('BACKUP_OFFSITE_DISK'),
+            'prefix' => env('BACKUP_OFFSITE_PREFIX', 'backups'),
+            'key'    => env('BACKUP_ENCRYPTION_KEY'),
+        ],
     ],
 
     /*

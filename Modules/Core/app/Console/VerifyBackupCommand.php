@@ -9,6 +9,7 @@ class VerifyBackupCommand extends Command
 {
     protected $signature = 'backups:verify
         {--manifest= : Verify this manifest instead of the newest one}
+        {--offsite : Download the newest sealed copy from object storage and verify that}
         {--restore : Import a MySQL dump into BACKUP_VERIFY_DATABASE and compare row counts}
         {--keep-scratch : Keep the scratch database the drill imported into}';
 
@@ -16,11 +17,17 @@ class VerifyBackupCommand extends Command
 
     public function handle(BackupService $backups): int
     {
-        $result = $backups->verify(
-            $this->option('manifest') ?: null,
-            (bool) $this->option('restore'),
-            (bool) $this->option('keep-scratch'),
-        );
+        $result = $this->option('offsite')
+            ? $backups->verifyOffsite(
+                $this->option('manifest') ?: null,
+                (bool) $this->option('restore'),
+                (bool) $this->option('keep-scratch'),
+            )
+            : $backups->verify(
+                $this->option('manifest') ?: null,
+                (bool) $this->option('restore'),
+                (bool) $this->option('keep-scratch'),
+            );
 
         foreach ($result['checks'] as $check) {
             $this->line(sprintf('[%s] %s: %s', $check['ok'] ? 'ok' : 'FAIL', $check['check'], $check['detail']));

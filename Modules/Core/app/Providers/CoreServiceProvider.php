@@ -6,6 +6,7 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Gate;
 use Modules\Core\Console\BackupDatabaseCommand;
 use Modules\Core\Console\CheckAlertsCommand;
+use Modules\Core\Console\FetchBackupCommand;
 use Modules\Core\Console\PruneLogsCommand;
 use Modules\Core\Console\SnapshotMetricsCommand;
 use Modules\Core\Console\VerifyBackupCommand;
@@ -39,6 +40,7 @@ class CoreServiceProvider extends ModuleServiceProvider
         CheckAlertsCommand::class,
         BackupDatabaseCommand::class,
         VerifyBackupCommand::class,
+        FetchBackupCommand::class,
     ];
 
     /**
@@ -97,6 +99,20 @@ class CoreServiceProvider extends ModuleServiceProvider
 
             if ($hasRecipient) {
                 $verify->emailOutputOnFailure($recipient);
+            }
+
+            // The off-site copy is what survives this machine, so it gets its own
+            // drill: download, decrypt, then a real restore of the remote object.
+            if (config('ecommerce.backups.offsite.disk')) {
+                $offsiteVerify = $schedule->command(
+                    config('ecommerce.backups.verify_database')
+                        ? 'backups:verify --offsite --restore'
+                        : 'backups:verify --offsite',
+                )->dailyAt('03:30')->withoutOverlapping();
+
+                if ($hasRecipient) {
+                    $offsiteVerify->emailOutputOnFailure($recipient);
+                }
             }
         }
 

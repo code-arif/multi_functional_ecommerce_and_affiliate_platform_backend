@@ -10,7 +10,8 @@ class BackupDatabaseCommand extends Command
 {
     protected $signature = 'backups:create
         {--keep= : Keep this many backups instead of the configured number}
-        {--no-prune : Write the backup and leave older ones in place}';
+        {--no-prune : Write the backup and leave older ones in place}
+        {--no-offsite : Do not ship this backup to the configured object storage disk}';
 
     protected $description = 'Write a compressed database backup with a manifest, then apply retention.';
 
@@ -23,7 +24,7 @@ class BackupDatabaseCommand extends Command
         }
 
         try {
-            $manifest = $backups->create();
+            $manifest = $backups->create(! $this->option('no-offsite'));
         } catch (Throwable $e) {
             $this->error('Backup failed: ' . $e->getMessage());
 
@@ -38,6 +39,19 @@ class BackupDatabaseCommand extends Command
             substr((string) $manifest['sha256'], 0, 12),
         ));
 
+        if (isset($manifest['offsite'])) {
+            $offsite = (array) $manifest['offsite'];
+
+            $this->info(sprintf(
+                'Shipped to %s:%s (sealed with %s).',
+                $offsite['disk'],
+                $offsite['object'],
+                $offsite['encryption']['cipher'],
+            ));
+        } elseif ($backups->offsiteEnabled()) {
+            $this->line('Off-site shipping skipped (--no-offsite).');
+        }
+
         if ($this->option('no-prune')) {
             return self::SUCCESS;
         }
@@ -46,9 +60,10 @@ class BackupDatabaseCommand extends Command
         $pruned = $backups->prune($keep);
 
         $this->line(sprintf(
-            'Retention: %d backup(s) kept, %d removed.',
+            'Retention: %d backup(s) kept, %d removed%s.',
             $pruned['kept'],
             count($pruned['deleted']),
+            $pruned['offsite_deleted'] === [] ? '' : sprintf(', %d off-site object(s) deleted', count($pruned['offsite_deleted'])),
         ));
 
         return self::SUCCESS;
