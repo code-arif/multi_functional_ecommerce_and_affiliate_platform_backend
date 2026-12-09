@@ -225,8 +225,18 @@ class BackupService
         }
 
         // Fail before touching the bucket when the key is missing or malformed:
-        // a backup storage account must never hold a readable database.
-        $sealed = $this->cipher->seal((string) file_get_contents($file));
+        // a backup storage account must never hold a readable database. Sealing
+        // streams the dump in chunks, so a multi-gigabyte dump never sits in
+        // memory just to be encrypted.
+        $sealedPath = (string) tempnam(sys_get_temp_dir(), 'backup-seal-');
+
+        try {
+            $sealed = $this->cipher->sealStream($file, $sealedPath);
+        } catch (Throwable $e) {
+            @unlink($sealedPath);
+
+            throw $e;
+        }
 
         $base = basename($manifestPath, '.json');
         $object = $this->offsitePath($base . '.sql.gz.enc');
@@ -239,17 +249,34 @@ class BackupService
             'shipped_at' => now()->toIso8601String(),
             'encryption' => [
                 'cipher' => BackupCipher::CIPHER,
-                'sealed_bytes' => strlen($sealed),
-                'sealed_sha256' => hash('sha256', $sealed),
+                'format' => $sealed['format'],
+                'chunk_bytes' => $sealed['format'] === BackupCipher::FORMAT_CHUNKED ? $this->cipher->chunkBytes() : null,
+                'sealed_bytes' => $sealed['bytes'],
+                'sealed_sha256' => $sealed['sha256'],
             ],
         ];
 
         $disk = Storage::disk($diskName);
+        $handle = @fopen($sealedPath, 'rb');
+
+        if ($handle === false) {
+            @unlink($sealedPath);
+
+            throw new RuntimeException("Cannot read the sealed backup at {$sealedPath}.");
+        }
+
+        try {
+            // Uploaded as a stream, so a large sealed dump is never in memory.
+            $uploaded = $disk->put($object, $handle);
+        } finally {
+            fclose($handle);
+            @unlink($sealedPath);
+        }
 
         // A disk configured with throw=false reports a failed upload by
         // returning false, not by throwing. Treat that as a failed backup: a
         // backup that never left the box must not be logged as shipped.
-        if ($disk->put($object, $sealed) === false) {
+        if ($uploaded === false) {
             throw new RuntimeException("Uploading {$object} to {$diskName} failed (check the bucket, credentials and endpoint).");
         }
 
@@ -366,26 +393,7 @@ class BackupService
             return $fail();
         }
 
-        $sealed = (string) $disk->get($object);
-        $digest = hash('sha256', $sealed);
         $expected = (string) ($offsite['encryption']['sealed_sha256'] ?? '');
-
-        $add('transport', $expected !== '' && hash_equals($expected, $digest), "sealed sha256 {$digest}");
-
-        if ($expected === '' || ! hash_equals($expected, $digest)) {
-            return $fail();
-        }
-
-        try {
-            $plaintext = $this->cipher->open($sealed);
-        } catch (Throwable $e) {
-            $add('decrypt', false, 'cannot open the sealed object: ' . $e->getMessage());
-
-            return $fail();
-        }
-
-        $add('decrypt', true, sprintf('%s opened %d byte(s)', (string) ($offsite['encryption']['cipher'] ?? 'unknown'), strlen($plaintext)));
-
         $temporary = $destination === null;
         $target = $destination;
 
@@ -407,7 +415,53 @@ class BackupService
             }
         }
 
-        file_put_contents((string) $target, $plaintext);
+        // Stream the object to a temporary file, hashing as it arrives, so the
+        // transport check still runs before any ciphertext reaches the cipher
+        // and nothing is held in memory.
+        $sealedPath = (string) tempnam(sys_get_temp_dir(), 'backup-download-');
+        $download = $this->downloadObject($disk, $object, $sealedPath);
+
+        $discard = function () use (&$sealedPath, $temporary, $target): void {
+            @unlink($sealedPath);
+
+            if ($temporary) {
+                @unlink((string) $target);
+            }
+        };
+
+        if (! $download['ok']) {
+            $discard();
+            $add('object', false, $download['detail']);
+
+            return $fail();
+        }
+
+        $add('transport', $expected !== '' && hash_equals($expected, $download['sha256']), "sealed sha256 {$download['sha256']}");
+
+        if ($expected === '' || ! hash_equals($expected, $download['sha256'])) {
+            $discard();
+
+            return $fail();
+        }
+
+        try {
+            $opened = $this->cipher->openStream($sealedPath, (string) $target);
+        } catch (Throwable $e) {
+            $discard();
+            $add('decrypt', false, 'cannot open the sealed object: ' . $e->getMessage());
+
+            return $fail();
+        }
+
+        @unlink($sealedPath);
+
+        $add('decrypt', true, sprintf(
+            '%s opened %s byte(s) from %d %s',
+            (string) ($offsite['encryption']['cipher'] ?? 'unknown'),
+            number_format($opened['plaintext_bytes']),
+            $opened['chunks'],
+            $opened['format'] === BackupCipher::FORMAT_CHUNKED ? 'chunk(s)' : 'single-message copy',
+        ));
 
         // No `file` check here: check() reports the decrypted dump itself.
         return [
@@ -576,73 +630,171 @@ class BackupService
                 continue;
             }
 
-            $sealed = (string) $disk->get($object);
-
-            if ($this->opensWith($newKey, $sealed)) {
-                // A previous run already re-sealed this one; only the manifest
-                // may still carry the old digest.
-                if (! $dryRun) {
-                    $this->writeOffsiteManifest($disk, $path, $manifest, $object, $sealed);
-                }
-
-                $objects[] = ['object' => $object, 'status' => 'already', 'detail' => 'already sealed with the current key'];
-                $already++;
-
-                continue;
-            }
+            // Everything here works through temporary files and streams, so a
+            // large copy is re-sealed without being held in memory.
+            $sealedPath = (string) tempnam(sys_get_temp_dir(), 'backup-rotate-in-');
+            $plainPath = (string) tempnam(sys_get_temp_dir(), 'backup-rotate-plain-');
+            $newPath = (string) tempnam(sys_get_temp_dir(), 'backup-rotate-out-');
 
             try {
-                $plaintext = $this->cipher->openWith($oldKey, $sealed);
-            } catch (Throwable $e) {
-                $objects[] = ['object' => $object, 'status' => 'failed', 'detail' => 'the previous key does not open it: ' . $e->getMessage()];
-                $failed++;
+                $download = $this->downloadObject($disk, $object, $sealedPath);
 
-                continue;
-            }
+                if (! $download['ok']) {
+                    $objects[] = ['object' => $object, 'status' => 'failed', 'detail' => $download['detail']];
+                    $failed++;
 
-            if ($dryRun) {
-                $objects[] = ['object' => $object, 'status' => 'would-rotate', 'detail' => number_format(strlen($plaintext)) . ' byte(s) would be re-sealed'];
+                    continue;
+                }
+
+                if ($this->decryptsWith($newKey, $sealedPath)) {
+                    // A previous run already re-sealed this one; only the
+                    // manifest may still carry the old digest.
+                    if (! $dryRun) {
+                        $this->writeOffsiteManifest($disk, $path, $manifest, $object, $download['sha256'], $download['bytes']);
+                    }
+
+                    $objects[] = ['object' => $object, 'status' => 'already', 'detail' => 'already sealed with the current key'];
+                    $already++;
+
+                    continue;
+                }
+
+                try {
+                    $opened = $this->cipher->openStreamWith($oldKey, $sealedPath, $plainPath);
+                } catch (Throwable $e) {
+                    $objects[] = ['object' => $object, 'status' => 'failed', 'detail' => 'the previous key does not open it: ' . $e->getMessage()];
+                    $failed++;
+
+                    continue;
+                }
+
+                if ($dryRun) {
+                    $objects[] = ['object' => $object, 'status' => 'would-rotate', 'detail' => number_format($opened['plaintext_bytes']) . ' byte(s) would be re-sealed'];
+                    $rotated++;
+
+                    continue;
+                }
+
+                $resealed = $this->cipher->sealStreamWith($newKey, $plainPath, $newPath);
+                $handle = @fopen($newPath, 'rb');
+
+                if ($handle === false) {
+                    $objects[] = ['object' => $object, 'status' => 'failed', 'detail' => 'cannot read the re-sealed copy'];
+                    $failed++;
+
+                    continue;
+                }
+
+                try {
+                    $uploaded = $disk->put($object, $handle);
+                } finally {
+                    fclose($handle);
+                }
+
+                if ($uploaded === false) {
+                    $objects[] = ['object' => $object, 'status' => 'failed', 'detail' => "uploading the re-sealed object to {$diskName} failed"];
+                    $failed++;
+
+                    continue;
+                }
+
+                $this->writeOffsiteManifest($disk, $path, $manifest, $object, $resealed['sha256'], $resealed['bytes'], $resealed['format']);
+
+                // Read back what the bucket now holds: the copy that matters is
+                // the one on the remote, not the bytes that were just written.
+                $checkPath = (string) tempnam(sys_get_temp_dir(), 'backup-rotate-check-');
+
+                try {
+                    $back = $this->downloadObject($disk, $object, $checkPath);
+                    $reopens = $back['ok'] && $this->decryptsWith($newKey, $checkPath);
+                } finally {
+                    @unlink($checkPath);
+                }
+
+                if (! $reopens) {
+                    $objects[] = ['object' => $object, 'status' => 'failed', 'detail' => 'the re-sealed object does not open with the new key'];
+                    $failed++;
+
+                    continue;
+                }
+
+                $objects[] = ['object' => $object, 'status' => 'rotated', 'detail' => number_format($opened['plaintext_bytes']) . ' byte(s) re-sealed'];
                 $rotated++;
-
-                continue;
+            } finally {
+                @unlink($sealedPath);
+                @unlink($plainPath);
+                @unlink($newPath);
             }
-
-            $resealed = $this->cipher->sealWith($newKey, $plaintext);
-
-            if ($disk->put($object, $resealed) === false) {
-                $objects[] = ['object' => $object, 'status' => 'failed', 'detail' => "uploading the re-sealed object to {$diskName} failed"];
-                $failed++;
-
-                continue;
-            }
-
-            $this->writeOffsiteManifest($disk, $path, $manifest, $object, $resealed);
-
-            // Read back what the bucket now holds: the copy that matters is the
-            // one on the remote, not the bytes that were in memory.
-            if (! $this->opensWith($newKey, (string) $disk->get($object))) {
-                $objects[] = ['object' => $object, 'status' => 'failed', 'detail' => 'the re-sealed object does not open with the new key'];
-                $failed++;
-
-                continue;
-            }
-
-            $objects[] = ['object' => $object, 'status' => 'rotated', 'detail' => number_format(strlen($plaintext)) . ' byte(s) re-sealed'];
-            $rotated++;
         }
 
         return ['rotated' => $rotated, 'already' => $already, 'failed' => $failed, 'objects' => $objects];
     }
 
-    private function opensWith(string $key, string $sealed): bool
+    /**
+     * Whether the key opens this sealed file. The probe discards the plaintext
+     * as it goes, so it never holds the dump in memory either.
+     */
+    private function decryptsWith(string $key, string $sealedPath): bool
     {
+        $sink = (string) tempnam(sys_get_temp_dir(), 'backup-probe-');
+
         try {
-            $this->cipher->openWith($key, $sealed);
+            $this->cipher->openStreamWith($key, $sealedPath, $sink);
 
             return true;
         } catch (Throwable) {
             return false;
+        } finally {
+            @unlink($sink);
         }
+    }
+
+    /**
+     * Copy an object to a local file, returning the sha256 of the bytes that
+     * arrived. Streaming keeps a large object out of memory.
+     *
+     * @return array{ok: bool, detail: string, sha256: string, bytes: int}
+     */
+    private function downloadObject(mixed $disk, string $object, string $destination): array
+    {
+        $stream = $disk->readStream($object);
+
+        if (! is_resource($stream)) {
+            return ['ok' => false, 'detail' => "cannot read {$object} from the bucket", 'sha256' => '', 'bytes' => 0];
+        }
+
+        $out = @fopen($destination, 'wb');
+
+        if ($out === false) {
+            fclose($stream);
+
+            return ['ok' => false, 'detail' => "cannot write the download to {$destination}", 'sha256' => '', 'bytes' => 0];
+        }
+
+        $hash = hash_init('sha256');
+        $bytes = 0;
+
+        try {
+            while (! feof($stream)) {
+                $buffer = fread($stream, 1 << 20);
+
+                if ($buffer === false || $buffer === '') {
+                    break;
+                }
+
+                hash_update($hash, $buffer);
+                $bytes += strlen($buffer);
+
+                if (fwrite($out, $buffer) === false) {
+                    return ['ok' => false, 'detail' => "cannot write the download to {$destination}", 'sha256' => '', 'bytes' => $bytes];
+                }
+            }
+        } finally {
+            fclose($stream);
+            fclose($out);
+        }
+
+        return ['ok' => true, 'detail' => number_format($bytes) . ' byte(s) downloaded', 'sha256' => hash_final($hash), 'bytes' => $bytes];
     }
 
     /**
@@ -651,18 +803,25 @@ class BackupService
      *
      * @param  array<string, mixed>  $manifest
      */
-    private function writeOffsiteManifest(mixed $disk, string $path, array $manifest, string $object, string $sealed): void
+    private function writeOffsiteManifest(mixed $disk, string $path, array $manifest, string $object, string $sealedSha256, int $sealedBytes, ?int $format = null): void
     {
-        $manifest['offsite']['object'] = $object;
-        $manifest['offsite']['encryption'] = array_merge(
+        $encryption = array_merge(
             (array) ($manifest['offsite']['encryption'] ?? []),
             [
                 'cipher' => BackupCipher::CIPHER,
-                'sealed_bytes' => strlen($sealed),
-                'sealed_sha256' => hash('sha256', $sealed),
+                'sealed_bytes' => $sealedBytes,
+                'sealed_sha256' => $sealedSha256,
                 'rotated_at' => now()->toIso8601String(),
             ],
         );
+
+        if ($format !== null) {
+            $encryption['format'] = $format;
+            $encryption['chunk_bytes'] = $format === BackupCipher::FORMAT_CHUNKED ? $this->cipher->chunkBytes() : null;
+        }
+
+        $manifest['offsite']['object'] = $object;
+        $manifest['offsite']['encryption'] = $encryption;
 
         $disk->put($path, (string) json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
 

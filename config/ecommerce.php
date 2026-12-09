@@ -270,6 +270,11 @@ return [
             // `backups:rotate-key` to open them before re-sealing under `key`.
             // Remove it from the environment once the rotation reports success.
             'previous_key' => env('BACKUP_ENCRYPTION_KEY_PREVIOUS'),
+
+            // Plaintext bytes per sealed chunk. A dump is encrypted and
+            // uploaded one chunk at a time, so memory use follows this number,
+            // not the size of the database.
+            'chunk_bytes' => (int) env('BACKUP_CHUNK_BYTES', 1048576),
         ],
     ],
 

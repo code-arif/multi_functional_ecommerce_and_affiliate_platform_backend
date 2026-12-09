@@ -209,11 +209,12 @@ it('ships a sealed copy and its manifest to object storage', function () {
     Storage::disk('offsite')->assertExists($offsite['object']);
     Storage::disk('offsite')->assertExists($offsite['manifest_object']);
 
-    expect(str_starts_with($sealed, BackupCipher::MAGIC))->toBeTrue()
+    expect(str_starts_with($sealed, BackupCipher::MAGIC_V2))->toBeTrue()
         // A sealed object must never contain the dump in a readable form.
         ->and($sealed)->not->toContain('INSERT INTO')
         ->and($offsite['disk'])->toBe('offsite')
         ->and($offsite['encryption']['cipher'])->toBe('aes-256-gcm')
+        ->and($offsite['encryption']['format'])->toBe(BackupCipher::FORMAT_CHUNKED)
         ->and($offsite['encryption']['sealed_bytes'])->toBe(strlen($sealed))
         ->and($offsite['encryption']['sealed_sha256'])->toBe(hash('sha256', $sealed))
         ->and(hash('sha256', app(BackupCipher::class)->open($sealed)))->toBe($manifest['sha256']);
@@ -226,6 +227,29 @@ it('ships a sealed copy and its manifest to object storage', function () {
         ->and($remote['tables'])->toHaveKey('orders')
         ->and($remote['offsite']['object'])->toBe($offsite['object'])
         ->and(app(BackupService::class)->readManifest($manifest['manifest'])['offsite']['object'])->toBe($offsite['object']);
+});
+
+it('ships a dump sealed in many chunks and restores it', function () {
+    backupsOffsite();
+    // A small chunk turns the test dump into a genuinely multi-chunk object.
+    config(['ecommerce.backups.offsite.chunk_bytes' => 1024]);
+
+    $manifest = app(BackupService::class)->create();
+    $encryption = $manifest['offsite']['encryption'];
+
+    expect($encryption['format'])->toBe(BackupCipher::FORMAT_CHUNKED)
+        ->and($encryption['chunk_bytes'])->toBe(1024)
+        ->and($encryption['sealed_bytes'])->toBeGreaterThan(1024);
+
+    $result = app(BackupService::class)->verifyOffsite();
+    $checks = array_column($result['checks'], 'ok', 'check');
+    $decrypt = collect($result['checks'])->firstWhere('check', 'decrypt');
+
+    expect($result['ok'])->toBeTrue()
+        ->and($checks['transport'])->toBeTrue()
+        ->and($checks['decrypt'])->toBeTrue()
+        ->and($checks['restore'])->toBeTrue()
+        ->and($decrypt['detail'])->toContain('chunk(s)');
 });
 
 it('downloads the off-site copy and drills it like a local backup', function () {
