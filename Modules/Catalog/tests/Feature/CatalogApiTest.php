@@ -2,11 +2,11 @@
 
 namespace Modules\Catalog\Tests\Feature;
 
-use Tests\TestCase;
 use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
-use Modules\Catalog\Models\Category;
 use Modules\Catalog\Models\Brand;
+use Modules\Catalog\Models\Category;
 use Modules\Notifications\Notifications\BrandProposedNotification;
 use Modules\Notifications\Notifications\BrandStatusNotification;
 use Modules\Notifications\Notifications\CategoryProposedNotification;
@@ -16,15 +16,18 @@ use Modules\Orders\Models\OrderItem;
 use Modules\Product\Models\Product;
 use Modules\RBAC\Database\Seeders\RBACSeeder;
 use Modules\Vendor\Models\Vendor;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
 
 class CatalogApiTest extends TestCase
 {
     use RefreshDatabase;
 
     private User $user;
+
     private Category $category;
+
     private Brand $brand;
+
     private Product $product;
 
     protected function setUp(): void
@@ -32,32 +35,32 @@ class CatalogApiTest extends TestCase
         parent::setUp();
 
         $this->user = User::factory()->create([
-            'name'   => 'Test Customer',
-            'email'  => 'customer@example.com',
+            'name' => 'Test Customer',
+            'email' => 'customer@example.com',
             'status' => 'active',
         ]);
 
         $this->category = Category::factory()->create([
-            'name'      => 'Electronics',
-            'slug'      => 'electronics',
+            'name' => 'Electronics',
+            'slug' => 'electronics',
             'is_active' => true,
         ]);
 
         $this->brand = Brand::factory()->create([
-            'name'      => 'Apple',
-            'slug'      => 'apple',
+            'name' => 'Apple',
+            'slug' => 'apple',
             'is_active' => true,
         ]);
 
         $this->product = Product::factory()->create([
             'category_id' => $this->category->id,
-            'brand_id'    => $this->brand->id,
-            'name'        => 'iPhone 15 Pro',
-            'slug'        => 'iphone-15-pro',
-            'sku'         => 'IP15P-256',
-            'type'        => 'simple',
-            'price'       => 1199.00,
-            'status'      => 'active',
+            'brand_id' => $this->brand->id,
+            'name' => 'iPhone 15 Pro',
+            'slug' => 'iphone-15-pro',
+            'sku' => 'IP15P-256',
+            'type' => 'simple',
+            'price' => 1199.00,
+            'status' => 'active',
         ]);
     }
 
@@ -68,25 +71,25 @@ class CatalogApiTest extends TestCase
     {
         $child = Category::factory()->create([
             'parent_id' => $this->category->id,
-            'name'      => 'Laptops',
-            'slug'      => 'laptops',
+            'name' => 'Laptops',
+            'slug' => 'laptops',
             'is_active' => true,
-            'status'    => 'approved',
+            'status' => 'approved',
         ]);
 
         Category::factory()->create([
             'parent_id' => $this->category->id,
-            'name'      => 'Pending Child',
-            'slug'      => 'pending-child',
+            'name' => 'Pending Child',
+            'slug' => 'pending-child',
             'is_active' => true,
-            'status'    => 'pending',
+            'status' => 'pending',
         ]);
 
         Category::factory()->create([
-            'name'      => 'Pending Root',
-            'slug'      => 'pending-root',
+            'name' => 'Pending Root',
+            'slug' => 'pending-root',
             'is_active' => true,
-            'status'    => 'pending',
+            'status' => 'pending',
         ]);
 
         $response = $this->getJson('/api/v1/categories');
@@ -136,10 +139,10 @@ class CatalogApiTest extends TestCase
         $createdCategories = [];
         for ($i = 1; $i <= 17; $i++) {
             $createdCategories[] = Category::factory()->create([
-                'name'       => "Popular Cat {$i}",
-                'slug'       => "popular-cat-{$i}",
-                'is_active'  => true,
-                'status'     => 'approved',
+                'name' => "Popular Cat {$i}",
+                'slug' => "popular-cat-{$i}",
+                'is_active' => true,
+                'status' => 'approved',
                 'sort_order' => $i,
             ]);
         }
@@ -156,23 +159,23 @@ class CatalogApiTest extends TestCase
 
         $createOrder = function (Product $prod, string $status = 'delivered', int $seq = 1): void {
             $order = Order::create([
-                'order_number'          => "ORD-POP-{$prod->id}-{$seq}",
-                'user_id'               => $this->user->id,
-                'status'                => $status,
-                'subtotal'              => 100,
-                'total_amount'          => 100,
-                'shipping_name'         => 'Customer',
-                'shipping_phone'        => '01700000000',
-                'shipping_address_line1'=> 'Road 1',
-                'shipping_city'         => 'Dhaka',
+                'order_number' => "ORD-POP-{$prod->id}-{$seq}",
+                'user_id' => $this->user->id,
+                'status' => $status,
+                'subtotal' => 100,
+                'total_amount' => 100,
+                'shipping_name' => 'Customer',
+                'shipping_phone' => '01700000000',
+                'shipping_address_line1' => 'Road 1',
+                'shipping_city' => 'Dhaka',
             ]);
             OrderItem::create([
-                'order_id'     => $order->id,
-                'product_id'   => $prod->id,
+                'order_id' => $order->id,
+                'product_id' => $prod->id,
                 'product_name' => $prod->name,
-                'unit_price'   => 100,
-                'quantity'     => 1,
-                'subtotal'     => 100,
+                'unit_price' => 100,
+                'quantity' => 1,
+                'subtotal' => 100,
             ]);
         };
 
@@ -216,8 +219,8 @@ class CatalogApiTest extends TestCase
     public function guest_gets_404_for_inactive_category(): void
     {
         $inactive = Category::factory()->create([
-            'name'      => 'Hidden',
-            'slug'      => 'hidden',
+            'name' => 'Hidden',
+            'slug' => 'hidden',
             'is_active' => false,
         ]);
 
@@ -231,40 +234,40 @@ class CatalogApiTest extends TestCase
     {
         $laptops = Category::factory()->create([
             'parent_id' => $this->category->id,
-            'name'      => 'Laptops',
-            'slug'      => 'laptops',
+            'name' => 'Laptops',
+            'slug' => 'laptops',
             'is_active' => true,
-            'status'    => 'approved',
+            'status' => 'approved',
         ]);
 
         Category::factory()->create([
             'parent_id' => $this->category->id,
-            'name'      => 'Pending Sub',
-            'slug'      => 'pending-sub',
+            'name' => 'Pending Sub',
+            'slug' => 'pending-sub',
             'is_active' => true,
-            'status'    => 'pending',
+            'status' => 'pending',
         ]);
 
         $dell = Brand::factory()->create(['name' => 'Dell', 'slug' => 'dell', 'is_active' => true, 'status' => 'approved']);
 
         Product::factory()->create([
-            'category_id'     => $laptops->id,
-            'brand_id'        => $dell->id,
-            'name'            => 'Dell XPS 15',
-            'slug'            => 'dell-xps-15',
-            'price'           => 1800,
+            'category_id' => $laptops->id,
+            'brand_id' => $dell->id,
+            'name' => 'Dell XPS 15',
+            'slug' => 'dell-xps-15',
+            'price' => 1800,
             'effective_price' => 1800,
-            'stock_quantity'  => 5,
-            'stock_status'    => 'in_stock',
-            'status'          => 'active',
+            'stock_quantity' => 5,
+            'stock_status' => 'in_stock',
+            'status' => 'active',
         ]);
 
         Product::factory()->create([
             'category_id' => $laptops->id,
-            'brand_id'    => $dell->id,
-            'name'        => 'Hidden Laptop',
-            'slug'        => 'hidden-laptop',
-            'status'      => 'inactive',
+            'brand_id' => $dell->id,
+            'name' => 'Hidden Laptop',
+            'slug' => 'hidden-laptop',
+            'status' => 'inactive',
         ]);
 
         // Root category includes active products in root + approved child subcategories
@@ -320,7 +323,7 @@ class CatalogApiTest extends TestCase
     {
         $inactive = Product::factory()->create([
             'status' => 'inactive',
-            'slug'   => 'inactive-product',
+            'slug' => 'inactive-product',
         ]);
 
         $response = $this->getJson("/api/v1/products/{$inactive->slug}");
@@ -394,24 +397,24 @@ class CatalogApiTest extends TestCase
     {
         $vendorUser = User::factory()->create(['email' => 'vendor-price@example.com', 'status' => 'active']);
         $vendor = Vendor::factory()->create([
-            'user_id'   => $vendorUser->id,
+            'user_id' => $vendorUser->id,
             'shop_name' => 'Test Vendor',
-            'slug'      => 'test-vendor',
-            'status'    => 'active',
+            'slug' => 'test-vendor',
+            'status' => 'active',
         ]);
 
         $this->product->vendorProductPrices()->create([
-            'vendor_id'      => $vendor->id,
-            'price'          => 1099.00,
-            'sale_price'     => 999.00,
+            'vendor_id' => $vendor->id,
+            'price' => 1099.00,
+            'sale_price' => 999.00,
             'stock_quantity' => 25,
-            'is_active'      => true,
+            'is_active' => true,
         ]);
 
         $this->assertDatabaseHas('vendor_product_prices', [
-            'vendor_id'  => $vendor->id,
+            'vendor_id' => $vendor->id,
             'product_id' => $this->product->id,
-            'price'      => 1099.00,
+            'price' => 1099.00,
         ]);
 
         $this->assertCount(1, $this->product->fresh()->vendors);
@@ -424,7 +427,7 @@ class CatalogApiTest extends TestCase
     {
         $pendingProduct = Product::factory()->create([
             'status' => 'pending',
-            'slug'   => 'pending-product',
+            'slug' => 'pending-product',
         ]);
 
         $this->assertEquals('pending', $pendingProduct->status);
@@ -440,7 +443,7 @@ class CatalogApiTest extends TestCase
     {
         $pendingProduct = Product::factory()->create([
             'status' => 'pending',
-            'slug'   => 'rejected-product',
+            'slug' => 'rejected-product',
         ]);
 
         $pendingProduct->reject();
@@ -460,11 +463,11 @@ class CatalogApiTest extends TestCase
 
         $catCreate = $this->actingAs($admin, 'sanctum')
             ->postJson('/api/v1/admin/categories/store', [
-                'name'            => 'Gaming Accessories',
+                'name' => 'Gaming Accessories',
                 'commission_rate' => 12.5,
-                'status'          => 'approved',
-                'is_active'       => true,
-                'meta_keywords'   => 'gaming,accessories',
+                'status' => 'approved',
+                'is_active' => true,
+                'meta_keywords' => 'gaming,accessories',
             ]);
 
         $catCreate->assertStatus(201)
@@ -487,8 +490,8 @@ class CatalogApiTest extends TestCase
 
         $brandCreate = $this->actingAs($admin, 'sanctum')
             ->postJson('/api/v1/admin/brands/store', [
-                'name'      => 'HyperGear',
-                'status'    => 'approved',
+                'name' => 'HyperGear',
+                'status' => 'approved',
                 'is_active' => true,
             ]);
 
@@ -521,10 +524,10 @@ class CatalogApiTest extends TestCase
         $vendorUser = User::factory()->create(['status' => 'active']);
         $vendorUser->assignRole('vendor');
         Vendor::factory()->create([
-            'user_id'   => $vendorUser->id,
+            'user_id' => $vendorUser->id,
             'shop_name' => 'Vendor Catalog Shop',
-            'slug'      => 'vendor-catalog-shop',
-            'status'    => 'active',
+            'slug' => 'vendor-catalog-shop',
+            'status' => 'active',
         ]);
 
         $this->actingAs($vendorUser, 'sanctum')
@@ -537,7 +540,7 @@ class CatalogApiTest extends TestCase
 
         $this->actingAs($vendorUser, 'sanctum')
             ->postJson('/api/v1/vendor/categories/store', [
-                'name'   => 'Vendor Proposed Category',
+                'name' => 'Vendor Proposed Category',
                 'status' => 'approved',
             ])
             ->assertStatus(201)
@@ -545,7 +548,7 @@ class CatalogApiTest extends TestCase
 
         $this->actingAs($vendorUser, 'sanctum')
             ->postJson('/api/v1/vendor/brands/store', [
-                'name'   => 'Vendor Proposed Brand',
+                'name' => 'Vendor Proposed Brand',
                 'status' => 'approved',
             ])
             ->assertStatus(201)
@@ -563,10 +566,10 @@ class CatalogApiTest extends TestCase
         $vendorUser = User::factory()->create(['status' => 'active']);
         $vendorUser->assignRole('vendor');
         Vendor::factory()->create([
-            'user_id'   => $vendorUser->id,
+            'user_id' => $vendorUser->id,
             'shop_name' => 'Notified Shop',
-            'slug'      => 'notified-shop',
-            'status'    => 'active',
+            'slug' => 'notified-shop',
+            'status' => 'active',
         ]);
 
         $proposal = $this->actingAs($vendorUser, 'sanctum')
@@ -617,8 +620,8 @@ class CatalogApiTest extends TestCase
 
         $this->actingAs($admin, 'sanctum')
             ->postJson('/api/v1/admin/brands/store', [
-                'name'      => 'NonTaggableBrand',
-                'status'    => 'approved',
+                'name' => 'NonTaggableBrand',
+                'status' => 'approved',
                 'is_active' => true,
             ])
             ->assertStatus(201)
@@ -655,10 +658,10 @@ class CatalogApiTest extends TestCase
         $vendorUser = User::factory()->create(['status' => 'active']);
         $vendorUser->assignRole('vendor');
         Vendor::factory()->create([
-            'user_id'   => $vendorUser->id,
+            'user_id' => $vendorUser->id,
             'shop_name' => 'Brand Proposal Shop',
-            'slug'      => 'brand-proposal-shop',
-            'status'    => 'active',
+            'slug' => 'brand-proposal-shop',
+            'status' => 'active',
         ]);
 
         $proposal = $this->actingAs($vendorUser, 'sanctum')

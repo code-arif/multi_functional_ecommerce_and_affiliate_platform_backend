@@ -26,6 +26,7 @@ trait HasSlug
 
             if ($slug === '') {
                 $fail("The {$label} name must contain letters or numbers.");
+
                 return;
             }
 

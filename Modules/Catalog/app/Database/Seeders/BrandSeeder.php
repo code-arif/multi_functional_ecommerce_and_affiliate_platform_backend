@@ -42,15 +42,15 @@ class BrandSeeder extends Seeder
             Brand::updateOrCreate(
                 ['slug' => $slug],
                 [
-                    'name'             => $brand['name'],
-                    'description'      => $brand['description'],
-                    'website'          => $brand['website'],
-                    'meta_title'       => "{$brand['name']} Authorized Brand Store",
+                    'name' => $brand['name'],
+                    'description' => $brand['description'],
+                    'website' => $brand['website'],
+                    'meta_title' => "{$brand['name']} Authorized Brand Store",
                     'meta_description' => $brand['description'],
-                    'is_active'        => true,
-                    'is_featured'      => $brand['featured'],
-                    'status'           => 'approved',
-                    'sort_order'       => $index + 1,
+                    'is_active' => true,
+                    'is_featured' => $brand['featured'],
+                    'status' => 'approved',
+                    'sort_order' => $index + 1,
                 ]
             );
         }

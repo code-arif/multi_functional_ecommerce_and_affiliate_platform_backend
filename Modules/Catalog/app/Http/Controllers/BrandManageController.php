@@ -22,9 +22,9 @@ class BrandManageController
     public function index(Request $request): JsonResponse
     {
         $brands = Brand::withCount('products')
-            ->when($request->search, fn($q) => $q->where('name', 'like', "%{$request->search}%"))
-            ->when($request->status, fn($q) => $q->where('status', $request->status))
-            ->when($request->filled('is_active'), fn($q) => $q->where('is_active', $request->boolean('is_active')))
+            ->when($request->search, fn ($q) => $q->where('name', 'like', "%{$request->search}%"))
+            ->when($request->status, fn ($q) => $q->where('status', $request->status))
+            ->when($request->filled('is_active'), fn ($q) => $q->where('is_active', $request->boolean('is_active')))
             ->orderBy('name')
             ->paginate($request->per_page ?? 50);
 
@@ -36,6 +36,7 @@ class BrandManageController
     {
         $brand->load(['creator', 'updater', 'products']);
         $brand->loadCount('products');
+
         return $this->successResponse(new BrandResource($brand));
     }
 
@@ -55,7 +56,7 @@ class BrandManageController
 
         // Notify admins/moderators when a vendor submits a brand proposal
         $user = $request->user();
-        if ($user && !$user->isAdmin() && !$user->isModerator()) {
+        if ($user && ! $user->isAdmin() && ! $user->isModerator()) {
             $user->loadMissing('vendor');
             $submittedBy = $user->vendor?->shop_name ?? $user->name;
             $admins = User::role(['super-admin', 'admin', 'moderator'])
@@ -130,12 +131,12 @@ class BrandManageController
     // Notify vendor creator when brand approval status changes
     private function notifyCreatorStatusChange(Brand $brand, string $status, ?string $reason = null): void
     {
-        if (!in_array($status, ['approved', 'rejected'], true)) {
+        if (! in_array($status, ['approved', 'rejected'], true)) {
             return;
         }
 
         $creator = $brand->creator;
-        if ($creator && !$creator->isAdmin() && !$creator->isModerator()) {
+        if ($creator && ! $creator->isAdmin() && ! $creator->isModerator()) {
             $creator->notify(new BrandStatusNotification($brand, $status, $reason));
         }
     }
@@ -147,6 +148,7 @@ class BrandManageController
             return $this->errorResponse('Cannot delete brand with associated products.', null, 400);
         }
         $brand->delete();
+
         return $this->noContentResponse('Brand deleted.');
     }
 }

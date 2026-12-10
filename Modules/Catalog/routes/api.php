@@ -4,6 +4,7 @@ use Illuminate\Support\Facades\Route;
 use Modules\Catalog\Http\Controllers\BrandManageController;
 use Modules\Catalog\Http\Controllers\CategoryController;
 use Modules\Catalog\Http\Controllers\CategoryManageController;
+
 /*
 |--------------------------------------------------------------------------
 | Catalog Module API Routes
@@ -21,7 +22,6 @@ Route::prefix('v1')->group(function () {
         Route::get('popular', [CategoryController::class, 'popular']); // DONE: Top 16 popular categories ordered by max orders
         Route::get('{slug}', [CategoryController::class, 'show']); // DONE: Single category details with filtered product listing
     });
-
 
     Route::middleware(['auth:sanctum', 'admin', 'banned'])->prefix('admin')->group(function () {
         // Categories Management

@@ -16,8 +16,8 @@ use Modules\Product\Models\Product;
 class Category extends Model
 {
     use HasFactory;
-    use HasUuid;
     use HasSlug, SoftDeletes;
+    use HasUuid;
 
     protected static function newFactory(): CategoryFactory
     {
@@ -47,12 +47,12 @@ class Category extends Model
 
     protected $casts = [
         'is_featured' => 'boolean',
-        'is_active'   => 'boolean',
-        'sort_order'  => 'integer',
+        'is_active' => 'boolean',
+        'sort_order' => 'integer',
         'commission_rate' => 'decimal:2',
-        'depth'       => 'integer',
-        'created_by'  => 'integer',
-        'updated_by'  => 'integer',
+        'depth' => 'integer',
+        'created_by' => 'integer',
+        'updated_by' => 'integer',
     ];
 
     protected static function booted()
@@ -67,12 +67,12 @@ class Category extends Model
 
             // Set created_by if auth user is logged in and not already set
             if (auth()->check()) {
-                if (!$category->created_by) {
+                if (! $category->created_by) {
                     $category->created_by = auth()->id();
                 }
 
                 // If not admin/moderator, force proposal status to pending
-                if (!auth()->user()->isAdmin() && !auth()->user()->isModerator()) {
+                if (! auth()->user()->isAdmin() && ! auth()->user()->isModerator()) {
                     $category->status = 'pending';
                 }
             }
@@ -142,13 +142,19 @@ class Category extends Model
 
     public function getImageUrlAttribute(): ?string
     {
-        if (!$this->image) return null;
-        return str_starts_with($this->image, 'http') ? $this->image : asset('storage/' . $this->image);
+        if (! $this->image) {
+            return null;
+        }
+
+        return str_starts_with($this->image, 'http') ? $this->image : asset('storage/'.$this->image);
     }
 
     public function getBannerUrlAttribute(): string
     {
-        if (!$this->banner) return asset('images/default-category-banner.jpg');
-        return str_starts_with($this->banner, 'http') ? $this->banner : asset('storage/' . $this->banner);
+        if (! $this->banner) {
+            return asset('images/default-category-banner.jpg');
+        }
+
+        return str_starts_with($this->banner, 'http') ? $this->banner : asset('storage/'.$this->banner);
     }
 }
