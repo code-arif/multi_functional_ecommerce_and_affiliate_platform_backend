@@ -65,16 +65,16 @@ class ReconcilePaymentsCommand extends Command
 
         if ($this->option('json')) {
             $this->line(json_encode([
-                'run'        => $run->uuid,
-                'provider'   => $run->provider,
+                'run' => $run->uuid,
+                'provider' => $run->provider,
                 'settled_on' => $run->settled_on->toDateString(),
-                'status'     => $run->status,
-                'matched'    => $run->matched_rows,
+                'status' => $run->status,
+                'matched' => $run->matched_rows,
                 'mismatches' => $run->mismatches->map(fn ($mismatch) => [
-                    'type'                    => $mismatch->type,
+                    'type' => $mismatch->type,
                     'provider_transaction_id' => $mismatch->provider_transaction_id,
-                    'provider_amount'         => $mismatch->provider_amount,
-                    'app_amount'              => $mismatch->app_amount,
+                    'provider_amount' => $mismatch->provider_amount,
+                    'app_amount' => $mismatch->app_amount,
                 ])->all(),
             ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
 
@@ -125,7 +125,7 @@ class ReconcilePaymentsCommand extends Command
         }
 
         $directory = (string) ($this->option('dir') ?: storage_path('app/settlements'));
-        $candidate = rtrim($directory, '/') . '/' . $provider . '-' . $date->format('Ymd') . '.csv';
+        $candidate = rtrim($directory, '/').'/'.$provider.'-'.$date->format('Ymd').'.csv';
 
         return [is_file($candidate) ? $candidate : null, false];
     }

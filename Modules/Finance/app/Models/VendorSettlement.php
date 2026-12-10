@@ -2,14 +2,15 @@
 
 namespace Modules\Finance\Models;
 
-use Modules\Vendor\Models\Vendor;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Core\Traits\HasUuid;
+use Modules\Vendor\Models\Vendor;
 
 class VendorSettlement extends Model
 {
     use HasUuid;
+
     protected $table = 'vendor_settlements';
 
     protected $fillable = [
@@ -27,14 +28,14 @@ class VendorSettlement extends Model
     ];
 
     protected $casts = [
-        'total_sales'      => 'decimal:2',
+        'total_sales' => 'decimal:2',
         'total_commission' => 'decimal:2',
-        'net_earnings'     => 'decimal:2',
-        'total_paid'       => 'decimal:2',
-        'balance_carried'  => 'decimal:2',
-        'period_start'     => 'date',
-        'period_end'       => 'date',
-        'finalized_at'     => 'datetime',
+        'net_earnings' => 'decimal:2',
+        'total_paid' => 'decimal:2',
+        'balance_carried' => 'decimal:2',
+        'period_start' => 'date',
+        'period_end' => 'date',
+        'finalized_at' => 'datetime',
     ];
 
     public function vendor(): BelongsTo

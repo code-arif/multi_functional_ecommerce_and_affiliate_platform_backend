@@ -2,9 +2,9 @@
 
 namespace Modules\Finance\Providers;
 
-use Modules\Orders\Events\OrderStatusUpdated;
-use Modules\Finance\Listeners\CalculateCommissionOnDelivered;
 use Illuminate\Foundation\Support\Providers\EventServiceProvider as ServiceProvider;
+use Modules\Finance\Listeners\CalculateCommissionOnDelivered;
+use Modules\Orders\Events\OrderStatusUpdated;
 
 class EventServiceProvider extends ServiceProvider
 {

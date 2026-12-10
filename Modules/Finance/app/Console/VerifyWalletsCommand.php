@@ -39,7 +39,7 @@ class VerifyWalletsCommand extends Command
 
         if ($this->option('json')) {
             $this->line(json_encode([
-                'ok'      => ! $hasDrift,
+                'ok' => ! $hasDrift,
                 'vendors' => $results,
             ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
         } else {
@@ -110,14 +110,14 @@ class VerifyWalletsCommand extends Command
             ->sum('amount'), 2);
 
         $stored = [
-            'wallet_balance'  => round((float) $vendor->wallet_balance, 2),
-            'total_earned'    => round((float) $vendor->total_earned, 2),
+            'wallet_balance' => round((float) $vendor->wallet_balance, 2),
+            'total_earned' => round((float) $vendor->total_earned, 2),
             'total_withdrawn' => round((float) $vendor->total_withdrawn, 2),
         ];
 
         $expected = [
-            'wallet_balance'  => $ledgerBalance,
-            'total_earned'    => $ledgerEarned,
+            'wallet_balance' => $ledgerBalance,
+            'total_earned' => $ledgerEarned,
             'total_withdrawn' => $withdrawn,
         ];
 
@@ -142,22 +142,22 @@ class VerifyWalletsCommand extends Command
         }
 
         return [
-            'vendor_id'       => $vendor->id,
-            'vendor_uuid'     => $vendor->uuid,
-            'shop_name'       => $vendor->shop_name,
-            'stored'          => $stored,
-            'expected'        => $expected,
-            'delta'           => round($stored['wallet_balance'] - $expected['wallet_balance'], 2),
-            'ledger_entries'  => $entries->count(),
-            'chain_errors'    => $chainErrors,
-            'mismatches'      => $mismatches,
-            'fixed'           => $fixed,
-            'ok'              => $ok,
+            'vendor_id' => $vendor->id,
+            'vendor_uuid' => $vendor->uuid,
+            'shop_name' => $vendor->shop_name,
+            'stored' => $stored,
+            'expected' => $expected,
+            'delta' => round($stored['wallet_balance'] - $expected['wallet_balance'], 2),
+            'ledger_entries' => $entries->count(),
+            'chain_errors' => $chainErrors,
+            'mismatches' => $mismatches,
+            'fixed' => $fixed,
+            'ok' => $ok,
         ];
     }
 
     /**
-     * @param array<int, array<string, mixed>> $results
+     * @param  array<int, array<string, mixed>>  $results
      */
     private function render(array $results): void
     {
@@ -172,7 +172,7 @@ class VerifyWalletsCommand extends Command
                 number_format($result['delta'], 2, '.', ''),
                 number_format($result['stored']['total_earned'], 2, '.', ''),
                 number_format($result['stored']['total_withdrawn'], 2, '.', ''),
-                $result['chain_errors'] === [] ? 'ok' : count($result['chain_errors']) . ' issue(s)',
+                $result['chain_errors'] === [] ? 'ok' : count($result['chain_errors']).' issue(s)',
                 $result['ok'] ? ($result['fixed'] ? 'FIXED' : 'OK') : 'DRIFT',
             ], $results)
         );

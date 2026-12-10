@@ -35,14 +35,14 @@ class TaxCalculatorTest extends TestCase
 
         $expected = [
             'Bangladesh' => 0.05,
-            'BD'         => 0.05,
+            'BD' => 0.05,
             'bangladesh' => 0.05,
-            'India'      => 0.18,
-            'IN'         => 0.18,
-            'UK'         => 0.20,
-            'GB'         => 0.20,
-            'USA'        => 0.0,
-            'US'         => 0.0,
+            'India' => 0.18,
+            'IN' => 0.18,
+            'UK' => 0.20,
+            'GB' => 0.20,
+            'USA' => 0.0,
+            'US' => 0.0,
         ];
 
         foreach ($expected as $country => $rate) {
@@ -98,10 +98,10 @@ class TaxCalculatorTest extends TestCase
 
         TaxRate::create([
             'tax_class_id' => TaxRate::where('country', 'BD')->value('tax_class_id'),
-            'country'      => 'BD',
-            'state'        => 'Chattogram',
-            'rate'         => 0.1000,
-            'is_active'    => true,
+            'country' => 'BD',
+            'state' => 'Chattogram',
+            'rate' => 0.1000,
+            'is_active' => true,
         ]);
 
         $this->assertEqualsWithDelta(0.10, $calculator->rateFor(['country' => 'Bangladesh', 'state' => 'Chattogram']), 0.00005);
@@ -110,11 +110,11 @@ class TaxCalculatorTest extends TestCase
         // Priority decides between two equally specific rows.
         TaxRate::create([
             'tax_class_id' => TaxRate::where('country', 'BD')->value('tax_class_id'),
-            'country'      => 'BD',
-            'state'        => 'Chattogram',
-            'rate'         => 0.1200,
-            'priority'     => 10,
-            'is_active'    => true,
+            'country' => 'BD',
+            'state' => 'Chattogram',
+            'rate' => 0.1200,
+            'priority' => 10,
+            'is_active' => true,
         ]);
 
         $this->assertEqualsWithDelta(0.12, $calculator->rateFor(['country' => 'Bangladesh', 'state' => 'Chattogram']), 0.00005);

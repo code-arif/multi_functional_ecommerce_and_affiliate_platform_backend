@@ -2,9 +2,9 @@
 
 namespace Modules\Finance\Listeners;
 
-use Modules\Orders\Events\OrderStatusUpdated;
-use Modules\Finance\Services\FinanceService;
 use Illuminate\Support\Facades\Log;
+use Modules\Finance\Services\FinanceService;
+use Modules\Orders\Events\OrderStatusUpdated;
 
 class CalculateCommissionOnDelivered
 {
@@ -21,7 +21,7 @@ class CalculateCommissionOnDelivered
 
         $order = $event->order;
 
-        if (!$order->vendor_id) {
+        if (! $order->vendor_id) {
             return; // No vendor involved
         }
 
@@ -30,17 +30,17 @@ class CalculateCommissionOnDelivered
 
             if ($commission) {
                 Log::info('Commission auto-calculated on delivery', [
-                    'order_id'     => $order->id,
+                    'order_id' => $order->id,
                     'order_number' => $order->order_number,
-                    'vendor_id'    => $order->vendor_id,
-                    'amount'       => $commission->commission_amount,
+                    'vendor_id' => $order->vendor_id,
+                    'amount' => $commission->commission_amount,
                 ]);
             }
         } catch (\Exception $e) {
             Log::error('Failed to auto-calculate commission on delivery', [
-                'order_id'     => $order->id,
+                'order_id' => $order->id,
                 'order_number' => $order->order_number,
-                'error'        => $e->getMessage(),
+                'error' => $e->getMessage(),
             ]);
         }
     }

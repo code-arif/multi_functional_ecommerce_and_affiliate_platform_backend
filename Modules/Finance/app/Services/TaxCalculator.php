@@ -29,7 +29,7 @@ class TaxCalculator
         $row = $this->resolver->resolve($destination, $categoryId);
 
         return [
-            'rate'         => $row ? (float) $row->rate : (float) config('ecommerce.tax.default_rate', 0.0),
+            'rate' => $row ? (float) $row->rate : (float) config('ecommerce.tax.default_rate', 0.0),
             'tax_class_id' => $row?->tax_class_id,
         ];
     }

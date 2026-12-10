@@ -22,8 +22,11 @@ class CommissionBaseTest extends TestCase
     use RefreshDatabase;
 
     private Vendor $vendor;
+
     private Category $category;
+
     private Product $product;
+
     private Order $order;
 
     protected function setUp(): void
@@ -33,57 +36,57 @@ class CommissionBaseTest extends TestCase
         $vendorUser = User::factory()->create(['status' => 'active']);
 
         $this->vendor = Vendor::factory()->create([
-            'user_id'         => $vendorUser->id,
-            'status'          => 'active',
+            'user_id' => $vendorUser->id,
+            'status' => 'active',
             'commission_rate' => 10.00,
             'commission_type' => 'percentage',
-            'wallet_balance'  => 0,
-            'total_earned'    => 0,
+            'wallet_balance' => 0,
+            'total_earned' => 0,
         ]);
 
         $this->category = Category::factory()->create(['commission_rate' => 0.00]);
 
         $this->product = Product::factory()->create([
-            'vendor_id'   => $this->vendor->id,
+            'vendor_id' => $this->vendor->id,
             'category_id' => $this->category->id,
         ]);
 
         // subtotal 1000, discount 100, shipping 60, tax 45, fee 10 → total 1015
         $this->order = Order::create([
-            'user_id'          => $vendorUser->id,
-            'vendor_id'        => $this->vendor->id,
-            'order_number'     => 'ORD-T6-TEST',
-            'status'           => 'delivered',
-            'delivered_at'     => now(),
-            'payment_status'   => 'paid',
-            'payment_method'   => 'cod',
-            'subtotal'         => 1000.00,
-            'discount_amount'  => 100.00,
-            'coupon_discount'  => 100.00,
-            'shipping_charge'  => 60.00,
-            'tax_amount'       => 45.00,
-            'tax_rate'         => 5.0000,
-            'payment_fee'      => 10.00,
-            'total_amount'     => 1015.00,
-            'shipping_name'          => 'T6 Buyer',
-            'shipping_phone'         => '01911000099',
+            'user_id' => $vendorUser->id,
+            'vendor_id' => $this->vendor->id,
+            'order_number' => 'ORD-T6-TEST',
+            'status' => 'delivered',
+            'delivered_at' => now(),
+            'payment_status' => 'paid',
+            'payment_method' => 'cod',
+            'subtotal' => 1000.00,
+            'discount_amount' => 100.00,
+            'coupon_discount' => 100.00,
+            'shipping_charge' => 60.00,
+            'tax_amount' => 45.00,
+            'tax_rate' => 5.0000,
+            'payment_fee' => 10.00,
+            'total_amount' => 1015.00,
+            'shipping_name' => 'T6 Buyer',
+            'shipping_phone' => '01911000099',
             'shipping_address_line1' => 'House 9, Gulshan',
-            'shipping_city'          => 'Dhaka',
-            'shipping_country'       => 'Bangladesh',
+            'shipping_city' => 'Dhaka',
+            'shipping_country' => 'Bangladesh',
         ]);
 
         OrderItem::create([
-            'order_id'       => $this->order->id,
-            'product_id'     => $this->product->id,
-            'vendor_id'      => $this->vendor->id,
-            'product_name'   => $this->product->name,
-            'product_sku'    => $this->product->sku,
-            'unit_price'     => 1000.00,
-            'quantity'       => 1,
-            'subtotal'       => 1000.00,
+            'order_id' => $this->order->id,
+            'product_id' => $this->product->id,
+            'vendor_id' => $this->vendor->id,
+            'product_name' => $this->product->name,
+            'product_sku' => $this->product->sku,
+            'unit_price' => 1000.00,
+            'quantity' => 1,
+            'subtotal' => 1000.00,
             'taxable_amount' => 900.00,
-            'tax_amount'     => 45.00,
-            'tax_rate'       => 5.0000,
+            'tax_amount' => 45.00,
+            'tax_rate' => 5.0000,
         ]);
     }
 
@@ -232,39 +235,39 @@ class CommissionBaseTest extends TestCase
         ]);
 
         $order = Order::create([
-            'user_id'                => $this->vendor->user_id,
-            'vendor_id'              => $this->vendor->id,
-            'order_number'           => 'ORD-T6-FIXED',
-            'status'                 => 'delivered',
-            'delivered_at'           => now(),
-            'payment_status'         => 'paid',
-            'payment_method'         => 'cod',
-            'subtotal'               => 1000.00,
-            'discount_amount'        => 0.00,
-            'shipping_charge'        => 0.00,
-            'tax_amount'             => 0.00,
-            'tax_rate'               => 0.0000,
-            'total_amount'           => 1000.00,
-            'shipping_name'          => 'T6 Buyer',
-            'shipping_phone'         => '01911000099',
+            'user_id' => $this->vendor->user_id,
+            'vendor_id' => $this->vendor->id,
+            'order_number' => 'ORD-T6-FIXED',
+            'status' => 'delivered',
+            'delivered_at' => now(),
+            'payment_status' => 'paid',
+            'payment_method' => 'cod',
+            'subtotal' => 1000.00,
+            'discount_amount' => 0.00,
+            'shipping_charge' => 0.00,
+            'tax_amount' => 0.00,
+            'tax_rate' => 0.0000,
+            'total_amount' => 1000.00,
+            'shipping_name' => 'T6 Buyer',
+            'shipping_phone' => '01911000099',
             'shipping_address_line1' => 'House 9, Gulshan',
-            'shipping_city'          => 'Dhaka',
-            'shipping_country'       => 'Bangladesh',
+            'shipping_city' => 'Dhaka',
+            'shipping_country' => 'Bangladesh',
         ]);
 
         foreach ([500.00, 500.00] as $line) {
             OrderItem::create([
-                'order_id'       => $order->id,
-                'product_id'     => $this->product->id,
-                'vendor_id'      => $this->vendor->id,
-                'product_name'   => $this->product->name,
-                'product_sku'    => $this->product->sku,
-                'unit_price'     => $line,
-                'quantity'       => 1,
-                'subtotal'       => $line,
+                'order_id' => $order->id,
+                'product_id' => $this->product->id,
+                'vendor_id' => $this->vendor->id,
+                'product_name' => $this->product->name,
+                'product_sku' => $this->product->sku,
+                'unit_price' => $line,
+                'quantity' => 1,
+                'subtotal' => $line,
                 'taxable_amount' => $line,
-                'tax_amount'     => 0.00,
-                'tax_rate'       => 0.0000,
+                'tax_amount' => 0.00,
+                'tax_rate' => 0.0000,
             ]);
         }
 

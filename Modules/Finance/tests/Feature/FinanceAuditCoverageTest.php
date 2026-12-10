@@ -39,49 +39,49 @@ class FinanceAuditCoverageTest extends TestCase
         $this->seed(RBACSeeder::class);
 
         $owner = User::create([
-            'name'     => 'Audit Vendor',
-            'email'    => 'audit-vendor@example.com',
-            'phone'    => '+8801712345678',
+            'name' => 'Audit Vendor',
+            'email' => 'audit-vendor@example.com',
+            'phone' => '+8801712345678',
             'password' => Hash::make('password'),
-            'status'   => 'active',
+            'status' => 'active',
         ]);
         $owner->assignRole('vendor');
 
         $this->vendor = Vendor::create([
-            'user_id'         => $owner->id,
-            'shop_name'       => 'Audit Shop',
-            'slug'            => 'audit-shop',
-            'status'          => 'active',
+            'user_id' => $owner->id,
+            'shop_name' => 'Audit Shop',
+            'slug' => 'audit-shop',
+            'status' => 'active',
             'commission_rate' => 10,
             'commission_type' => 'percentage',
-            'wallet_balance'  => 0,
+            'wallet_balance' => 0,
         ]);
 
         $this->order = Order::create([
-            'user_id'        => $owner->id,
-            'vendor_id'      => $this->vendor->id,
-            'order_number'   => 'ORD-AUDIT-1',
-            'subtotal'       => 1000.00,
+            'user_id' => $owner->id,
+            'vendor_id' => $this->vendor->id,
+            'order_number' => 'ORD-AUDIT-1',
+            'subtotal' => 1000.00,
             'shipping_charge' => 0,
-            'tax_amount'     => 0,
-            'total_amount'   => 1000.00,
-            'status'         => 'delivered',
+            'tax_amount' => 0,
+            'total_amount' => 1000.00,
+            'status' => 'delivered',
             'payment_status' => 'paid',
-            'delivered_at'   => now(),
+            'delivered_at' => now(),
             'tracking_token' => 'tok-audit-1',
-            'shipping_name'  => 'Audit Buyer',
+            'shipping_name' => 'Audit Buyer',
             'shipping_phone' => '01911000999',
             'shipping_address_line1' => 'House 9, Banani',
-            'shipping_city'  => 'Dhaka',
+            'shipping_city' => 'Dhaka',
             'shipping_country' => 'Bangladesh',
         ]);
 
         $this->admin = User::create([
-            'name'     => 'Audit Admin',
-            'email'    => 'audit-admin@example.com',
-            'phone'    => '+8801799999999',
+            'name' => 'Audit Admin',
+            'email' => 'audit-admin@example.com',
+            'phone' => '+8801799999999',
             'password' => Hash::make('password'),
-            'status'   => 'active',
+            'status' => 'active',
         ]);
         $this->admin->assignRole('super-admin');
     }
@@ -89,28 +89,28 @@ class FinanceAuditCoverageTest extends TestCase
     private function payout(): VendorPayoutRequest
     {
         return VendorPayoutRequest::create([
-            'vendor_id'      => $this->vendor->id,
-            'amount'         => 150.00,
+            'vendor_id' => $this->vendor->id,
+            'amount' => 150.00,
             'balance_before' => 150.00,
-            'balance_after'  => 0,
+            'balance_after' => 0,
             'payment_method' => 'bank',
-            'status'         => 'pending',
+            'status' => 'pending',
         ]);
     }
 
     public function test_commission_approval_writes_an_audit_row_with_the_actor_and_diff(): void
     {
         $commission = Commission::create([
-            'order_id'          => $this->order->id,
-            'vendor_id'         => $this->vendor->id,
-            'order_total'       => 1000.00,
-            'commission_base'   => 1000.00,
-            'commission_rate'   => 10.00,
-            'commission_type'   => 'percentage',
+            'order_id' => $this->order->id,
+            'vendor_id' => $this->vendor->id,
+            'order_total' => 1000.00,
+            'commission_base' => 1000.00,
+            'commission_rate' => 10.00,
+            'commission_type' => 'percentage',
             'commission_source' => 'vendor',
             'commission_amount' => 100.00,
-            'net_earning'       => 900.00,
-            'status'            => 'pending',
+            'net_earning' => 900.00,
+            'status' => 'pending',
         ]);
 
         $this->actingAs($this->admin, 'sanctum')
@@ -159,11 +159,11 @@ class FinanceAuditCoverageTest extends TestCase
     public function test_cod_and_settlements_are_audited(): void
     {
         $cod = CodCollection::create([
-            'order_id'          => $this->order->id,
-            'vendor_id'         => $this->vendor->id,
-            'expected_amount'   => 500.00,
-            'collected_amount'  => 500.00,
-            'courier_fee'       => 0,
+            'order_id' => $this->order->id,
+            'vendor_id' => $this->vendor->id,
+            'expected_amount' => 500.00,
+            'collected_amount' => 500.00,
+            'courier_fee' => 0,
             'settlement_status' => CodCollection::STATUS_COLLECTED_BY_COURIER,
         ]);
 
@@ -183,8 +183,8 @@ class FinanceAuditCoverageTest extends TestCase
         $response = $this->actingAs($this->admin, 'sanctum')
             ->postJson('/api/v1/admin/finance/settlements/generate', [
                 'vendor_uuid' => $this->vendor->uuid,
-                'start_date'  => now()->subDays(3)->toDateString(),
-                'end_date'    => now()->toDateString(),
+                'start_date' => now()->subDays(3)->toDateString(),
+                'end_date' => now()->toDateString(),
             ])
             ->assertCreated();
 

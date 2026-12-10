@@ -14,11 +14,15 @@ class CodCollection extends Model
 {
     use HasUuid;
 
-    public const STATUS_PENDING              = 'pending';
+    public const STATUS_PENDING = 'pending';
+
     public const STATUS_COLLECTED_BY_COURIER = 'collected_by_courier';
+
     public const STATUS_REMITTED_TO_PLATFORM = 'remitted_to_platform';
-    public const STATUS_SETTLED_TO_VENDOR    = 'settled_to_vendor';
-    public const STATUS_REFUND_ADJUSTED      = 'refund_adjusted';
+
+    public const STATUS_SETTLED_TO_VENDOR = 'settled_to_vendor';
+
+    public const STATUS_REFUND_ADJUSTED = 'refund_adjusted';
 
     protected $fillable = [
         'order_id',
@@ -38,13 +42,13 @@ class CodCollection extends Model
     ];
 
     protected $casts = [
-        'expected_amount'       => 'decimal:2',
-        'collected_amount'      => 'decimal:2',
-        'courier_fee'           => 'decimal:2',
+        'expected_amount' => 'decimal:2',
+        'collected_amount' => 'decimal:2',
+        'courier_fee' => 'decimal:2',
         'net_remittable_amount' => 'decimal:2',
-        'collected_at'          => 'datetime',
-        'courier_remitted_at'   => 'datetime',
-        'vendor_settled_at'     => 'datetime',
+        'collected_at' => 'datetime',
+        'courier_remitted_at' => 'datetime',
+        'vendor_settled_at' => 'datetime',
     ];
 
     public function order(): BelongsTo

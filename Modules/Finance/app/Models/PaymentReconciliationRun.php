@@ -10,9 +10,11 @@ class PaymentReconciliationRun extends Model
 {
     use HasUuid;
 
-    public const STATUS_BALANCED   = 'balanced';
+    public const STATUS_BALANCED = 'balanced';
+
     public const STATUS_MISMATCHED = 'mismatched';
-    public const STATUS_FAILED     = 'failed';
+
+    public const STATUS_FAILED = 'failed';
 
     protected $fillable = [
         'provider',
@@ -31,13 +33,13 @@ class PaymentReconciliationRun extends Model
     ];
 
     protected $casts = [
-        'settled_on'     => 'date',
-        'provider_rows'  => 'integer',
-        'app_rows'       => 'integer',
-        'matched_rows'   => 'integer',
+        'settled_on' => 'date',
+        'provider_rows' => 'integer',
+        'app_rows' => 'integer',
+        'matched_rows' => 'integer',
         'mismatch_count' => 'integer',
-        'started_at'     => 'datetime',
-        'finished_at'    => 'datetime',
+        'started_at' => 'datetime',
+        'finished_at' => 'datetime',
     ];
 
     public function mismatches(): HasMany

@@ -54,20 +54,20 @@ return new class extends Migration
             }
 
             DB::table('tax_rates')->insert([
-                'uuid'           => (string) Str::uuid(),
-                'tax_class_id'   => $classId,
-                'country'        => $country,
-                'state'          => null,
-                'city'           => null,
-                'category_id'    => null,
-                'rate'           => $rate,
-                'is_inclusive'   => false,
-                'priority'       => 0,
+                'uuid' => (string) Str::uuid(),
+                'tax_class_id' => $classId,
+                'country' => $country,
+                'state' => null,
+                'city' => null,
+                'category_id' => null,
+                'rate' => $rate,
+                'is_inclusive' => false,
+                'priority' => 0,
                 'effective_from' => null,
-                'effective_to'   => null,
-                'is_active'      => true,
-                'created_at'     => now(),
-                'updated_at'     => now(),
+                'effective_to' => null,
+                'is_active' => true,
+                'created_at' => now(),
+                'updated_at' => now(),
             ]);
         }
     }
@@ -101,9 +101,9 @@ return new class extends Migration
         }
 
         return (int) DB::table('tax_classes')->insertGetId([
-            'uuid'       => (string) Str::uuid(),
-            'name'       => self::CLASS_NAME,
-            'code'       => self::CLASS_CODE,
+            'uuid' => (string) Str::uuid(),
+            'name' => self::CLASS_NAME,
+            'code' => self::CLASS_CODE,
             'is_default' => true,
             'created_at' => now(),
             'updated_at' => now(),

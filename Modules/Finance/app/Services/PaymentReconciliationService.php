@@ -62,7 +62,7 @@ class PaymentReconciliationService
             if ($index['transaction'] === null) {
                 throw new InvalidArgumentException(
                     'Settlement file has no transaction id column (expected one of: '
-                    . implode(', ', self::TRANSACTION_HEADERS) . ').'
+                    .implode(', ', self::TRANSACTION_HEADERS).').'
                 );
             }
 
@@ -88,8 +88,8 @@ class PaymentReconciliationService
 
                 $rows[] = [
                     'transaction_id' => $transactionId,
-                    'amount'         => $amount,
-                    'currency'       => $currency !== '' ? strtoupper($currency) : null,
+                    'amount' => $amount,
+                    'currency' => $currency !== '' ? strtoupper($currency) : null,
                 ];
             }
 
@@ -115,13 +115,13 @@ class PaymentReconciliationService
         $startedAt = now();
 
         $run = Run::create([
-            'provider'    => $provider,
-            'settled_on'  => $settledOn->toDateString(),
-            'source'      => $source,
-            'file_name'   => $fileName,
-            'status'      => Run::STATUS_BALANCED,
-            'run_by'      => $runBy,
-            'started_at'  => $startedAt,
+            'provider' => $provider,
+            'settled_on' => $settledOn->toDateString(),
+            'source' => $source,
+            'file_name' => $fileName,
+            'status' => Run::STATUS_BALANCED,
+            'run_by' => $runBy,
+            'started_at' => $startedAt,
         ]);
 
         try {
@@ -140,20 +140,20 @@ class PaymentReconciliationService
                 ]);
 
                 $run->update([
-                    'provider_rows'  => count($providerRows),
-                    'app_rows'       => count($appPayments),
-                    'matched_rows'   => max(0, $matched),
+                    'provider_rows' => count($providerRows),
+                    'app_rows' => count($appPayments),
+                    'matched_rows' => max(0, $matched),
                     'mismatch_count' => count($mismatches),
-                    'status'         => $mismatches === [] ? Run::STATUS_BALANCED : Run::STATUS_MISMATCHED,
-                    'finished_at'    => now(),
+                    'status' => $mismatches === [] ? Run::STATUS_BALANCED : Run::STATUS_MISMATCHED,
+                    'finished_at' => now(),
                 ]);
 
                 return $run->fresh('mismatches');
             });
         } catch (\Throwable $e) {
             $run->update([
-                'status'      => Run::STATUS_FAILED,
-                'error'       => $e->getMessage(),
+                'status' => Run::STATUS_FAILED,
+                'error' => $e->getMessage(),
                 'finished_at' => now(),
             ]);
 
@@ -196,11 +196,11 @@ class PaymentReconciliationService
 
             if (isset($seen[$transactionId])) {
                 $mismatches[] = [
-                    'type'                    => Mismatch::TYPE_DUPLICATE_PROVIDER_ROW,
+                    'type' => Mismatch::TYPE_DUPLICATE_PROVIDER_ROW,
                     'provider_transaction_id' => $transactionId,
-                    'provider_amount'         => $providerAmount,
-                    'provider_currency'       => $providerCurrency,
-                    'details'                 => ['occurrences' => $seen[$transactionId] + 1],
+                    'provider_amount' => $providerAmount,
+                    'provider_currency' => $providerCurrency,
+                    'details' => ['occurrences' => $seen[$transactionId] + 1],
                 ];
                 $seen[$transactionId]++;
 
@@ -212,10 +212,10 @@ class PaymentReconciliationService
 
             if (! $payment) {
                 $mismatches[] = [
-                    'type'                    => Mismatch::TYPE_MISSING_IN_APP,
+                    'type' => Mismatch::TYPE_MISSING_IN_APP,
                     'provider_transaction_id' => $transactionId,
-                    'provider_amount'         => $providerAmount,
-                    'provider_currency'       => $providerCurrency,
+                    'provider_amount' => $providerAmount,
+                    'provider_currency' => $providerCurrency,
                 ];
 
                 continue;
@@ -224,13 +224,13 @@ class PaymentReconciliationService
             if ($providerCurrency !== null && $payment->currency !== null
                 && strtoupper((string) $payment->currency) !== $providerCurrency) {
                 $mismatches[] = [
-                    'type'                    => Mismatch::TYPE_CURRENCY_MISMATCH,
+                    'type' => Mismatch::TYPE_CURRENCY_MISMATCH,
                     'provider_transaction_id' => $transactionId,
-                    'payment_id'              => $payment->id,
-                    'provider_amount'         => $providerAmount,
-                    'app_amount'              => round((float) $payment->amount, 2),
-                    'provider_currency'       => $providerCurrency,
-                    'app_currency'            => strtoupper((string) $payment->currency),
+                    'payment_id' => $payment->id,
+                    'provider_amount' => $providerAmount,
+                    'app_amount' => round((float) $payment->amount, 2),
+                    'provider_currency' => $providerCurrency,
+                    'app_currency' => strtoupper((string) $payment->currency),
                 ];
             }
 
@@ -238,14 +238,14 @@ class PaymentReconciliationService
 
             if ($providerAmount === null || abs($providerAmount - $appAmount) > self::AMOUNT_TOLERANCE) {
                 $mismatches[] = [
-                    'type'                    => Mismatch::TYPE_AMOUNT_MISMATCH,
+                    'type' => Mismatch::TYPE_AMOUNT_MISMATCH,
                     'provider_transaction_id' => $transactionId,
-                    'payment_id'              => $payment->id,
-                    'provider_amount'         => $providerAmount,
-                    'app_amount'              => $appAmount,
-                    'provider_currency'       => $providerCurrency,
-                    'app_currency'            => $payment->currency !== null ? strtoupper((string) $payment->currency) : null,
-                    'details'                 => ['difference' => $providerAmount === null ? null : round($providerAmount - $appAmount, 2)],
+                    'payment_id' => $payment->id,
+                    'provider_amount' => $providerAmount,
+                    'app_amount' => $appAmount,
+                    'provider_currency' => $providerCurrency,
+                    'app_currency' => $payment->currency !== null ? strtoupper((string) $payment->currency) : null,
+                    'details' => ['difference' => $providerAmount === null ? null : round($providerAmount - $appAmount, 2)],
                 ];
             }
         }
@@ -256,11 +256,11 @@ class PaymentReconciliationService
             }
 
             $mismatches[] = [
-                'type'                    => Mismatch::TYPE_MISSING_AT_PROVIDER,
+                'type' => Mismatch::TYPE_MISSING_AT_PROVIDER,
                 'provider_transaction_id' => (string) $transactionId,
-                'payment_id'              => $payment->id,
-                'app_amount'              => round((float) $payment->amount, 2),
-                'app_currency'            => $payment->currency !== null ? strtoupper((string) $payment->currency) : null,
+                'payment_id' => $payment->id,
+                'app_amount' => round((float) $payment->amount, 2),
+                'app_currency' => $payment->currency !== null ? strtoupper((string) $payment->currency) : null,
             ];
         }
 
@@ -304,8 +304,8 @@ class PaymentReconciliationService
 
         return [
             'transaction' => $find(self::TRANSACTION_HEADERS),
-            'amount'      => $find(self::AMOUNT_HEADERS),
-            'currency'    => $find(self::CURRENCY_HEADERS),
+            'amount' => $find(self::AMOUNT_HEADERS),
+            'currency' => $find(self::CURRENCY_HEADERS),
         ];
     }
 }

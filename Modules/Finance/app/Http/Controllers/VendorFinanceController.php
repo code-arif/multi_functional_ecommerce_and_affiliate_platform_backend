@@ -2,14 +2,14 @@
 
 namespace Modules\Finance\Http\Controllers;
 
-use Modules\Finance\Services\FinanceService;
-use Modules\Finance\Http\Resources\PayoutResource;
-use Modules\Finance\Http\Resources\CommissionResource;
-use Modules\Finance\Http\Resources\SettlementResource;
-use Modules\Finance\Http\Resources\WalletTransactionResource;
-use Modules\Core\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Modules\Core\Traits\ApiResponse;
+use Modules\Finance\Http\Resources\CommissionResource;
+use Modules\Finance\Http\Resources\PayoutResource;
+use Modules\Finance\Http\Resources\SettlementResource;
+use Modules\Finance\Http\Resources\WalletTransactionResource;
+use Modules\Finance\Services\FinanceService;
 
 class VendorFinanceController
 {
@@ -24,9 +24,12 @@ class VendorFinanceController
     public function wallet(Request $request): JsonResponse
     {
         $vendor = $request->user()->vendor;
-        if (!$vendor) return $this->errorResponse('Not a vendor.', null, 403);
+        if (! $vendor) {
+            return $this->errorResponse('Not a vendor.', null, 403);
+        }
 
         $summary = $this->financeService->getWalletSummary($vendor);
+
         return $this->successResponse($summary);
     }
 
@@ -37,9 +40,12 @@ class VendorFinanceController
     public function transactions(Request $request): JsonResponse
     {
         $vendor = $request->user()->vendor;
-        if (!$vendor) return $this->errorResponse('Not a vendor.', null, 403);
+        if (! $vendor) {
+            return $this->errorResponse('Not a vendor.', null, 403);
+        }
 
         $txns = $this->financeService->getWalletTransactions($vendor->id, $request->only(['type', 'per_page']));
+
         return $this->paginatedResponse(WalletTransactionResource::collection($txns));
     }
 
@@ -50,9 +56,12 @@ class VendorFinanceController
     public function commissions(Request $request): JsonResponse
     {
         $vendor = $request->user()->vendor;
-        if (!$vendor) return $this->errorResponse('Not a vendor.', null, 403);
+        if (! $vendor) {
+            return $this->errorResponse('Not a vendor.', null, 403);
+        }
 
         $commissions = $this->financeService->getVendorCommissions($vendor->id, $request->only(['status', 'per_page']));
+
         return $this->paginatedResponse(CommissionResource::collection($commissions));
     }
 
@@ -63,13 +72,15 @@ class VendorFinanceController
     public function requestPayout(Request $request): JsonResponse
     {
         $vendor = $request->user()->vendor;
-        if (!$vendor) return $this->errorResponse('Not a vendor.', null, 403);
+        if (! $vendor) {
+            return $this->errorResponse('Not a vendor.', null, 403);
+        }
 
         $validated = $request->validate([
-            'amount'          => 'required|numeric|min:100',
-            'payment_method'  => 'nullable|string|max:50',
+            'amount' => 'required|numeric|min:100',
+            'payment_method' => 'nullable|string|max:50',
             'payment_details' => 'nullable|string|max:500',
-            'notes'           => 'nullable|string|max:500',
+            'notes' => 'nullable|string|max:500',
         ]);
 
         $payout = $this->financeService->requestPayout($vendor, $validated['amount'], $validated);
@@ -84,9 +95,12 @@ class VendorFinanceController
     public function payouts(Request $request): JsonResponse
     {
         $vendor = $request->user()->vendor;
-        if (!$vendor) return $this->errorResponse('Not a vendor.', null, 403);
+        if (! $vendor) {
+            return $this->errorResponse('Not a vendor.', null, 403);
+        }
 
         $payouts = $this->financeService->getVendorPayouts($vendor->id, $request->only(['status', 'per_page']));
+
         return $this->paginatedResponse(PayoutResource::collection($payouts));
     }
 
@@ -97,9 +111,12 @@ class VendorFinanceController
     public function settlements(Request $request): JsonResponse
     {
         $vendor = $request->user()->vendor;
-        if (!$vendor) return $this->errorResponse('Not a vendor.', null, 403);
+        if (! $vendor) {
+            return $this->errorResponse('Not a vendor.', null, 403);
+        }
 
         $settlements = $this->financeService->getVendorSettlements($vendor->id);
+
         return $this->paginatedResponse(SettlementResource::collection($settlements));
     }
 
@@ -109,12 +126,14 @@ class VendorFinanceController
     public function codCollections(Request $request): JsonResponse
     {
         $vendor = $request->user()->vendor;
-        if (!$vendor) return $this->errorResponse('Not a vendor.', null, 403);
+        if (! $vendor) {
+            return $this->errorResponse('Not a vendor.', null, 403);
+        }
 
         $collections = $this->financeService->getCodCollections([
-            'vendor_id'         => $vendor->id,
+            'vendor_id' => $vendor->id,
             'settlement_status' => $request->settlement_status,
-            'per_page'          => $request->per_page ?? 20,
+            'per_page' => $request->per_page ?? 20,
         ]);
 
         return $this->paginatedResponse($collections, 'Shop COD collections retrieved.');

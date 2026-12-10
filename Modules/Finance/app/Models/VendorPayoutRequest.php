@@ -2,14 +2,15 @@
 
 namespace Modules\Finance\Models;
 
-use Modules\Vendor\Models\Vendor;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Core\Traits\HasUuid;
+use Modules\Vendor\Models\Vendor;
 
 class VendorPayoutRequest extends Model
 {
     use HasUuid;
+
     protected $table = 'vendor_payout_requests';
 
     protected $fillable = [
@@ -28,11 +29,11 @@ class VendorPayoutRequest extends Model
     ];
 
     protected $casts = [
-        'amount'         => 'decimal:2',
+        'amount' => 'decimal:2',
         'balance_before' => 'decimal:2',
-        'balance_after'  => 'decimal:2',
-        'approved_at'    => 'datetime',
-        'completed_at'   => 'datetime',
+        'balance_after' => 'decimal:2',
+        'approved_at' => 'datetime',
+        'completed_at' => 'datetime',
     ];
 
     public function vendor(): BelongsTo

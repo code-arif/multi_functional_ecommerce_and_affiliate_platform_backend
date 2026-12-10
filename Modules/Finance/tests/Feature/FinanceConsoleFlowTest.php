@@ -12,6 +12,7 @@ use Modules\Finance\Models\VendorSettlement;
 use Modules\Orders\Models\Order;
 use Modules\RBAC\Database\Seeders\RBACSeeder;
 use Modules\Vendor\Models\Vendor;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 /**
@@ -39,43 +40,43 @@ class FinanceConsoleFlowTest extends TestCase
         $this->seed(RBACSeeder::class);
 
         $vendorUser = User::create([
-            'name'     => 'Console Vendor',
-            'email'    => 'console-vendor@example.com',
-            'phone'    => '+8801711111111',
+            'name' => 'Console Vendor',
+            'email' => 'console-vendor@example.com',
+            'phone' => '+8801711111111',
             'password' => Hash::make('password'),
-            'status'   => 'active',
+            'status' => 'active',
         ]);
         $vendorUser->assignRole('vendor');
 
         $this->vendor = Vendor::create([
-            'user_id'         => $vendorUser->id,
-            'shop_name'       => 'Console Shop',
-            'slug'            => 'console-shop',
-            'status'          => 'active',
+            'user_id' => $vendorUser->id,
+            'shop_name' => 'Console Shop',
+            'slug' => 'console-shop',
+            'status' => 'active',
             'commission_rate' => 10,
             'commission_type' => 'percentage',
-            'wallet_balance'  => 100,
-            'total_earned'    => 200,
+            'wallet_balance' => 100,
+            'total_earned' => 200,
             'total_withdrawn' => 0,
         ]);
 
         $this->order = Order::create([
-            'user_id'        => $vendorUser->id,
-            'vendor_id'      => $this->vendor->id,
-            'order_number'   => 'ORD-CONSOLE-1',
-            'subtotal'       => 1000.00,
+            'user_id' => $vendorUser->id,
+            'vendor_id' => $this->vendor->id,
+            'order_number' => 'ORD-CONSOLE-1',
+            'subtotal' => 1000.00,
             'shipping_charge' => 0,
-            'tax_amount'     => 0,
+            'tax_amount' => 0,
             'discount_amount' => 0,
-            'total_amount'   => 1000.00,
-            'status'         => 'delivered',
+            'total_amount' => 1000.00,
+            'status' => 'delivered',
             'payment_status' => 'paid',
-            'delivered_at'   => now(),
+            'delivered_at' => now(),
             'tracking_token' => 'tok-console-1',
-            'shipping_name'  => 'Console Buyer',
+            'shipping_name' => 'Console Buyer',
             'shipping_phone' => '01911000777',
             'shipping_address_line1' => 'House 7, Banani',
-            'shipping_city'  => 'Dhaka',
+            'shipping_city' => 'Dhaka',
             'shipping_country' => 'Bangladesh',
         ]);
 
@@ -85,11 +86,11 @@ class FinanceConsoleFlowTest extends TestCase
     private function adminWith(string $role): User
     {
         $user = User::create([
-            'name'     => ucfirst($role) . ' ' . uniqid(),
-            'email'    => $role . '-' . uniqid() . '@example.com',
-            'phone'    => '+88017' . mt_rand(10000000, 99999999),
+            'name' => ucfirst($role).' '.uniqid(),
+            'email' => $role.'-'.uniqid().'@example.com',
+            'phone' => '+88017'.mt_rand(10000000, 99999999),
             'password' => Hash::make('password'),
-            'status'   => 'active',
+            'status' => 'active',
         ]);
         $user->assignRole($role);
 
@@ -99,39 +100,39 @@ class FinanceConsoleFlowTest extends TestCase
     private function commission(string $status = 'pending'): Commission
     {
         return Commission::create([
-            'order_id'         => $this->order->id,
-            'vendor_id'        => $this->vendor->id,
-            'order_total'      => 1000.00,
-            'commission_base'  => 1000.00,
-            'commission_rate'  => 10.00,
-            'commission_type'  => 'percentage',
+            'order_id' => $this->order->id,
+            'vendor_id' => $this->vendor->id,
+            'order_total' => 1000.00,
+            'commission_base' => 1000.00,
+            'commission_rate' => 10.00,
+            'commission_type' => 'percentage',
             'commission_source' => 'vendor',
             'commission_amount' => 100.00,
-            'net_earning'      => 900.00,
-            'status'           => $status,
+            'net_earning' => 900.00,
+            'status' => $status,
         ]);
     }
 
     private function payout(string $status = 'pending', float $amount = 200.00): VendorPayoutRequest
     {
         return VendorPayoutRequest::create([
-            'vendor_id'      => $this->vendor->id,
-            'amount'         => $amount,
+            'vendor_id' => $this->vendor->id,
+            'amount' => $amount,
             'balance_before' => 300.00,
-            'balance_after'  => 100.00,
+            'balance_after' => 100.00,
             'payment_method' => 'bank',
-            'status'         => $status,
+            'status' => $status,
         ]);
     }
 
     private function cod(string $status = CodCollection::STATUS_PENDING): CodCollection
     {
         return CodCollection::create([
-            'order_id'          => $this->order->id,
-            'vendor_id'         => $this->vendor->id,
-            'expected_amount'   => 500.00,
-            'collected_amount'  => 500.00,
-            'courier_fee'       => 0,
+            'order_id' => $this->order->id,
+            'vendor_id' => $this->vendor->id,
+            'expected_amount' => 500.00,
+            'collected_amount' => 500.00,
+            'courier_fee' => 0,
             'settlement_status' => $status,
         ]);
     }
@@ -226,8 +227,8 @@ class FinanceConsoleFlowTest extends TestCase
         $this->actingAs($this->admin, 'sanctum')
             ->postJson("/api/v1/admin/finance/cod-collections/{$cod->uuid}/remit", [
                 'collected_amount' => 500.00,
-                'courier_fee'      => 50.00,
-                'reference_code'   => 'REM-778',
+                'courier_fee' => 50.00,
+                'reference_code' => 'REM-778',
             ])
             ->assertOk();
 
@@ -257,8 +258,8 @@ class FinanceConsoleFlowTest extends TestCase
         $response = $this->actingAs($this->admin, 'sanctum')
             ->postJson('/api/v1/admin/finance/settlements/generate', [
                 'vendor_uuid' => $this->vendor->uuid,
-                'start_date'  => now()->subDays(7)->format('Y-m-d'),
-                'end_date'    => $period,
+                'start_date' => now()->subDays(7)->format('Y-m-d'),
+                'end_date' => $period,
             ])
             ->assertCreated()
             ->assertJsonPath('data.is_draft', true);
@@ -267,7 +268,7 @@ class FinanceConsoleFlowTest extends TestCase
         $this->assertSame(1000.0, (float) $response->json('data.total_sales'));
 
         $this->actingAs($this->admin, 'sanctum')
-            ->getJson('/api/v1/admin/finance/settlements?vendor_uuid=' . $this->vendor->uuid)
+            ->getJson('/api/v1/admin/finance/settlements?vendor_uuid='.$this->vendor->uuid)
             ->assertOk()
             ->assertJsonPath('pagination.total', 1);
 
@@ -301,7 +302,7 @@ class FinanceConsoleFlowTest extends TestCase
 
         // Reads stay open for a role that only holds finance.view (`support` gains
         // it for this test; the API gate keys on the permission, not the role).
-        \Spatie\Permission\Models\Role::findByName('support', 'web')->givePermissionTo('finance.view');
+        Role::findByName('support', 'web')->givePermissionTo('finance.view');
 
         $this->actingAs($support, 'sanctum')
             ->getJson('/api/v1/admin/finance/commissions')

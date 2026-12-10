@@ -2,22 +2,25 @@
 
 namespace Modules\Finance\Tests\Feature;
 
-use Tests\TestCase;
 use App\Models\User;
-use Modules\Vendor\Models\Vendor;
-use Modules\Orders\Models\Order;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Finance\Models\Commission;
 use Modules\Finance\Models\VendorPayoutRequest;
-use Modules\Finance\Models\VendorSettlement;
+use Modules\Finance\Services\FinanceService;
+use Modules\Orders\Models\Order;
+use Modules\Vendor\Models\Vendor;
 use Modules\Vendor\Models\VendorWalletTransaction;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Symfony\Component\HttpKernel\Exception\HttpException;
+use Tests\TestCase;
 
 class FinanceApiTest extends TestCase
 {
     use RefreshDatabase;
 
     private User $vendorUser;
+
     private Vendor $vendor;
+
     private Order $order;
 
     protected function setUp(): void
@@ -25,30 +28,30 @@ class FinanceApiTest extends TestCase
         parent::setUp();
 
         $this->vendorUser = User::factory()->create([
-            'name'   => 'Finance Vendor',
-            'email'  => 'finance-vendor@example.com',
+            'name' => 'Finance Vendor',
+            'email' => 'finance-vendor@example.com',
             'status' => 'active',
         ]);
 
         $this->vendor = Vendor::factory()->create([
-            'user_id'         => $this->vendorUser->id,
-            'shop_name'       => 'Finance Shop',
-            'slug'            => 'finance-shop',
-            'status'          => 'active',
+            'user_id' => $this->vendorUser->id,
+            'shop_name' => 'Finance Shop',
+            'slug' => 'finance-shop',
+            'status' => 'active',
             'commission_rate' => 10,
             'commission_type' => 'percentage',
-            'wallet_balance'  => 5000,
-            'total_earned'    => 10000,
+            'wallet_balance' => 5000,
+            'total_earned' => 10000,
             'total_withdrawn' => 5000,
         ]);
 
         $this->order = Order::create([
-            'user_id'        => $this->vendorUser->id,
-            'vendor_id'      => $this->vendor->id,
-            'order_number'   => 'ORD-FIN-TEST',
-            'subtotal'       => 1000.00,
-            'total'          => 1000.00,
-            'status'         => 'delivered',
+            'user_id' => $this->vendorUser->id,
+            'vendor_id' => $this->vendor->id,
+            'order_number' => 'ORD-FIN-TEST',
+            'subtotal' => 1000.00,
+            'total' => 1000.00,
+            'status' => 'delivered',
             'payment_status' => 'paid',
             'tracking_token' => 'tok-fin-test',
         ]);
@@ -68,13 +71,13 @@ class FinanceApiTest extends TestCase
     public function vendor_can_view_transactions(): void
     {
         VendorWalletTransaction::create([
-            'vendor_id'      => $this->vendor->id,
-            'type'           => 'commission',
-            'amount'         => 100,
+            'vendor_id' => $this->vendor->id,
+            'type' => 'commission',
+            'amount' => 100,
             'balance_before' => 4900,
-            'balance_after'  => 5000,
-            'description'    => 'Test',
-            'status'         => 'completed',
+            'balance_after' => 5000,
+            'description' => 'Test',
+            'status' => 'completed',
         ]);
 
         $response = $this->actingAs($this->vendorUser, 'sanctum')
@@ -133,11 +136,11 @@ class FinanceApiTest extends TestCase
     public function vendor_can_view_payouts(): void
     {
         VendorPayoutRequest::create([
-            'vendor_id'      => $this->vendor->id,
-            'amount'         => 500,
+            'vendor_id' => $this->vendor->id,
+            'amount' => 500,
             'balance_before' => 5000,
-            'balance_after'  => 4500,
-            'status'         => 'pending',
+            'balance_after' => 4500,
+            'status' => 'pending',
         ]);
 
         $response = $this->actingAs($this->vendorUser, 'sanctum')
@@ -150,13 +153,13 @@ class FinanceApiTest extends TestCase
     public function vendor_can_view_commissions(): void
     {
         Commission::create([
-            'order_id'          => $this->order->id,
-            'vendor_id'         => $this->vendor->id,
-            'order_total'       => 1000,
-            'commission_rate'   => 10,
-            'commission_type'   => 'percentage',
+            'order_id' => $this->order->id,
+            'vendor_id' => $this->vendor->id,
+            'order_total' => 1000,
+            'commission_rate' => 10,
+            'commission_type' => 'percentage',
             'commission_amount' => 100,
-            'status'            => 'pending',
+            'status' => 'pending',
         ]);
 
         $response = $this->actingAs($this->vendorUser, 'sanctum')
@@ -180,13 +183,13 @@ class FinanceApiTest extends TestCase
     public function admin_can_approve_commission_and_credits_wallet(): void
     {
         $commission = Commission::create([
-            'order_id'          => $this->order->id,
-            'vendor_id'         => $this->vendor->id,
-            'order_total'       => 1000,
-            'commission_rate'   => 10,
-            'commission_type'   => 'percentage',
+            'order_id' => $this->order->id,
+            'vendor_id' => $this->vendor->id,
+            'order_total' => 1000,
+            'commission_rate' => 10,
+            'commission_type' => 'percentage',
             'commission_amount' => 100,
-            'status'            => 'pending',
+            'status' => 'pending',
         ]);
 
         $admin = User::factory()->create(['email' => 'admin@example.com', 'status' => 'active']);
@@ -213,18 +216,18 @@ class FinanceApiTest extends TestCase
     public function double_commission_approval_is_blocked(): void
     {
         $commission = Commission::create([
-            'order_id'          => $this->order->id,
-            'vendor_id'         => $this->vendor->id,
-            'order_total'       => 1000,
-            'commission_rate'   => 10,
-            'commission_type'   => 'percentage',
+            'order_id' => $this->order->id,
+            'vendor_id' => $this->vendor->id,
+            'order_total' => 1000,
+            'commission_rate' => 10,
+            'commission_type' => 'percentage',
             'commission_amount' => 100,
-            'status'            => 'approved', // Already approved
+            'status' => 'approved', // Already approved
         ]);
 
-        $service = app(\Modules\Finance\Services\FinanceService::class);
+        $service = app(FinanceService::class);
 
-        $this->expectException(\Symfony\Component\HttpKernel\Exception\HttpException::class);
+        $this->expectException(HttpException::class);
         $this->expectExceptionMessage('Commission has already been approved.');
 
         $service->approveCommission($commission);
@@ -233,7 +236,7 @@ class FinanceApiTest extends TestCase
     /** @test */
     public function commission_calculation_creates_pending_record(): void
     {
-        $service = app(\Modules\Finance\Services\FinanceService::class);
+        $service = app(FinanceService::class);
         $commission = $service->calculateCommission($this->order);
 
         $this->assertNotNull($commission);
@@ -244,7 +247,7 @@ class FinanceApiTest extends TestCase
     /** @test */
     public function duplicate_commission_calculation_returns_null(): void
     {
-        $service = app(\Modules\Finance\Services\FinanceService::class);
+        $service = app(FinanceService::class);
 
         // First call creates the commission
         $first = $service->calculateCommission($this->order);

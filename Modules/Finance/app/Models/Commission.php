@@ -2,15 +2,17 @@
 
 namespace Modules\Finance\Models;
 
-use Modules\Orders\Models\Order;
-use Modules\Vendor\Models\Vendor;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Core\Traits\HasUuid;
+use Modules\Orders\Models\Order;
+use Modules\Orders\Models\ReturnRequest;
+use Modules\Vendor\Models\Vendor;
 
 class Commission extends Model
 {
     use HasUuid;
+
     protected $fillable = [
         'order_id',
         'return_request_id',
@@ -31,14 +33,14 @@ class Commission extends Model
     ];
 
     protected $casts = [
-        'order_total'       => 'decimal:2',
-        'commission_base'   => 'decimal:2',
-        'commission_rate'   => 'decimal:2',
+        'order_total' => 'decimal:2',
+        'commission_base' => 'decimal:2',
+        'commission_rate' => 'decimal:2',
         'commission_amount' => 'decimal:2',
-        'net_earning'       => 'decimal:2',
-        'reversed_amount'   => 'decimal:2',
-        'approved_at'       => 'datetime',
-        'reversed_at'       => 'datetime',
+        'net_earning' => 'decimal:2',
+        'reversed_amount' => 'decimal:2',
+        'approved_at' => 'datetime',
+        'reversed_at' => 'datetime',
     ];
 
     public function order(): BelongsTo
@@ -48,7 +50,7 @@ class Commission extends Model
 
     public function returnRequest(): BelongsTo
     {
-        return $this->belongsTo(\Modules\Orders\Models\ReturnRequest::class);
+        return $this->belongsTo(ReturnRequest::class);
     }
 
     public function vendor(): BelongsTo
@@ -83,8 +85,8 @@ class Commission extends Model
     {
         return match ($type) {
             'percentage' => round($orderTotal * ($rate / 100), 2),
-            'fixed'      => round(min($rate, $orderTotal), 2),
-            default      => round($orderTotal * ($rate / 100), 2),
+            'fixed' => round(min($rate, $orderTotal), 2),
+            default => round($orderTotal * ($rate / 100), 2),
         };
     }
 }

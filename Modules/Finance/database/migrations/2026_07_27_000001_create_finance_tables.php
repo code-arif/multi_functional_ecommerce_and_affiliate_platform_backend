@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         // ── Commissions ────────────────────────────────────────────
-        if (!Schema::hasTable('commissions')) {
+        if (! Schema::hasTable('commissions')) {
             Schema::create('commissions', function (Blueprint $table) {
                 $table->id();
                 $table->uuid('uuid')->unique();
@@ -31,7 +31,7 @@ return new class extends Migration
         }
 
         // ── Vendor Payout Requests ─────────────────────────────────
-        if (!Schema::hasTable('vendor_payout_requests')) {
+        if (! Schema::hasTable('vendor_payout_requests')) {
             Schema::create('vendor_payout_requests', function (Blueprint $table) {
                 $table->id();
                 $table->uuid('uuid')->unique();
@@ -55,7 +55,7 @@ return new class extends Migration
         }
 
         // ── Vendor Settlements (periodic reports) ──────────────────
-        if (!Schema::hasTable('vendor_settlements')) {
+        if (! Schema::hasTable('vendor_settlements')) {
             Schema::create('vendor_settlements', function (Blueprint $table) {
                 $table->id();
                 $table->uuid('uuid')->unique();

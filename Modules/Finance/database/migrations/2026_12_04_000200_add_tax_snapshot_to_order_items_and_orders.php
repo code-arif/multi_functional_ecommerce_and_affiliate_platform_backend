@@ -47,7 +47,7 @@ return new class extends Migration
                     Schema::table('order_items', function (Blueprint $table) {
                         $table->foreign('tax_class_id')->references('id')->on('tax_classes')->nullOnDelete();
                     });
-                } catch (\Throwable) {
+                } catch (Throwable) {
                     // already constrained
                 }
             }
@@ -71,7 +71,7 @@ return new class extends Migration
                 if (DB::getDriverName() !== 'sqlite') {
                     try {
                         $table->dropForeign(['tax_class_id']);
-                    } catch (\Throwable) {
+                    } catch (Throwable) {
                         // constraint absent
                     }
                 }
@@ -134,9 +134,9 @@ return new class extends Migration
 
                     DB::table('order_items')->where('id', $item->id)->update([
                         'taxable_amount' => $this->money($itemCents[$item->id]),
-                        'tax_amount'     => $this->money($cents),
-                        'tax_rate'       => $rate,
-                        'tax_class_id'   => null,
+                        'tax_amount' => $this->money($cents),
+                        'tax_rate' => $rate,
+                        'tax_class_id' => null,
                     ]);
                 }
 

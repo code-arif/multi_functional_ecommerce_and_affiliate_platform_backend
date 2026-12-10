@@ -34,18 +34,18 @@ class TaxSeeder extends Seeder
             TaxRate::updateOrCreate(
                 [
                     'tax_class_id' => $standard->id,
-                    'country'      => $country,
-                    'state'        => null,
-                    'city'         => null,
-                    'category_id'  => null,
+                    'country' => $country,
+                    'state' => null,
+                    'city' => null,
+                    'category_id' => null,
                 ],
                 [
-                    'rate'           => $rate,
-                    'is_inclusive'   => false,
-                    'priority'       => 0,
+                    'rate' => $rate,
+                    'is_inclusive' => false,
+                    'priority' => 0,
                     'effective_from' => null,
-                    'effective_to'   => null,
-                    'is_active'      => true,
+                    'effective_to' => null,
+                    'is_active' => true,
                 ],
             );
         }

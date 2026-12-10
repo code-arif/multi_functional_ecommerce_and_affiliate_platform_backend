@@ -30,8 +30,8 @@ class VerifyWalletsCommandTest extends TestCase
         $this->book(100.00, 0.00, 100.00);
         $this->book(-20.00, 100.00, 80.00, 'refund');
         $this->vendor->update([
-            'wallet_balance'  => 80.00,
-            'total_earned'    => 80.00,
+            'wallet_balance' => 80.00,
+            'total_earned' => 80.00,
             'total_withdrawn' => 0.00,
         ]);
 
@@ -45,7 +45,7 @@ class VerifyWalletsCommandTest extends TestCase
         $this->book(100.00, 0.00, 100.00);
         $this->vendor->update([
             'wallet_balance' => 70.00,
-            'total_earned'   => 100.00,
+            'total_earned' => 100.00,
         ]);
 
         $this->artisan('finance:verify-wallets')->assertExitCode(1);
@@ -64,7 +64,7 @@ class VerifyWalletsCommandTest extends TestCase
         $this->book(100.00, 0.00, 90.00);
         $this->vendor->update([
             'wallet_balance' => 100.00,
-            'total_earned'   => 100.00,
+            'total_earned' => 100.00,
         ]);
 
         $this->artisan('finance:verify-wallets')->assertExitCode(1);
@@ -76,11 +76,11 @@ class VerifyWalletsCommandTest extends TestCase
     public function test_withdrawn_total_is_reconciled_from_payout_requests(): void
     {
         VendorPayoutRequest::create([
-            'vendor_id'      => $this->vendor->id,
-            'amount'         => 50.00,
+            'vendor_id' => $this->vendor->id,
+            'amount' => 50.00,
             'balance_before' => 50.00,
-            'balance_after'  => 0.00,
-            'status'         => 'approved',
+            'balance_after' => 0.00,
+            'status' => 'approved',
         ]);
 
         $this->artisan('finance:verify-wallets')->assertExitCode(1);
@@ -94,7 +94,7 @@ class VerifyWalletsCommandTest extends TestCase
         $this->book(100.00, 0.00, 100.00);
         $this->vendor->update([
             'wallet_balance' => 100.00,
-            'total_earned'   => 100.00,
+            'total_earned' => 100.00,
         ]);
 
         $this->artisan('finance:verify-wallets --json')
@@ -105,13 +105,13 @@ class VerifyWalletsCommandTest extends TestCase
     private function book(float $amount, float $before, float $after, string $type = 'commission'): VendorWalletTransaction
     {
         return VendorWalletTransaction::create([
-            'vendor_id'      => $this->vendor->id,
-            'type'           => $type,
-            'amount'         => $amount,
+            'vendor_id' => $this->vendor->id,
+            'type' => $type,
+            'amount' => $amount,
             'balance_before' => $before,
-            'balance_after'  => $after,
-            'description'    => 'Test entry',
-            'status'         => 'completed',
+            'balance_after' => $after,
+            'description' => 'Test entry',
+            'status' => 'completed',
         ]);
     }
 }

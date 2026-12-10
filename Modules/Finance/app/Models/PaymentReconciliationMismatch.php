@@ -13,10 +13,14 @@ class PaymentReconciliationMismatch extends Model
 
     /** A provider row our database has no payment for. */
     public const TYPE_MISSING_IN_APP = 'missing_in_app';
+
     /** A paid payment the provider's settlement report never mentioned. */
     public const TYPE_MISSING_AT_PROVIDER = 'missing_at_provider';
-    public const TYPE_AMOUNT_MISMATCH   = 'amount_mismatch';
+
+    public const TYPE_AMOUNT_MISMATCH = 'amount_mismatch';
+
     public const TYPE_CURRENCY_MISMATCH = 'currency_mismatch';
+
     /** The same provider transaction id appears twice in one report. */
     public const TYPE_DUPLICATE_PROVIDER_ROW = 'duplicate_provider_row';
 
@@ -37,9 +41,9 @@ class PaymentReconciliationMismatch extends Model
 
     protected $casts = [
         'provider_amount' => 'decimal:2',
-        'app_amount'      => 'decimal:2',
-        'details'         => 'array',
-        'resolved_at'     => 'datetime',
+        'app_amount' => 'decimal:2',
+        'details' => 'array',
+        'resolved_at' => 'datetime',
     ];
 
     public function run(): BelongsTo

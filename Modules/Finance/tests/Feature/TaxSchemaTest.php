@@ -3,6 +3,7 @@
 namespace Modules\Finance\Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Collection;
 use Modules\Finance\Database\Seeders\TaxSeeder;
 use Modules\Finance\Models\TaxClass;
 use Modules\Finance\Models\TaxRate;
@@ -166,22 +167,22 @@ class TaxSchemaTest extends TestCase
         $subtotal = round(array_sum($subtotals), 2);
 
         $order = Order::factory()->create([
-            'subtotal'        => $subtotal,
+            'subtotal' => $subtotal,
             'shipping_charge' => 10.00,
             'discount_amount' => 0,
-            'tax_amount'      => $taxAmount,
-            'total_amount'    => round($subtotal + 10.00 + $taxAmount, 2),
+            'tax_amount' => $taxAmount,
+            'total_amount' => round($subtotal + 10.00 + $taxAmount, 2),
         ]);
 
         $items = [];
 
         foreach ($subtotals as $lineSubtotal) {
             $items[] = OrderItem::factory()->create([
-                'order_id'   => $order->id,
+                'order_id' => $order->id,
                 'product_id' => null,
                 'unit_price' => $lineSubtotal,
-                'quantity'   => 1,
-                'subtotal'   => $lineSubtotal,
+                'quantity' => 1,
+                'subtotal' => $lineSubtotal,
             ]);
         }
 
@@ -208,7 +209,7 @@ class TaxSchemaTest extends TestCase
         $migration->backfill();
     }
 
-    /** @param  \Illuminate\Support\Collection<int, OrderItem>  $lines */
+    /** @param  Collection<int, OrderItem>  $lines */
     private function centSum($lines): int
     {
         return (int) round($lines->sum(fn ($line) => (float) $line->tax_amount) * 100);

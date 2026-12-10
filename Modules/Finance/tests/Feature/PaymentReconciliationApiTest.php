@@ -120,29 +120,29 @@ class PaymentReconciliationApiTest extends TestCase
     private function makeRun(array $overrides = []): Run
     {
         return Run::create(array_merge([
-            'provider'       => 'sslcommerz',
-            'settled_on'     => now()->toDateString(),
-            'source'         => 'csv',
-            'file_name'      => 'sslcommerz-' . now()->format('Ymd') . '.csv',
-            'provider_rows'  => 1,
-            'app_rows'       => 1,
-            'matched_rows'   => 0,
+            'provider' => 'sslcommerz',
+            'settled_on' => now()->toDateString(),
+            'source' => 'csv',
+            'file_name' => 'sslcommerz-'.now()->format('Ymd').'.csv',
+            'provider_rows' => 1,
+            'app_rows' => 1,
+            'matched_rows' => 0,
             'mismatch_count' => 0,
-            'status'         => Run::STATUS_BALANCED,
-            'started_at'     => now(),
-            'finished_at'    => now(),
+            'status' => Run::STATUS_BALANCED,
+            'started_at' => now(),
+            'finished_at' => now(),
         ], $overrides));
     }
 
     private function mismatch(Run $run, string $type, array $overrides = []): Mismatch
     {
         return $run->mismatches()->create(array_merge([
-            'type'                    => $type,
-            'provider_transaction_id' => 'BANK-' . fake()->numerify('####'),
-            'provider_amount'         => 90.00,
-            'app_amount'              => 100.00,
-            'provider_currency'       => 'BDT',
-            'app_currency'            => 'BDT',
+            'type' => $type,
+            'provider_transaction_id' => 'BANK-'.fake()->numerify('####'),
+            'provider_amount' => 90.00,
+            'app_amount' => 100.00,
+            'provider_currency' => 'BDT',
+            'app_currency' => 'BDT',
         ], $overrides));
     }
 }

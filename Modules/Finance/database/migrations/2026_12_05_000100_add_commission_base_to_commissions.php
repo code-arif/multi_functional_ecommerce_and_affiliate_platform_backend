@@ -66,9 +66,9 @@ return new class extends Migration
                 $amount = round((float) $commission->commission_amount, 2);
 
                 $updates = [
-                    'commission_base'   => $orderTotal,
+                    'commission_base' => $orderTotal,
                     'commission_source' => 'vendor',
-                    'net_earning'       => round(max(0, $orderTotal - $amount), 2),
+                    'net_earning' => round(max(0, $orderTotal - $amount), 2),
                 ];
 
                 DB::table('commissions')->where('id', $commission->id)->update($updates);

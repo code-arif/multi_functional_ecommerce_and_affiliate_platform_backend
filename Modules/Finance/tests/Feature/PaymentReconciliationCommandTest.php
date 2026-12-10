@@ -154,35 +154,35 @@ class PaymentReconciliationCommandTest extends TestCase
     private function paidPayment(string $transactionId, float $amount, string $currency = 'BDT'): Payment
     {
         $order = Order::create([
-            'order_number'           => 'ORD-RC-' . $transactionId,
-            'subtotal'               => $amount,
-            'tax_amount'             => 0,
-            'shipping_charge'        => 0,
-            'total_amount'           => $amount,
-            'status'                 => 'pending',
-            'payment_method'         => 'sslcommerz',
-            'payment_status'         => 'paid',
-            'tracking_token'         => 'tok-' . strtolower($transactionId),
-            'shipping_name'          => 'Recon Buyer',
-            'shipping_phone'         => '01911000009',
+            'order_number' => 'ORD-RC-'.$transactionId,
+            'subtotal' => $amount,
+            'tax_amount' => 0,
+            'shipping_charge' => 0,
+            'total_amount' => $amount,
+            'status' => 'pending',
+            'payment_method' => 'sslcommerz',
+            'payment_status' => 'paid',
+            'tracking_token' => 'tok-'.strtolower($transactionId),
+            'shipping_name' => 'Recon Buyer',
+            'shipping_phone' => '01911000009',
             'shipping_address_line1' => 'House 9, Gulshan',
-            'shipping_city'          => 'Dhaka',
-            'shipping_country'       => 'Bangladesh',
+            'shipping_city' => 'Dhaka',
+            'shipping_country' => 'Bangladesh',
         ]);
 
         return Payment::create([
-            'order_id'         => $order->id,
-            'transaction_id'   => $transactionId,
-            'gateway'          => 'sslcommerz',
-            'payment_method'   => 'sslcommerz',
-            'amount'           => $amount,
-            'fee'              => 0,
-            'net'              => $amount,
-            'currency'         => $currency,
-            'status'           => 'completed',
-            'payment_status'   => 'paid',
+            'order_id' => $order->id,
+            'transaction_id' => $transactionId,
+            'gateway' => 'sslcommerz',
+            'payment_method' => 'sslcommerz',
+            'amount' => $amount,
+            'fee' => 0,
+            'net' => $amount,
+            'currency' => $currency,
+            'status' => 'completed',
+            'payment_status' => 'paid',
             'gateway_response' => [],
-            'paid_at'          => now(),
+            'paid_at' => now(),
         ]);
     }
 
@@ -192,7 +192,7 @@ class PaymentReconciliationCommandTest extends TestCase
      */
     private function csv(array $rows, array $header = ['transaction_id', 'amount', 'currency']): string
     {
-        $path = tempnam(sys_get_temp_dir(), 'settlement-') . '.csv';
+        $path = tempnam(sys_get_temp_dir(), 'settlement-').'.csv';
         $handle = fopen($path, 'wb');
         fputcsv($handle, $header);
 

@@ -26,12 +26,12 @@ class TaxRate extends Model
     ];
 
     protected $casts = [
-        'rate'           => 'decimal:4',
-        'is_inclusive'   => 'boolean',
-        'priority'       => 'integer',
-        'is_active'      => 'boolean',
+        'rate' => 'decimal:4',
+        'is_inclusive' => 'boolean',
+        'priority' => 'integer',
+        'is_active' => 'boolean',
         'effective_from' => 'date',
-        'effective_to'   => 'date',
+        'effective_to' => 'date',
     ];
 
     public function taxClass(): BelongsTo

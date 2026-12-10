@@ -2,6 +2,11 @@
 
 namespace Modules\Finance\Services;
 
+use App\Models\User;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Modules\Core\Services\ActivityLogger;
 use Modules\Finance\Models\CodCollection;
 use Modules\Finance\Models\Commission;
 use Modules\Finance\Models\VendorPayoutRequest;
@@ -12,9 +17,6 @@ use Modules\Orders\Models\ReturnRequest;
 use Modules\Shipping\Models\Shipment;
 use Modules\Vendor\Models\Vendor;
 use Modules\Vendor\Models\VendorWalletTransaction;
-use App\Models\User;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 
 class FinanceService
 {
@@ -31,12 +33,12 @@ class FinanceService
      */
     public function calculateCommission(Order $order): ?Commission
     {
-        if (!$order->vendor_id) {
+        if (! $order->vendor_id) {
             return null; // General products (no vendor commission)
         }
 
         $vendor = $order->vendor;
-        if (!$vendor || $vendor->status !== 'active') {
+        if (! $vendor || $vendor->status !== 'active') {
             return null;
         }
 
@@ -56,17 +58,17 @@ class FinanceService
         [$rate, $type, $source] = $this->snapshotCommissionTerms($lines, $base, $commissionAmount);
 
         return Commission::create([
-            'order_id'          => $order->id,
-            'vendor_id'         => $vendor->id,
+            'order_id' => $order->id,
+            'vendor_id' => $vendor->id,
             // Kept for audit: the gross order total, not the base.
-            'order_total'       => (float) $order->total,
-            'commission_base'   => $base,
-            'commission_rate'   => $rate,
-            'commission_type'   => $type,
+            'order_total' => (float) $order->total,
+            'commission_base' => $base,
+            'commission_rate' => $rate,
+            'commission_type' => $type,
             'commission_source' => $source,
             'commission_amount' => $commissionAmount,
-            'net_earning'       => round(max(0, $base - $commissionAmount), 2),
-            'status'            => 'pending',
+            'net_earning' => round(max(0, $base - $commissionAmount), 2),
+            'status' => 'pending',
         ]);
     }
 
@@ -91,7 +93,7 @@ class FinanceService
             $base = round(max(0, (float) $order->subtotal - (float) $order->discount_amount), 2);
 
             return $this->applyCommissionAmounts([[
-                'base'   => $base,
+                'base' => $base,
                 'amount' => 0.0,
                 ...$this->resolveCommissionTerms(null, $vendor),
             ]]);
@@ -120,7 +122,7 @@ class FinanceService
             $terms = $this->resolveCommissionTerms($item, $vendor);
 
             $lines[] = [
-                'base'   => $base,
+                'base' => $base,
                 'amount' => 0.0,
                 ...$terms,
             ];
@@ -136,7 +138,7 @@ class FinanceService
      * once against the whole net-merchandise base, even when several lines resolve
      * to the same fixed rate, so a flat vendor fee is not multiplied by line count.
      *
-     * @param array<int, array{base: float, rate: float, type: string, source: string, amount: float}> $lines
+     * @param  array<int, array{base: float, rate: float, type: string, source: string, amount: float}>  $lines
      * @return array<int, array{base: float, rate: float, type: string, source: string, amount: float}>
      */
     private function applyCommissionAmounts(array $lines): array
@@ -146,14 +148,16 @@ class FinanceService
 
         foreach ($lines as &$line) {
             if (($line['type'] ?? 'percentage') === 'fixed') {
-                $key = $line['source'] . ':' . round((float) $line['rate'], 4);
+                $key = $line['source'].':'.round((float) $line['rate'], 4);
                 if (isset($appliedFixed[$key])) {
                     $line['amount'] = 0.0;
+
                     continue;
                 }
 
                 $appliedFixed[$key] = true;
                 $line['amount'] = Commission::calculate($totalBase, (float) $line['rate'], 'fixed');
+
                 continue;
             }
 
@@ -186,15 +190,15 @@ class FinanceService
         $vendorRate = (float) $vendor->commission_rate;
         if ($vendorRate > 0) {
             return [
-                'rate'   => $vendorRate,
-                'type'   => $vendor->commission_type ?: 'percentage',
+                'rate' => $vendorRate,
+                'type' => $vendor->commission_type ?: 'percentage',
                 'source' => 'vendor',
             ];
         }
 
         return [
-            'rate'   => (float) config('ecommerce.vendor.default_commission_rate', 10),
-            'type'   => (string) config('ecommerce.vendor.default_commission_type', 'percentage'),
+            'rate' => (float) config('ecommerce.vendor.default_commission_rate', 10),
+            'type' => (string) config('ecommerce.vendor.default_commission_type', 'percentage'),
             'source' => 'platform',
         ];
     }
@@ -204,7 +208,7 @@ class FinanceService
      * is stored verbatim; mixed rates are stored as the effective percentage plus
      * a `mixed` source so the amount remains explainable.
      *
-     * @param array<int, array{base: float, rate: float, type: string, source: string, amount: float}> $lines
+     * @param  array<int, array{base: float, rate: float, type: string, source: string, amount: float}>  $lines
      * @return array{0: float, 1: string, 2: string}
      */
     private function snapshotCommissionTerms(array $lines, float $base, float $amount): array
@@ -239,14 +243,14 @@ class FinanceService
     public function approveCommission(Commission $commission): Commission
     {
         if ($commission->status !== 'pending') {
-            abort(400, 'Commission has already been ' . $commission->status . '.');
+            abort(400, 'Commission has already been '.$commission->status.'.');
         }
 
         return DB::transaction(function () use ($commission) {
             $lockedCommission = Commission::whereKey($commission->id)->lockForUpdate()->firstOrFail();
 
             if ($lockedCommission->status !== 'pending') {
-                abort(400, 'Commission has already been ' . $lockedCommission->status . '.');
+                abort(400, 'Commission has already been '.$lockedCommission->status.'.');
             }
 
             $vendor = Vendor::whereKey($lockedCommission->vendor_id)->lockForUpdate()->firstOrFail();
@@ -260,40 +264,40 @@ class FinanceService
             $netEarning = round(max(0, $base - (float) $lockedCommission->commission_amount), 2);
 
             $lockedCommission->update([
-                'status'          => 'approved',
+                'status' => 'approved',
                 'commission_base' => $base,
-                'net_earning'     => $netEarning,
-                'approved_at'     => now(),
+                'net_earning' => $netEarning,
+                'approved_at' => now(),
             ]);
 
             $before = (float) $vendor->wallet_balance;
-            $after  = round($before + $netEarning, 2);
+            $after = round($before + $netEarning, 2);
 
             VendorWalletTransaction::create([
-                'vendor_id'      => $vendor->id,
-                'type'           => 'commission',
-                'amount'         => $netEarning,
+                'vendor_id' => $vendor->id,
+                'type' => 'commission',
+                'amount' => $netEarning,
                 'balance_before' => $before,
-                'balance_after'  => $after,
-                'description'    => "Order #{$lockedCommission->order->order_number} earnings (Fee: {$lockedCommission->commission_amount})",
+                'balance_after' => $after,
+                'description' => "Order #{$lockedCommission->order->order_number} earnings (Fee: {$lockedCommission->commission_amount})",
                 'reference_type' => 'order',
-                'reference_id'   => $lockedCommission->order_id,
-                'status'         => 'completed',
+                'reference_id' => $lockedCommission->order_id,
+                'status' => 'completed',
             ]);
 
             $vendor->increment('wallet_balance', $netEarning);
             $vendor->increment('total_earned', $netEarning);
 
             Log::info('Commission approved', [
-                'commission_id'     => $lockedCommission->id,
-                'vendor_id'         => $vendor->id,
+                'commission_id' => $lockedCommission->id,
+                'vendor_id' => $vendor->id,
                 'commission_amount' => $lockedCommission->commission_amount,
                 'vendor_net_credit' => $netEarning,
             ]);
 
             $this->audit('commission.approved', $lockedCommission, ['status' => 'pending'], [
-                'status'       => 'approved',
-                'net_earning'  => $netEarning,
+                'status' => 'approved',
+                'net_earning' => $netEarning,
                 'wallet_after' => $after,
             ]);
 
@@ -319,15 +323,15 @@ class FinanceService
             return CodCollection::firstOrCreate(
                 ['order_id' => $order->id],
                 [
-                    'vendor_id'             => $order->vendor_id,
-                    'shipment_id'           => $shipment?->id,
-                    'courier_id'            => $shipment?->courier_id,
-                    'expected_amount'       => $expected,
-                    'collected_amount'      => $expected,
-                    'courier_fee'           => 0,
+                    'vendor_id' => $order->vendor_id,
+                    'shipment_id' => $shipment?->id,
+                    'courier_id' => $shipment?->courier_id,
+                    'expected_amount' => $expected,
+                    'collected_amount' => $expected,
+                    'courier_fee' => 0,
                     'net_remittable_amount' => $expected,
-                    'settlement_status'     => CodCollection::STATUS_COLLECTED_BY_COURIER,
-                    'collected_at'          => $order->delivered_at ?? now(),
+                    'settlement_status' => CodCollection::STATUS_COLLECTED_BY_COURIER,
+                    'collected_at' => $order->delivered_at ?? now(),
                 ]
             );
         }, 3);
@@ -351,19 +355,19 @@ class FinanceService
             $previousStatus = $locked->settlement_status;
 
             $locked->update([
-                'collected_amount'      => $collected,
-                'courier_fee'           => $courierFee,
+                'collected_amount' => $collected,
+                'courier_fee' => $courierFee,
                 'net_remittable_amount' => $net,
-                'settlement_status'     => CodCollection::STATUS_REMITTED_TO_PLATFORM,
-                'courier_remitted_at'   => now(),
-                'reference_code'        => $data['reference_code'] ?? $locked->reference_code,
-                'notes'                 => $data['notes'] ?? $locked->notes,
+                'settlement_status' => CodCollection::STATUS_REMITTED_TO_PLATFORM,
+                'courier_remitted_at' => now(),
+                'reference_code' => $data['reference_code'] ?? $locked->reference_code,
+                'notes' => $data['notes'] ?? $locked->notes,
             ]);
 
             $this->audit('cod.remitted', $locked, ['settlement_status' => $previousStatus], [
-                'settlement_status'     => CodCollection::STATUS_REMITTED_TO_PLATFORM,
+                'settlement_status' => CodCollection::STATUS_REMITTED_TO_PLATFORM,
                 'net_remittable_amount' => $net,
-                'reference_code'        => $locked->reference_code,
+                'reference_code' => $locked->reference_code,
             ]);
 
             return $locked->fresh(['order', 'vendor', 'courier']);
@@ -385,13 +389,13 @@ class FinanceService
 
             $locked->update([
                 'courier_remitted_at' => $locked->courier_remitted_at ?? now(),
-                'vendor_settled_at'   => now(),
-                'settlement_status'   => CodCollection::STATUS_SETTLED_TO_VENDOR,
+                'vendor_settled_at' => now(),
+                'settlement_status' => CodCollection::STATUS_SETTLED_TO_VENDOR,
             ]);
 
             $this->audit('cod.settled', $locked, [], [
                 'settlement_status' => CodCollection::STATUS_SETTLED_TO_VENDOR,
-                'vendor_id'         => $locked->vendor_id,
+                'vendor_id' => $locked->vendor_id,
             ]);
 
             return $locked->fresh(['order', 'vendor', 'courier']);
@@ -431,8 +435,8 @@ class FinanceService
             if ($cod) {
                 $cod->update([
                     'net_remittable_amount' => round(max(0, (float) $cod->net_remittable_amount - $refundAmount), 2),
-                    'settlement_status'     => CodCollection::STATUS_REFUND_ADJUSTED,
-                    'notes'                 => trim(($cod->notes ? $cod->notes . ' | ' : '') . "Adjusted by ৳{$refundAmount} for RMA " . ($rma?->rma_number ?? $order->order_number)),
+                    'settlement_status' => CodCollection::STATUS_REFUND_ADJUSTED,
+                    'notes' => trim(($cod->notes ? $cod->notes.' | ' : '')."Adjusted by ৳{$refundAmount} for RMA ".($rma?->rma_number ?? $order->order_number)),
                 ]);
             }
 
@@ -459,14 +463,14 @@ class FinanceService
             if ($commission->status === 'pending') {
                 if ($ratio >= 0.999) {
                     $commission->update([
-                        'status'            => 'cancelled',
-                        'commission_base'   => 0,
+                        'status' => 'cancelled',
+                        'commission_base' => 0,
                         'commission_amount' => 0,
-                        'net_earning'       => 0,
-                        'reversed_amount'   => round((float) $commission->reversed_amount + (float) $commission->commission_amount, 2),
-                        'reversed_at'       => now(),
+                        'net_earning' => 0,
+                        'reversed_amount' => round((float) $commission->reversed_amount + (float) $commission->commission_amount, 2),
+                        'reversed_at' => now(),
                         'return_request_id' => $rma?->id ?? $commission->return_request_id,
-                        'reversal_notes'    => $note,
+                        'reversal_notes' => $note,
                     ]);
                 } else {
                     // Shrink the base alongside the amount so successive partial
@@ -475,13 +479,13 @@ class FinanceService
                     $newAmount = round(max(0, (float) $commission->commission_amount - $commissionClawback), 2);
 
                     $commission->update([
-                        'commission_base'   => $newBase,
+                        'commission_base' => $newBase,
                         'commission_amount' => $newAmount,
-                        'net_earning'       => round(max(0, $newBase - $newAmount), 2),
-                        'reversed_amount'   => round((float) $commission->reversed_amount + $commissionClawback, 2),
-                        'reversed_at'       => now(),
+                        'net_earning' => round(max(0, $newBase - $newAmount), 2),
+                        'reversed_amount' => round((float) $commission->reversed_amount + $commissionClawback, 2),
+                        'reversed_at' => now(),
                         'return_request_id' => $rma?->id ?? $commission->return_request_id,
-                        'reversal_notes'    => $note,
+                        'reversal_notes' => $note,
                     ]);
                 }
 
@@ -496,20 +500,20 @@ class FinanceService
                         $after = round($before - $vendorNetClawback, 2);
 
                         VendorWalletTransaction::create([
-                            'vendor_id'      => $vendor->id,
-                            'type'           => 'refund',
-                            'amount'         => -$vendorNetClawback,
+                            'vendor_id' => $vendor->id,
+                            'type' => 'refund',
+                            'amount' => -$vendorNetClawback,
                             'balance_before' => $before,
-                            'balance_after'  => $after,
-                            'description'    => "Clawback for {$note}",
+                            'balance_after' => $after,
+                            'description' => "Clawback for {$note}",
                             'reference_type' => $rma ? 'return_request' : 'order',
-                            'reference_id'   => $rma?->id ?? $order->id,
-                            'status'         => 'completed',
+                            'reference_id' => $rma?->id ?? $order->id,
+                            'status' => 'completed',
                         ]);
 
                         $vendor->update([
                             'wallet_balance' => $after,
-                            'total_earned'   => round(max(0, (float) $vendor->total_earned - $vendorNetClawback), 2),
+                            'total_earned' => round(max(0, (float) $vendor->total_earned - $vendorNetClawback), 2),
                         ]);
                     }
                 }
@@ -518,13 +522,13 @@ class FinanceService
                 $newAmount = round(max(0, (float) $commission->commission_amount - $commissionClawback), 2);
 
                 $commission->update([
-                    'commission_base'   => $newBase,
+                    'commission_base' => $newBase,
                     'commission_amount' => $newAmount,
-                    'net_earning'       => round(max(0, $newBase - $newAmount), 2),
-                    'reversed_amount'   => round((float) $commission->reversed_amount + $commissionClawback, 2),
-                    'reversed_at'       => now(),
+                    'net_earning' => round(max(0, $newBase - $newAmount), 2),
+                    'reversed_amount' => round((float) $commission->reversed_amount + $commissionClawback, 2),
+                    'reversed_at' => now(),
                     'return_request_id' => $rma?->id ?? $commission->return_request_id,
-                    'reversal_notes'    => $note,
+                    'reversal_notes' => $note,
                     ...($ratio >= 0.999 ? ['status' => 'cancelled'] : []),
                 ]);
             }
@@ -541,7 +545,7 @@ class FinanceService
         $query = Commission::with('order')
             ->where('vendor_id', $vendorId);
 
-        if (!empty($filters['status'])) {
+        if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);
         }
 
@@ -555,10 +559,10 @@ class FinanceService
     {
         $query = Commission::with(['vendor:id,shop_name', 'order']);
 
-        if (!empty($filters['vendor_id'])) {
+        if (! empty($filters['vendor_id'])) {
             $query->where('vendor_id', $filters['vendor_id']);
         }
-        if (!empty($filters['status'])) {
+        if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);
         }
 
@@ -584,32 +588,32 @@ class FinanceService
             }
 
             $before = (float) $lockedVendor->wallet_balance;
-            $after  = round($before - $amount, 2);
+            $after = round($before - $amount, 2);
 
             $payout = VendorPayoutRequest::create([
-                'vendor_id'       => $lockedVendor->id,
-                'amount'          => $amount,
-                'balance_before'  => $before,
-                'balance_after'   => $after,
-                'payment_method'  => $data['payment_method'] ?? null,
+                'vendor_id' => $lockedVendor->id,
+                'amount' => $amount,
+                'balance_before' => $before,
+                'balance_after' => $after,
+                'payment_method' => $data['payment_method'] ?? null,
                 'payment_details' => $data['payment_details'] ?? null,
-                'notes'           => $data['notes'] ?? null,
-                'status'          => 'pending',
+                'notes' => $data['notes'] ?? null,
+                'status' => 'pending',
             ]);
 
             // Hold the amount in wallet (reduce available balance)
             $lockedVendor->decrement('wallet_balance', $amount);
 
             VendorWalletTransaction::create([
-                'vendor_id'       => $lockedVendor->id,
-                'type'            => 'payout',
-                'amount'          => -$amount,
-                'balance_before'  => $before,
-                'balance_after'   => $after,
-                'description'     => "Payout request #{$payout->id}",
-                'reference_type'  => 'payout',
-                'reference_id'    => $payout->id,
-                'status'          => 'pending',
+                'vendor_id' => $lockedVendor->id,
+                'type' => 'payout',
+                'amount' => -$amount,
+                'balance_before' => $before,
+                'balance_after' => $after,
+                'description' => "Payout request #{$payout->id}",
+                'reference_type' => 'payout',
+                'reference_id' => $payout->id,
+                'status' => 'pending',
             ]);
 
             return $payout;
@@ -629,7 +633,7 @@ class FinanceService
             }
 
             $lockedPayout->update([
-                'status'      => 'approved',
+                'status' => 'approved',
                 'approved_by' => $admin->id,
                 'approved_at' => now(),
             ]);
@@ -644,7 +648,7 @@ class FinanceService
             Log::info('Payout approved', [
                 'payout_id' => $lockedPayout->id,
                 'vendor_id' => $lockedPayout->vendor_id,
-                'amount'    => $lockedPayout->amount,
+                'amount' => $lockedPayout->amount,
             ]);
 
             return $lockedPayout->fresh();
@@ -659,13 +663,13 @@ class FinanceService
         return DB::transaction(function () use ($payout, $admin, $reason) {
             $lockedPayout = VendorPayoutRequest::whereKey($payout->id)->lockForUpdate()->firstOrFail();
 
-            if (!in_array($lockedPayout->status, ['pending', 'approved'], true)) {
+            if (! in_array($lockedPayout->status, ['pending', 'approved'], true)) {
                 abort(400, 'This payout request can no longer be rejected.');
             }
 
             $vendor = Vendor::whereKey($lockedPayout->vendor_id)->lockForUpdate()->firstOrFail();
             $before = (float) $vendor->wallet_balance;
-            $after  = round($before + (float) $lockedPayout->amount, 2);
+            $after = round($before + (float) $lockedPayout->amount, 2);
 
             $vendor->increment('wallet_balance', $lockedPayout->amount);
             if ($lockedPayout->status === 'approved') {
@@ -673,30 +677,30 @@ class FinanceService
             }
 
             VendorWalletTransaction::create([
-                'vendor_id'       => $vendor->id,
-                'type'            => 'adjustment',
-                'amount'          => $lockedPayout->amount,
-                'balance_before'  => $before,
-                'balance_after'   => $after,
-                'description'     => "Payout #{$lockedPayout->id} rejected: {$reason}",
-                'reference_type'  => 'payout',
-                'reference_id'    => $lockedPayout->id,
-                'status'          => 'completed',
+                'vendor_id' => $vendor->id,
+                'type' => 'adjustment',
+                'amount' => $lockedPayout->amount,
+                'balance_before' => $before,
+                'balance_after' => $after,
+                'description' => "Payout #{$lockedPayout->id} rejected: {$reason}",
+                'reference_type' => 'payout',
+                'reference_id' => $lockedPayout->id,
+                'status' => 'completed',
             ]);
 
             $previous = $lockedPayout->status;
 
             $lockedPayout->update([
-                'status'       => 'rejected',
-                'approved_by'  => $admin->id,
-                'approved_at'  => now(),
-                'admin_notes'  => $reason,
+                'status' => 'rejected',
+                'approved_by' => $admin->id,
+                'approved_at' => now(),
+                'admin_notes' => $reason,
             ]);
 
             $this->audit('payout.rejected', $lockedPayout, ['status' => $previous], [
-                'status'      => 'rejected',
+                'status' => 'rejected',
                 'admin_notes' => $reason,
-                'refunded'    => (float) $lockedPayout->amount,
+                'refunded' => (float) $lockedPayout->amount,
             ], $admin->id);
 
             return $lockedPayout->fresh();
@@ -716,7 +720,7 @@ class FinanceService
             }
 
             $lockedPayout->update([
-                'status'       => 'completed',
+                'status' => 'completed',
                 'completed_at' => now(),
             ]);
 
@@ -740,7 +744,7 @@ class FinanceService
     {
         $query = VendorPayoutRequest::where('vendor_id', $vendorId);
 
-        if (!empty($filters['status'])) {
+        if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);
         }
 
@@ -754,16 +758,16 @@ class FinanceService
     {
         $query = VendorPayoutRequest::with('vendor:id,uuid,shop_name,email,commission_rate,wallet_balance');
 
-        if (!empty($filters['status'])) {
+        if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);
         }
-        if (!empty($filters['vendor_id'])) {
+        if (! empty($filters['vendor_id'])) {
             $query->where('vendor_id', $filters['vendor_id']);
         }
-        if (!empty($filters['date_from'])) {
+        if (! empty($filters['date_from'])) {
             $query->whereDate('created_at', '>=', $filters['date_from']);
         }
-        if (!empty($filters['date_to'])) {
+        if (! empty($filters['date_to'])) {
             $query->whereDate('created_at', '<=', $filters['date_to']);
         }
 
@@ -779,7 +783,7 @@ class FinanceService
     {
         $orders = Order::where('vendor_id', $vendor->id)
             ->where('status', 'delivered')
-            ->whereBetween('delivered_at', [$startDate, $endDate . ' 23:59:59'])
+            ->whereBetween('delivered_at', [$startDate, $endDate.' 23:59:59'])
             ->get();
 
         // D3: sales for commission/settlement purposes is net merchandise, not the
@@ -789,7 +793,7 @@ class FinanceService
         ), 2);
 
         $commissions = Commission::where('vendor_id', $vendor->id)
-            ->whereBetween('created_at', [$startDate, $endDate . ' 23:59:59'])
+            ->whereBetween('created_at', [$startDate, $endDate.' 23:59:59'])
             ->where('status', 'approved')
             ->get();
 
@@ -797,27 +801,27 @@ class FinanceService
 
         $payouts = VendorPayoutRequest::where('vendor_id', $vendor->id)
             ->where('status', 'completed')
-            ->whereBetween('completed_at', [$startDate, $endDate . ' 23:59:59'])
+            ->whereBetween('completed_at', [$startDate, $endDate.' 23:59:59'])
             ->get();
 
         $totalPaid = $payouts->sum('amount');
 
         $settlement = VendorSettlement::create([
-            'vendor_id'       => $vendor->id,
-            'period_label'    => date('F Y', strtotime($startDate)),
-            'period_start'    => $startDate,
-            'period_end'      => $endDate,
-            'total_sales'     => $totalSales,
+            'vendor_id' => $vendor->id,
+            'period_label' => date('F Y', strtotime($startDate)),
+            'period_start' => $startDate,
+            'period_end' => $endDate,
+            'total_sales' => $totalSales,
             'total_commission' => $totalCommission,
-            'net_earnings'    => $totalSales - $totalCommission,
-            'total_paid'      => $totalPaid,
+            'net_earnings' => $totalSales - $totalCommission,
+            'total_paid' => $totalPaid,
             'balance_carried' => ($totalSales - $totalCommission) - $totalPaid,
-            'status'          => 'draft',
+            'status' => 'draft',
         ]);
 
         $this->audit('settlement.generated', $settlement, [], [
             'period_start' => $startDate,
-            'period_end'   => $endDate,
+            'period_end' => $endDate,
             'net_earnings' => (float) $settlement->net_earnings,
         ]);
 
@@ -830,7 +834,7 @@ class FinanceService
     public function finalizeSettlement(VendorSettlement $settlement): VendorSettlement
     {
         $settlement->update([
-            'status'       => 'finalized',
+            'status' => 'finalized',
             'finalized_at' => now(),
         ]);
 
@@ -842,9 +846,9 @@ class FinanceService
     /**
      * One audit row per money action, with the actor the request belongs to.
      */
-    private function audit(string $action, \Illuminate\Database\Eloquent\Model $subject, array $old, array $new, ?int $actorId = null): void
+    private function audit(string $action, Model $subject, array $old, array $new, ?int $actorId = null): void
     {
-        app(\Modules\Core\Services\ActivityLogger::class)->log('finance', $action, $subject, $old, $new, $actorId);
+        app(ActivityLogger::class)->log('finance', $action, $subject, $old, $new, $actorId);
     }
 
     /**
@@ -864,7 +868,7 @@ class FinanceService
     {
         $query = VendorWalletTransaction::where('vendor_id', $vendorId);
 
-        if (!empty($filters['type'])) {
+        if (! empty($filters['type'])) {
             $query->where('type', $filters['type']);
         }
 
@@ -877,12 +881,12 @@ class FinanceService
     public function getWalletSummary(Vendor $vendor): array
     {
         return [
-            'balance'         => (float) $vendor->wallet_balance,
-            'total_earned'    => (float) $vendor->total_earned,
+            'balance' => (float) $vendor->wallet_balance,
+            'total_earned' => (float) $vendor->total_earned,
             'total_withdrawn' => (float) $vendor->total_withdrawn,
             'pending_payouts' => (float) VendorPayoutRequest::where('vendor_id', $vendor->id)
                 ->where('status', 'pending')->sum('amount'),
-            'available'       => max(0, (float) $vendor->wallet_balance),
+            'available' => max(0, (float) $vendor->wallet_balance),
         ];
     }
 }

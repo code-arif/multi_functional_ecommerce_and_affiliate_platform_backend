@@ -21,15 +21,15 @@ class TaxRateResolver
      */
     private const COUNTRY_ALIASES = [
         'bangladesh' => 'BD',
-        'bd'         => 'BD',
-        'india'      => 'IN',
-        'in'         => 'IN',
-        'uk'         => 'GB',
-        'gb'         => 'GB',
+        'bd' => 'BD',
+        'india' => 'IN',
+        'in' => 'IN',
+        'uk' => 'GB',
+        'gb' => 'GB',
         'united kingdom' => 'GB',
-        'great britain'  => 'GB',
-        'usa'        => 'US',
-        'us'         => 'US',
+        'great britain' => 'GB',
+        'usa' => 'US',
+        'us' => 'US',
         'united states' => 'US',
         'united states of america' => 'US',
     ];
