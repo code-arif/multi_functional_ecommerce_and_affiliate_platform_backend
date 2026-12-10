@@ -2,11 +2,11 @@
 
 namespace Modules\Checkout\Events;
 
-use Modules\Cart\Models\Cart;
 use App\Models\User;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
+use Modules\Cart\Models\Cart;
 
 class CheckoutProcessed
 {

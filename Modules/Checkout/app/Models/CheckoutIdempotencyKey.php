@@ -26,7 +26,7 @@ class CheckoutIdempotencyKey extends Model
 
     protected $casts = [
         'response_payload' => 'array',
-        'response_status'  => 'integer',
-        'expires_at'       => 'datetime',
+        'response_status' => 'integer',
+        'expires_at' => 'datetime',
     ];
 }

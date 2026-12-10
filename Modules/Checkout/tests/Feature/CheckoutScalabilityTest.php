@@ -6,7 +6,6 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Cart\Models\Cart;
 use Modules\Checkout\Models\CheckoutIdempotencyKey;
-use Modules\Inventory\Models\Warehouse;
 use Modules\Inventory\Models\WarehouseStock;
 use Modules\Orders\Enums\OrderStatus;
 use Modules\Orders\Models\Invoice;
@@ -35,15 +34,15 @@ class CheckoutScalabilityTest extends TestCase
         $year = now()->format('Y');
 
         Order::create([
-            'order_number'           => "ORD-{$year}-999999",
-            'status'                 => 'pending',
-            'subtotal'               => 100,
-            'total_amount'           => 100,
-            'shipping_name'          => 'Seed Order',
-            'shipping_phone'         => '01700000000',
+            'order_number' => "ORD-{$year}-999999",
+            'status' => 'pending',
+            'subtotal' => 100,
+            'total_amount' => 100,
+            'shipping_name' => 'Seed Order',
+            'shipping_phone' => '01700000000',
             'shipping_address_line1' => 'Dhaka',
-            'shipping_city'          => 'Dhaka',
-            'shipping_country'       => 'Bangladesh',
+            'shipping_city' => 'Dhaka',
+            'shipping_country' => 'Bangladesh',
         ]);
 
         $oneMillion = Order::generateOrderNumber();
@@ -69,50 +68,50 @@ class CheckoutScalabilityTest extends TestCase
         ShippingService::clearRateCache();
 
         $courier = Courier::create([
-            'name'       => 'Express Courier',
-            'slug'       => 'express-courier',
-            'is_active'  => true,
+            'name' => 'Express Courier',
+            'slug' => 'express-courier',
+            'is_active' => true,
         ]);
 
         $zone = ShippingZone::create([
-            'name'      => 'Dhaka Metro',
+            'name' => 'Dhaka Metro',
             'countries' => ['Bangladesh'],
-            'cities'    => ['Dhaka'],
+            'cities' => ['Dhaka'],
             'is_active' => true,
         ]);
 
         $rate = ShippingRate::create([
-            'shipping_zone_id'   => $zone->id,
-            'courier_id'         => $courier->id,
-            'name'               => 'Same Day Dhaka',
-            'method'             => 'express',
-            'base_rate'          => 85.00,
-            'rate_per_kg'        => 10.00,
-            'rate_per_item'      => 0,
+            'shipping_zone_id' => $zone->id,
+            'courier_id' => $courier->id,
+            'name' => 'Same Day Dhaka',
+            'method' => 'express',
+            'base_rate' => 85.00,
+            'rate_per_kg' => 10.00,
+            'rate_per_item' => 0,
             'estimated_days_min' => 1,
             'estimated_days_max' => 1,
-            'is_active'          => true,
+            'is_active' => true,
         ]);
 
         $user = User::factory()->create(['status' => 'active', 'phone' => '01700000001']);
         $product = Product::create([
-            'name'           => 'Zone Product',
-            'slug'           => 'zone-product',
-            'sku'            => 'ZONE-001',
-            'type'           => 'simple',
-            'price'          => 500.00,
-            'weight'         => 1.5,
+            'name' => 'Zone Product',
+            'slug' => 'zone-product',
+            'sku' => 'ZONE-001',
+            'type' => 'simple',
+            'price' => 500.00,
+            'weight' => 1.5,
             'stock_quantity' => 20,
-            'manage_stock'   => true,
-            'stock_status'   => 'in_stock',
-            'status'         => 'active',
+            'manage_stock' => true,
+            'stock_status' => 'in_stock',
+            'status' => 'active',
         ]);
 
         $cart = Cart::create(['user_id' => $user->id]);
         $cart->items()->create([
-            'product_id'  => $product->id,
-            'quantity'    => 2, // 3.0 kg total -> 85 + (3 * 10) = 115.00
-            'unit_price'  => 500.00,
+            'product_id' => $product->id,
+            'quantity' => 2, // 3.0 kg total -> 85 + (3 * 10) = 115.00
+            'unit_price' => 500.00,
             'total_price' => 1000.00,
         ]);
 
@@ -125,9 +124,9 @@ class CheckoutScalabilityTest extends TestCase
 
         $previewRes = $this->actingAs($user, 'sanctum')
             ->postJson('/api/v1/checkout/preview', [
-                'shipping_address'   => ['city' => 'Dhaka', 'country' => 'Bangladesh', 'address_line1' => 'Road 1'],
+                'shipping_address' => ['city' => 'Dhaka', 'country' => 'Bangladesh', 'address_line1' => 'Road 1'],
                 'shipping_rate_uuid' => $rate->uuid,
-                'payment_method'     => 'cod',
+                'payment_method' => 'cod',
             ]);
 
         $previewRes->assertOk()
@@ -135,9 +134,9 @@ class CheckoutScalabilityTest extends TestCase
 
         $checkoutRes = $this->actingAs($user, 'sanctum')
             ->postJson('/api/v1/checkout', [
-                'shipping_address'   => ['city' => 'Dhaka', 'country' => 'Bangladesh', 'address_line1' => 'Road 1'],
+                'shipping_address' => ['city' => 'Dhaka', 'country' => 'Bangladesh', 'address_line1' => 'Road 1'],
                 'shipping_rate_uuid' => $rate->uuid,
-                'payment_method'     => 'cod',
+                'payment_method' => 'cod',
             ]);
 
         $checkoutRes->assertCreated()
@@ -152,57 +151,57 @@ class CheckoutScalabilityTest extends TestCase
         $vendorOwner2 = User::factory()->create(['status' => 'active']);
 
         $vendor1 = Vendor::create([
-            'user_id'   => $vendorOwner1->id,
+            'user_id' => $vendorOwner1->id,
             'shop_name' => 'Alpha Shop',
-            'slug'      => 'alpha-shop',
-            'status'    => 'active',
+            'slug' => 'alpha-shop',
+            'status' => 'active',
         ]);
         $vendor2 = Vendor::create([
-            'user_id'   => $vendorOwner2->id,
+            'user_id' => $vendorOwner2->id,
             'shop_name' => 'Beta Shop',
-            'slug'      => 'beta-shop',
-            'status'    => 'active',
+            'slug' => 'beta-shop',
+            'status' => 'active',
         ]);
 
         $product1 = Product::create([
-            'vendor_id'      => $vendor1->id,
-            'name'           => 'Vendor 1 Item',
-            'slug'           => 'v1-item',
-            'sku'            => 'V1-001',
-            'type'           => 'simple',
-            'price'          => 100.00,
+            'vendor_id' => $vendor1->id,
+            'name' => 'Vendor 1 Item',
+            'slug' => 'v1-item',
+            'sku' => 'V1-001',
+            'type' => 'simple',
+            'price' => 100.00,
             'stock_quantity' => 10,
-            'manage_stock'   => true,
-            'stock_status'   => 'in_stock',
-            'status'         => 'active',
+            'manage_stock' => true,
+            'stock_status' => 'in_stock',
+            'status' => 'active',
         ]);
         $product2 = Product::create([
-            'vendor_id'      => $vendor2->id,
-            'name'           => 'Vendor 2 Item',
-            'slug'           => 'v2-item',
-            'sku'            => 'V2-001',
-            'type'           => 'simple',
-            'price'          => 200.00,
+            'vendor_id' => $vendor2->id,
+            'name' => 'Vendor 2 Item',
+            'slug' => 'v2-item',
+            'sku' => 'V2-001',
+            'type' => 'simple',
+            'price' => 200.00,
             'stock_quantity' => 10,
-            'manage_stock'   => true,
-            'stock_status'   => 'in_stock',
-            'status'         => 'active',
+            'manage_stock' => true,
+            'stock_status' => 'in_stock',
+            'status' => 'active',
         ]);
 
         $coupon = Coupon::create([
-            'code'                 => 'SAVE100',
-            'type'                 => 'fixed',
-            'value'                => 100.00,
-            'usage_limit'          => 5,
+            'code' => 'SAVE100',
+            'type' => 'fixed',
+            'value' => 100.00,
+            'usage_limit' => 5,
             'usage_limit_per_user' => 1,
-            'used_count'           => 0,
-            'is_active'            => true,
-            'starts_at'            => null,
+            'used_count' => 0,
+            'is_active' => true,
+            'starts_at' => null,
         ]);
 
         $cart = Cart::create([
-            'user_id'     => $user->id,
-            'coupon_id'   => $coupon->id,
+            'user_id' => $user->id,
+            'coupon_id' => $coupon->id,
             'coupon_code' => $coupon->code,
         ]);
         $cart->items()->create(['product_id' => $product1->id, 'quantity' => 1, 'unit_price' => 100, 'total_price' => 100]);
@@ -211,7 +210,7 @@ class CheckoutScalabilityTest extends TestCase
         $res = $this->actingAs($user, 'sanctum')
             ->postJson('/api/v1/checkout', [
                 'shipping_address' => ['address_line1' => 'House 1', 'city' => 'Dhaka', 'country' => 'USA'],
-                'payment_method'   => 'cod',
+                'payment_method' => 'cod',
             ]);
 
         $res->assertCreated();
@@ -229,15 +228,15 @@ class CheckoutScalabilityTest extends TestCase
     {
         $user = User::factory()->create(['status' => 'active', 'phone' => '01700000003']);
         $product = Product::create([
-            'name'           => 'Idemp Product',
-            'slug'           => 'idemp-product',
-            'sku'            => 'IDEMP-001',
-            'type'           => 'simple',
-            'price'          => 150.00,
+            'name' => 'Idemp Product',
+            'slug' => 'idemp-product',
+            'sku' => 'IDEMP-001',
+            'type' => 'simple',
+            'price' => 150.00,
             'stock_quantity' => 10,
-            'manage_stock'   => true,
-            'stock_status'   => 'in_stock',
-            'status'         => 'active',
+            'manage_stock' => true,
+            'stock_status' => 'in_stock',
+            'status' => 'active',
         ]);
 
         $cart = Cart::create(['user_id' => $user->id]);
@@ -248,7 +247,7 @@ class CheckoutScalabilityTest extends TestCase
             ->withHeader('Idempotency-Key', $key)
             ->postJson('/api/v1/checkout', [
                 'shipping_address' => ['address_line1' => 'Addr A', 'city' => 'Dhaka', 'country' => 'Bangladesh'],
-                'payment_method'   => 'cod',
+                'payment_method' => 'cod',
             ])
             ->assertCreated();
 
@@ -259,7 +258,7 @@ class CheckoutScalabilityTest extends TestCase
             ->withHeader('Idempotency-Key', $key)
             ->postJson('/api/v1/checkout', [
                 'shipping_address' => ['address_line1' => 'Addr B', 'city' => 'Chattogram', 'country' => 'Bangladesh'],
-                'payment_method'   => 'cod',
+                'payment_method' => 'cod',
             ])
             ->assertStatus(422);
     }
@@ -270,17 +269,17 @@ class CheckoutScalabilityTest extends TestCase
         $user = User::factory()->create(['status' => 'active']);
 
         CheckoutIdempotencyKey::create([
-            'user_id'         => $user->id,
+            'user_id' => $user->id,
             'idempotency_key' => 'expired-key',
-            'status'          => 'completed',
-            'expires_at'      => now()->subMinute(),
+            'status' => 'completed',
+            'expires_at' => now()->subMinute(),
         ]);
 
         CheckoutIdempotencyKey::create([
-            'user_id'         => $user->id,
+            'user_id' => $user->id,
             'idempotency_key' => 'active-key',
-            'status'          => 'completed',
-            'expires_at'      => now()->addHour(),
+            'status' => 'completed',
+            'expires_at' => now()->addHour(),
         ]);
 
         $this->artisan('checkout:prune-idempotency-keys')
@@ -298,15 +297,15 @@ class CheckoutScalabilityTest extends TestCase
 
         $user = User::factory()->create(['status' => 'active']);
         $product = Product::create([
-            'name'           => 'Online Pay Item',
-            'slug'           => 'online-pay-item',
-            'sku'            => 'ONL-001',
-            'type'           => 'simple',
-            'price'          => 300.00,
+            'name' => 'Online Pay Item',
+            'slug' => 'online-pay-item',
+            'sku' => 'ONL-001',
+            'type' => 'simple',
+            'price' => 300.00,
             'stock_quantity' => 10,
-            'manage_stock'   => true,
-            'stock_status'   => 'in_stock',
-            'status'         => 'active',
+            'manage_stock' => true,
+            'stock_status' => 'in_stock',
+            'status' => 'active',
         ]);
 
         $cart = Cart::create(['user_id' => $user->id]);
@@ -315,7 +314,7 @@ class CheckoutScalabilityTest extends TestCase
         $this->actingAs($user, 'sanctum')
             ->postJson('/api/v1/checkout', [
                 'shipping_address' => ['address_line1' => 'Road 9', 'city' => 'Dhaka', 'country' => 'Bangladesh'],
-                'payment_method'   => 'stripe',
+                'payment_method' => 'stripe',
             ])
             ->assertCreated();
 

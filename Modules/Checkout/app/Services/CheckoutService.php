@@ -14,9 +14,9 @@ use Modules\Cart\Services\CartService;
 use Modules\Checkout\Events\CheckoutProcessed;
 use Modules\Checkout\Models\CheckoutIdempotencyKey;
 use Modules\Finance\Services\TaxCalculator;
+use Modules\Inventory\Models\InventoryLog;
 use Modules\Inventory\Services\WarehouseAllocationService;
 use Modules\Inventory\Services\WarehouseStockService;
-use Modules\Inventory\Models\InventoryLog;
 use Modules\Orders\Enums\OrderStatus;
 use Modules\Orders\Enums\PaymentStatus;
 use Modules\Orders\Models\Order;
@@ -25,6 +25,7 @@ use Modules\Payments\Services\PaymentGatewayService;
 use Modules\Payments\Services\PaymentService;
 use Modules\Product\Models\Product;
 use Modules\Product\Models\ProductVariant;
+use Modules\Promotions\Exceptions\FlashSaleException;
 use Modules\Promotions\Models\Coupon;
 use Modules\Promotions\Models\CouponUsage;
 use Modules\Promotions\Services\FlashSaleService;
@@ -120,15 +121,15 @@ class CheckoutService
             $vendorTotal = round($vendorTaxable + $vendorShipping + $vendorTax, 2);
 
             $groups[] = [
-                'vendor_id'      => $vendorGroup['vendor_id'],
-                'vendor_name'    => $vendorGroup['vendor_name'],
-                'items'          => $vendorGroup['items'],
-                'subtotal'       => $vendorSubtotal,
+                'vendor_id' => $vendorGroup['vendor_id'],
+                'vendor_name' => $vendorGroup['vendor_name'],
+                'items' => $vendorGroup['items'],
+                'subtotal' => $vendorSubtotal,
                 'taxable_amount' => $vendorTaxable,
-                'shipping_cost'  => $vendorShipping,
-                'tax_amount'     => $vendorTax,
-                'discount'       => $vendorDiscount,
-                'total'          => $vendorTotal,
+                'shipping_cost' => $vendorShipping,
+                'tax_amount' => $vendorTax,
+                'discount' => $vendorDiscount,
+                'total' => $vendorTotal,
             ];
 
             $preFeeTotal += $vendorTotal;
@@ -142,19 +143,19 @@ class CheckoutService
             : 0.0;
 
         return [
-            'items_by_vendor'           => $groups,
-            'subtotal'                  => $authoritativeSubtotal,
-            'shipping_total'            => round(collect($groups)->sum('shipping_cost'), 2),
-            'tax_total'                 => round(collect($groups)->sum('tax_amount'), 2),
-            'discount_total'            => round($couponDiscount, 2),
-            'payment_fee'               => round($paymentFee, 2),
-            'grand_total'               => round($preFeeTotal + $paymentFee, 2),
-            'coupon_code'               => $cart->coupon_code,
-            'shipping_address'          => $shippingAddress,
-            'shipping_method'           => $shippingMethod,
-            'tax_rate'                  => $taxRate,
-            'item_count'                => $cart->item_count,
-            'payment_method'            => $paymentCode,
+            'items_by_vendor' => $groups,
+            'subtotal' => $authoritativeSubtotal,
+            'shipping_total' => round(collect($groups)->sum('shipping_cost'), 2),
+            'tax_total' => round(collect($groups)->sum('tax_amount'), 2),
+            'discount_total' => round($couponDiscount, 2),
+            'payment_fee' => round($paymentFee, 2),
+            'grand_total' => round($preFeeTotal + $paymentFee, 2),
+            'coupon_code' => $cart->coupon_code,
+            'shipping_address' => $shippingAddress,
+            'shipping_method' => $shippingMethod,
+            'tax_rate' => $taxRate,
+            'item_count' => $cart->item_count,
+            'payment_method' => $paymentCode,
             'available_payment_methods' => $availableGateways,
         ];
     }
@@ -177,23 +178,23 @@ class CheckoutService
             $orders = $this->processCheckout($cart, $user, $data);
 
             return [
-                'orders'   => $orders,
+                'orders' => $orders,
                 'replayed' => false,
-                'payload'  => $this->buildCheckoutResponsePayload($orders, false),
+                'payload' => $this->buildCheckoutResponsePayload($orders, false),
             ];
         }
 
         $idempotencyKey = trim($idempotencyKey);
         $requestHash = hash('sha256', json_encode([
-            'user_id'            => $user->id,
-            'cart_uuid'          => $cart->uuid,
-            'coupon_code'        => $cart->coupon_code,
-            'address_uuid'       => $data['address_uuid'] ?? null,
-            'shipping_address'   => $data['shipping_address'] ?? null,
-            'shipping_method'    => $data['shipping_method'] ?? 'standard',
+            'user_id' => $user->id,
+            'cart_uuid' => $cart->uuid,
+            'coupon_code' => $cart->coupon_code,
+            'address_uuid' => $data['address_uuid'] ?? null,
+            'shipping_address' => $data['shipping_address'] ?? null,
+            'shipping_method' => $data['shipping_method'] ?? 'standard',
             'shipping_rate_uuid' => $data['shipping_rate_uuid'] ?? null,
-            'payment_method'     => $data['payment_method'] ?? 'cod',
-            'notes'              => $data['notes'] ?? null,
+            'payment_method' => $data['payment_method'] ?? 'cod',
+            'notes' => $data['notes'] ?? null,
         ]));
 
         // Fast replay check
@@ -212,9 +213,9 @@ class CheckoutService
                 $payload['idempotent_replay'] = true;
 
                 return [
-                    'orders'   => [],
+                    'orders' => [],
                     'replayed' => true,
-                    'payload'  => $payload,
+                    'payload' => $payload,
                 ];
             }
 
@@ -235,12 +236,12 @@ class CheckoutService
 
         try {
             $record = CheckoutIdempotencyKey::create([
-                'user_id'         => $user->id,
+                'user_id' => $user->id,
                 'idempotency_key' => $idempotencyKey,
-                'request_hash'    => $requestHash,
-                'cart_uuid'       => $cart->uuid,
-                'status'          => 'processing',
-                'expires_at'      => now()->addHours(24),
+                'request_hash' => $requestHash,
+                'cart_uuid' => $cart->uuid,
+                'status' => 'processing',
+                'expires_at' => now()->addHours(24),
             ]);
         } catch (UniqueConstraintViolationException) {
             throw new HttpException(409, 'Duplicate checkout submission detected. Please wait.');
@@ -251,20 +252,20 @@ class CheckoutService
             $payload = $this->buildCheckoutResponsePayload($orders, false);
 
             $record->update([
-                'status'           => 'completed',
-                'group_id'         => $orders[0]->group_id ?? null,
-                'response_status'  => 201,
+                'status' => 'completed',
+                'group_id' => $orders[0]->group_id ?? null,
+                'response_status' => 201,
                 'response_payload' => $payload,
             ]);
 
             return [
-                'orders'   => $orders,
+                'orders' => $orders,
                 'replayed' => false,
-                'payload'  => $payload,
+                'payload' => $payload,
             ];
         } catch (\Throwable $e) {
             $record->update([
-                'status'        => 'failed',
+                'status' => 'failed',
                 'error_message' => Str::limit($e->getMessage(), 500),
             ]);
             throw $e;
@@ -291,7 +292,7 @@ class CheckoutService
             // check out with the units its pool claim actually covers.
             try {
                 $this->flashSales->assertCheckoutPools($lockedCart, $user->id);
-            } catch (\Modules\Promotions\Exceptions\FlashSaleException $e) {
+            } catch (FlashSaleException $e) {
                 abort(422, $e->getMessage());
             }
 
@@ -515,70 +516,70 @@ class CheckoutService
                         );
                         $reservedLogIds[] = $reservation['log']->id;
 
-                        $skuKey = $product->id . ':' . ($variant?->id ?? 0);
+                        $skuKey = $product->id.':'.($variant?->id ?? 0);
                         $skusToSync[$skuKey] = [$product, $variant];
                     }
 
                     $items[] = [
-                        'product_id'         => $product->id,
+                        'product_id' => $product->id,
                         'product_variant_id' => $variant?->id,
-                        'vendor_id'          => $vendorOwnerId,
-                        'warehouse_id'       => $allocatedWarehouse?->id,
-                        'product_name'       => $product->name,
-                        'product_sku'        => $product->sku,
+                        'vendor_id' => $vendorOwnerId,
+                        'warehouse_id' => $allocatedWarehouse?->id,
+                        'product_name' => $product->name,
+                        'product_sku' => $product->sku,
                         'variant_attributes' => $variant?->attributes ?? null,
-                        'product_image'      => $product->thumbnail,
-                        'unit_price'         => $unitPrice,
-                        'quantity'           => $item->quantity,
-                        'subtotal'           => $lineTotal,
-                        'tax_class_id'       => $taxClassId,
-                        'tax_rate'           => $taxRate,
-                        'taxable_amount'     => $lineTaxables[$lineIndex] ?? 0.0,
-                        'tax_amount'         => $lineTaxes[$lineIndex] ?? 0.0,
+                        'product_image' => $product->thumbnail,
+                        'unit_price' => $unitPrice,
+                        'quantity' => $item->quantity,
+                        'subtotal' => $lineTotal,
+                        'tax_class_id' => $taxClassId,
+                        'tax_rate' => $taxRate,
+                        'taxable_amount' => $lineTaxables[$lineIndex] ?? 0.0,
+                        'tax_amount' => $lineTaxes[$lineIndex] ?? 0.0,
                     ];
 
                     $product->increment('total_sold', $item->quantity);
                 }
 
                 $order = $orderService->placeOrder([
-                    'user_id'                  => $user->id,
-                    'vendor_id'                => $vendorOwnerId,
-                    'warehouse_id'             => $primaryWarehouseId,
+                    'user_id' => $user->id,
+                    'vendor_id' => $vendorOwnerId,
+                    'warehouse_id' => $primaryWarehouseId,
                     'stock_reservation_status' => ! empty($reservedLogIds) ? 'reserved' : 'none',
-                    'group_id'                 => $groupId,
-                    'order_number'             => Order::generateOrderNumber(),
-                    'status'                   => $initialOrderStatus,
-                    'confirmed_at'             => $initialOrderStatus === OrderStatus::Confirmed->value ? now() : null,
-                    'subtotal'                 => $vendorSubtotal,
-                    'shipping_charge'          => $vendorShipping,
-                    'discount_amount'          => $vendorDiscount,
-                    'coupon_discount'          => $vendorDiscount,
-                    'tax_amount'               => $vendorTax,
-                    'tax_rate'                 => $taxRate,
-                    'payment_fee'              => $vendorPaymentFee,
-                    'total_amount'             => $vendorTotal,
-                    'coupon_id'                => $coupon?->id,
-                    'coupon_code'              => $coupon?->code,
-                    'payment_method'           => $gateway->code,
-                    'payment_status'           => PaymentStatus::Pending->value,
-                    'shipping_method'          => $shippingMethod,
-                    'shipping_name'            => $shippingName,
-                    'shipping_phone'           => $shippingPhone,
-                    'shipping_email'           => $shippingEmail,
-                    'shipping_address_line1'   => $shipping['address_line1'] ?? $shipping['address_line'] ?? $shipping['full'] ?? '',
-                    'shipping_address_line2'   => $shipping['address_line2'] ?? null,
-                    'shipping_city'            => $shipping['city'] ?? '',
-                    'shipping_state'           => $shipping['state'] ?? null,
-                    'shipping_postal_code'     => $shipping['postal_code'] ?? null,
-                    'shipping_country'         => $shipping['country'] ?? 'Bangladesh',
-                    'shipping_address'         => $shippingAddrJson,
-                    'billing_address'          => $billingAddrJson,
-                    'customer_note'            => $notes,
-                    'tracking_token'           => Str::random(32),
-                    'idempotency_key'          => $idempotencyKey,
-                    'items'                    => $items,
-                    'actor_type'               => 'customer',
-                    'actor_name'               => $user->name,
+                    'group_id' => $groupId,
+                    'order_number' => Order::generateOrderNumber(),
+                    'status' => $initialOrderStatus,
+                    'confirmed_at' => $initialOrderStatus === OrderStatus::Confirmed->value ? now() : null,
+                    'subtotal' => $vendorSubtotal,
+                    'shipping_charge' => $vendorShipping,
+                    'discount_amount' => $vendorDiscount,
+                    'coupon_discount' => $vendorDiscount,
+                    'tax_amount' => $vendorTax,
+                    'tax_rate' => $taxRate,
+                    'payment_fee' => $vendorPaymentFee,
+                    'total_amount' => $vendorTotal,
+                    'coupon_id' => $coupon?->id,
+                    'coupon_code' => $coupon?->code,
+                    'payment_method' => $gateway->code,
+                    'payment_status' => PaymentStatus::Pending->value,
+                    'shipping_method' => $shippingMethod,
+                    'shipping_name' => $shippingName,
+                    'shipping_phone' => $shippingPhone,
+                    'shipping_email' => $shippingEmail,
+                    'shipping_address_line1' => $shipping['address_line1'] ?? $shipping['address_line'] ?? $shipping['full'] ?? '',
+                    'shipping_address_line2' => $shipping['address_line2'] ?? null,
+                    'shipping_city' => $shipping['city'] ?? '',
+                    'shipping_state' => $shipping['state'] ?? null,
+                    'shipping_postal_code' => $shipping['postal_code'] ?? null,
+                    'shipping_country' => $shipping['country'] ?? 'Bangladesh',
+                    'shipping_address' => $shippingAddrJson,
+                    'billing_address' => $billingAddrJson,
+                    'customer_note' => $notes,
+                    'tracking_token' => Str::random(32),
+                    'idempotency_key' => $idempotencyKey,
+                    'items' => $items,
+                    'actor_type' => 'customer',
+                    'actor_name' => $user->name,
                 ]);
 
                 // Create initial Payment + Transaction record cleanly for COD / deferred gateways
@@ -589,7 +590,7 @@ class CheckoutService
                 if (! empty($reservedLogIds)) {
                     InventoryLog::whereIn('id', $reservedLogIds)->update([
                         'reference_type' => Order::class,
-                        'reference_id'   => $order->id,
+                        'reference_id' => $order->id,
                     ]);
                 }
 
@@ -614,10 +615,10 @@ class CheckoutService
                 }
 
                 CouponUsage::create([
-                    'coupon_id'       => $coupon->id,
-                    'user_id'         => $user->id,
-                    'order_id'        => $orders[0]->id,
-                    'group_id'        => $groupId,
+                    'coupon_id' => $coupon->id,
+                    'user_id' => $user->id,
+                    'order_id' => $orders[0]->id,
+                    'group_id' => $groupId,
                     'discount_amount' => $couponDiscount,
                 ]);
             }
@@ -627,8 +628,8 @@ class CheckoutService
 
             $lockedCart->items()->delete();
             $lockedCart->update([
-                'coupon_id'       => null,
-                'coupon_code'     => null,
+                'coupon_id' => null,
+                'coupon_code' => null,
                 'discount_amount' => 0,
             ]);
 
@@ -637,8 +638,8 @@ class CheckoutService
 
                 Log::info('Checkout completed', [
                     'user_id' => $user->id,
-                    'orders'  => collect($orders)->pluck('order_number')->toArray(),
-                    'total'   => collect($orders)->sum('total_amount'),
+                    'orders' => collect($orders)->pluck('order_number')->toArray(),
+                    'total' => collect($orders)->sum('total_amount'),
                 ]);
             });
 
@@ -651,28 +652,28 @@ class CheckoutService
         $first = $orders[0] ?? null;
 
         return [
-            'group_id'          => $first?->group_id,
-            'payment_method'    => $first?->payment_method ?? 'cod',
-            'payment_status'    => $first?->payment_status ?? 'pending',
+            'group_id' => $first?->group_id,
+            'payment_method' => $first?->payment_method ?? 'cod',
+            'payment_status' => $first?->payment_status ?? 'pending',
             'idempotent_replay' => $replayed,
-            'orders'            => collect($orders)->map(fn (Order $o) => [
-                'uuid'            => $o->uuid,
-                'order_number'    => $o->order_number,
-                'group_id'        => $o->group_id,
-                'status'          => $o->status,
-                'payment_method'  => $o->payment_method,
-                'payment_status'  => $o->payment_status,
-                'subtotal'        => (float) $o->subtotal,
+            'orders' => collect($orders)->map(fn (Order $o) => [
+                'uuid' => $o->uuid,
+                'order_number' => $o->order_number,
+                'group_id' => $o->group_id,
+                'status' => $o->status,
+                'payment_method' => $o->payment_method,
+                'payment_status' => $o->payment_status,
+                'subtotal' => (float) $o->subtotal,
                 'shipping_charge' => (float) $o->shipping_charge,
-                'tax_amount'      => (float) $o->tax_amount,
-                'payment_fee'     => (float) ($o->payment_fee ?? 0),
+                'tax_amount' => (float) $o->tax_amount,
+                'payment_fee' => (float) ($o->payment_fee ?? 0),
                 'discount_amount' => (float) $o->discount_amount,
-                'total'           => (float) $o->total_amount,
-                'tracking_token'  => $o->tracking_token,
-                'created_at'      => $o->created_at?->toIso8601String(),
+                'total' => (float) $o->total_amount,
+                'tracking_token' => $o->tracking_token,
+                'created_at' => $o->created_at?->toIso8601String(),
             ])->values()->all(),
             'message' => count($orders) > 1
-                ? count($orders) . ' orders placed successfully.'
+                ? count($orders).' orders placed successfully.'
                 : 'Order placed successfully.',
         ];
     }
@@ -705,13 +706,13 @@ class CheckoutService
 
                 foreach ($zoneRates as $rate) {
                     $methods[] = [
-                        'id'             => $rate['uuid'],
-                        'rate_uuid'      => $rate['uuid'],
-                        'name'           => $rate['name'],
-                        'method'         => $rate['method'] ?? 'standard',
-                        'cost'           => round((float) ($rate['cost'] ?? 0), 2),
+                        'id' => $rate['uuid'],
+                        'rate_uuid' => $rate['uuid'],
+                        'name' => $rate['name'],
+                        'method' => $rate['method'] ?? 'standard',
+                        'cost' => round((float) ($rate['cost'] ?? 0), 2),
                         'estimated_days' => $rate['estimated_days'] ?? '3-5 business days',
-                        'courier'        => $rate['courier'] ?? null,
+                        'courier' => $rate['courier'] ?? null,
                     ];
                 }
             }
@@ -719,24 +720,24 @@ class CheckoutService
             if (empty($methods)) {
                 $methods = [
                     [
-                        'id'             => 'standard',
-                        'name'           => 'Standard Shipping',
-                        'cost'           => $vendorSubtotal >= $freeOver ? 0 : $baseCharge,
+                        'id' => 'standard',
+                        'name' => 'Standard Shipping',
+                        'cost' => $vendorSubtotal >= $freeOver ? 0 : $baseCharge,
                         'estimated_days' => '3-5 business days',
                     ],
                     [
-                        'id'             => 'express',
-                        'name'           => 'Express Shipping',
-                        'cost'           => $vendorSubtotal >= $freeOver ? 5 : $baseCharge + 30,
+                        'id' => 'express',
+                        'name' => 'Express Shipping',
+                        'cost' => $vendorSubtotal >= $freeOver ? 5 : $baseCharge + 30,
                         'estimated_days' => '1-2 business days',
                     ],
                 ];
             }
 
             $options[] = [
-                'vendor_id'          => $vendorGroup['vendor_id'],
-                'vendor_name'        => $vendorGroup['vendor_name'],
-                'methods'            => $methods,
+                'vendor_id' => $vendorGroup['vendor_id'],
+                'vendor_name' => $vendorGroup['vendor_name'],
+                'methods' => $methods,
                 'free_shipping_over' => $freeOver,
             ];
         }
@@ -899,18 +900,18 @@ class CheckoutService
 
             if ($address) {
                 return [
-                    'uuid'           => $address->uuid,
-                    'label'          => $address->label,
+                    'uuid' => $address->uuid,
+                    'label' => $address->label,
                     'recipient_name' => $address->recipient_name,
-                    'phone'          => $address->phone,
-                    'email'          => $address->email ?? $user->email,
-                    'address_line1'  => $address->address_line1 ?? '',
-                    'address_line2'  => $address->address_line2 ?? '',
-                    'address_line'   => $address->address_line1 ?? '',
-                    'city'           => $address->city ?? '',
-                    'state'          => $address->state ?? '',
-                    'postal_code'    => $address->postal_code ?? '',
-                    'country'        => $address->country ?? '',
+                    'phone' => $address->phone,
+                    'email' => $address->email ?? $user->email,
+                    'address_line1' => $address->address_line1 ?? '',
+                    'address_line2' => $address->address_line2 ?? '',
+                    'address_line' => $address->address_line1 ?? '',
+                    'city' => $address->city ?? '',
+                    'state' => $address->state ?? '',
+                    'postal_code' => $address->postal_code ?? '',
+                    'country' => $address->country ?? '',
                 ];
             }
         }
@@ -924,22 +925,21 @@ class CheckoutService
         $default = $user->defaultAddress;
         if ($default) {
             return [
-                'uuid'           => $default->uuid,
-                'label'          => $default->label ?? 'Default',
+                'uuid' => $default->uuid,
+                'label' => $default->label ?? 'Default',
                 'recipient_name' => $default->recipient_name,
-                'phone'          => $default->phone,
-                'email'          => $default->email ?? $user->email,
-                'address_line1'  => $default->address_line1 ?? '',
-                'address_line2'  => $default->address_line2 ?? '',
-                'address_line'   => $default->address_line1 ?? '',
-                'city'           => $default->city ?? '',
-                'state'          => $default->state ?? '',
-                'postal_code'    => $default->postal_code ?? '',
-                'country'        => $default->country ?? '',
+                'phone' => $default->phone,
+                'email' => $default->email ?? $user->email,
+                'address_line1' => $default->address_line1 ?? '',
+                'address_line2' => $default->address_line2 ?? '',
+                'address_line' => $default->address_line1 ?? '',
+                'city' => $default->city ?? '',
+                'state' => $default->state ?? '',
+                'postal_code' => $default->postal_code ?? '',
+                'country' => $default->country ?? '',
             ];
         }
 
         return ['full' => 'No address provided'];
     }
-
 }

@@ -61,7 +61,7 @@ class ReleaseExpiredPaymentReservationsCommand extends Command
 
                             $locked->update([
                                 'cancellation_source' => 'payment_timeout',
-                                'cancel_reason'       => 'Online payment was not completed within the reservation window.',
+                                'cancel_reason' => 'Online payment was not completed within the reservation window.',
                             ]);
 
                             $orderService->updateStatus(
@@ -78,7 +78,7 @@ class ReleaseExpiredPaymentReservationsCommand extends Command
                     } catch (\Throwable $e) {
                         Log::warning('Failed releasing expired payment reservation', [
                             'order_id' => $order->id,
-                            'error'    => $e->getMessage(),
+                            'error' => $e->getMessage(),
                         ]);
                     }
                 }

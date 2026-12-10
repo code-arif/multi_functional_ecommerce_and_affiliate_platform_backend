@@ -46,7 +46,7 @@ return new class extends Migration
             if (DB::getDriverName() !== 'sqlite') {
                 try {
                     DB::statement("ALTER TABLE orders MODIFY payment_method VARCHAR(50) NOT NULL DEFAULT 'cod'");
-                } catch (\Throwable) {
+                } catch (Throwable) {
                     // Ignore if driver or column already widened
                 }
             }

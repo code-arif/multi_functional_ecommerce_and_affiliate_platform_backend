@@ -4,6 +4,7 @@ namespace Modules\Checkout\Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Collection;
 use Modules\Cart\Models\Cart;
 use Modules\Finance\Models\TaxClass;
 use Modules\Orders\Models\Order;
@@ -38,9 +39,9 @@ class PerLineTaxSnapshotTest extends TestCase
         $product = $this->product('Single Item', 'SINGLE-001', 100.00, 50);
         $cart = $this->cartFor($user);
         $cart->items()->create([
-            'product_id'  => $product->id,
-            'quantity'    => 2,
-            'unit_price'  => 100.00,
+            'product_id' => $product->id,
+            'quantity' => 2,
+            'unit_price' => 100.00,
             'total_price' => 200.00,
         ]);
 
@@ -84,9 +85,9 @@ class PerLineTaxSnapshotTest extends TestCase
         foreach ([['A', 'RND-A', 33.33], ['B', 'RND-B', 33.33], ['C', 'RND-C', 33.34]] as [$name, $sku, $price]) {
             $product = $this->product($name, $sku, $price, 10);
             $cart->items()->create([
-                'product_id'  => $product->id,
-                'quantity'    => 1,
-                'unit_price'  => $price,
+                'product_id' => $product->id,
+                'quantity' => 1,
+                'unit_price' => $price,
                 'total_price' => $price,
             ]);
         }
@@ -128,16 +129,16 @@ class PerLineTaxSnapshotTest extends TestCase
         $user = $this->customer();
 
         $vendor1 = Vendor::create([
-            'user_id'   => User::factory()->create(['status' => 'active'])->id,
+            'user_id' => User::factory()->create(['status' => 'active'])->id,
             'shop_name' => 'Alpha Shop',
-            'slug'      => 'alpha-shop-tax',
-            'status'    => 'active',
+            'slug' => 'alpha-shop-tax',
+            'status' => 'active',
         ]);
         $vendor2 = Vendor::create([
-            'user_id'   => User::factory()->create(['status' => 'active'])->id,
+            'user_id' => User::factory()->create(['status' => 'active'])->id,
             'shop_name' => 'Beta Shop',
-            'slug'      => 'beta-shop-tax',
-            'status'    => 'active',
+            'slug' => 'beta-shop-tax',
+            'status' => 'active',
         ]);
 
         $cart = $this->cartFor($user, 'SPLIT100');
@@ -145,9 +146,9 @@ class PerLineTaxSnapshotTest extends TestCase
         foreach ([['Alpha Item', 'SPLIT-A', 100.00, $vendor1->id], ['Beta Item', 'SPLIT-B', 200.00, $vendor2->id]] as [$name, $sku, $price, $vendorId]) {
             $product = $this->product($name, $sku, $price, 10, $vendorId);
             $cart->items()->create([
-                'product_id'  => $product->id,
-                'quantity'    => 1,
-                'unit_price'  => $price,
+                'product_id' => $product->id,
+                'quantity' => 1,
+                'unit_price' => $price,
                 'total_price' => $price,
             ]);
         }
@@ -210,9 +211,9 @@ class PerLineTaxSnapshotTest extends TestCase
         foreach ([['A', 'UNE-A', 33.33], ['B', 'UNE-B', 33.33], ['C', 'UNE-C', 33.34]] as [$name, $sku, $price]) {
             $product = $this->product($name, $sku, $price, 10);
             $cart->items()->create([
-                'product_id'  => $product->id,
-                'quantity'    => 1,
-                'unit_price'  => $price,
+                'product_id' => $product->id,
+                'quantity' => 1,
+                'unit_price' => $price,
                 'total_price' => $price,
             ]);
         }
@@ -236,24 +237,24 @@ class PerLineTaxSnapshotTest extends TestCase
     {
         return User::factory()->create([
             'status' => 'active',
-            'phone'  => '01700000000',
+            'phone' => '01700000000',
         ]);
     }
 
     private function product(string $name, string $sku, float $price, int $stock, ?int $vendorId = null): Product
     {
         return Product::create([
-            'vendor_id'      => $vendorId,
-            'name'           => $name,
-            'slug'           => strtolower($sku),
-            'sku'            => $sku,
-            'type'           => 'simple',
-            'price'          => $price,
-            'sale_price'     => null,
+            'vendor_id' => $vendorId,
+            'name' => $name,
+            'slug' => strtolower($sku),
+            'sku' => $sku,
+            'type' => 'simple',
+            'price' => $price,
+            'sale_price' => null,
             'stock_quantity' => $stock,
-            'manage_stock'   => true,
-            'stock_status'   => 'in_stock',
-            'status'         => 'active',
+            'manage_stock' => true,
+            'stock_status' => 'in_stock',
+            'status' => 'active',
         ]);
     }
 
@@ -261,19 +262,19 @@ class PerLineTaxSnapshotTest extends TestCase
     {
         if ($couponCode !== null) {
             $coupon = Coupon::create([
-                'code'                 => $couponCode,
-                'type'                 => 'fixed',
-                'value'                => str_starts_with($couponCode, 'SPLIT') ? 100.00 : 10.00,
-                'usage_limit'          => 10,
+                'code' => $couponCode,
+                'type' => 'fixed',
+                'value' => str_starts_with($couponCode, 'SPLIT') ? 100.00 : 10.00,
+                'usage_limit' => 10,
                 'usage_limit_per_user' => 1,
-                'used_count'           => 0,
-                'is_active'            => true,
-                'starts_at'            => null,
+                'used_count' => 0,
+                'is_active' => true,
+                'starts_at' => null,
             ]);
 
             return Cart::create([
-                'user_id'     => $user->id,
-                'coupon_id'   => $coupon->id,
+                'user_id' => $user->id,
+                'coupon_id' => $coupon->id,
                 'coupon_code' => $coupon->code,
             ]);
         }
@@ -290,11 +291,11 @@ class PerLineTaxSnapshotTest extends TestCase
     {
         return [
             'shipping_address' => $this->address(),
-            'payment_method'   => 'cod',
+            'payment_method' => 'cod',
         ];
     }
 
-    /** @param  \Illuminate\Support\Collection<int, OrderItem>  $lines */
+    /** @param  Collection<int, OrderItem>  $lines */
     private function centSum($lines): int
     {
         return (int) round($lines->sum(fn ($line) => (float) $line->tax_amount) * 100);

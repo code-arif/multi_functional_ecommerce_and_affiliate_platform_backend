@@ -113,7 +113,7 @@ class CheckoutController
 
         return $this->successResponse([
             'shipping_cost' => round((float) $cost, 2),
-            'free_over'     => config('ecommerce.shipping.free_over', 1000),
+            'free_over' => config('ecommerce.shipping.free_over', 1000),
         ]);
     }
 
@@ -129,21 +129,21 @@ class CheckoutController
 
         $validated = $request->validate([
             'country' => 'nullable|string|max:100',
-            'state'   => 'nullable|string|max:100',
+            'state' => 'nullable|string|max:100',
         ]);
 
         $quote = $this->checkoutService->preview($cart, $request->user(), [
             'shipping_address' => array_filter([
                 'country' => $validated['country'] ?? null,
-                'state'   => $validated['state'] ?? null,
+                'state' => $validated['state'] ?? null,
             ], fn ($value) => $value !== null && $value !== ''),
         ]);
 
         return $this->successResponse([
-            'subtotal'       => $quote['subtotal'],
+            'subtotal' => $quote['subtotal'],
             'taxable_amount' => round($quote['subtotal'] - $quote['discount_total'], 2),
-            'tax_rate'       => $quote['tax_rate'],
-            'tax_amount'     => $quote['tax_total'],
+            'tax_rate' => $quote['tax_rate'],
+            'tax_amount' => $quote['tax_total'],
         ]);
     }
 }

@@ -7,6 +7,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Modules\Auth\Models\Address;
 use Modules\Cart\Models\Cart;
+use Modules\Orders\Models\Order;
 use Modules\Payments\Models\PaymentGateway;
 use Modules\Payments\Services\PaymentGatewayService;
 use Modules\Product\Models\Product;
@@ -18,7 +19,9 @@ class CheckoutApiTest extends TestCase
     use RefreshDatabase;
 
     private User $user;
+
     private Product $product;
+
     private Cart $cart;
 
     protected function setUp(): void
@@ -26,24 +29,24 @@ class CheckoutApiTest extends TestCase
         parent::setUp();
 
         $this->user = User::factory()->create([
-            'name'   => 'Checkout User',
-            'email'  => 'checkout@example.com',
-            'phone'  => '01700000000',
+            'name' => 'Checkout User',
+            'email' => 'checkout@example.com',
+            'phone' => '01700000000',
             'status' => 'active',
         ]);
 
         $this->product = Product::create([
-            'name'                => 'Checkout Test Product',
-            'slug'                => 'checkout-test',
-            'sku'                 => 'CHK-001',
-            'type'                => 'simple',
-            'price'               => 100.00,
-            'sale_price'          => null,
-            'stock_quantity'      => 50,
+            'name' => 'Checkout Test Product',
+            'slug' => 'checkout-test',
+            'sku' => 'CHK-001',
+            'type' => 'simple',
+            'price' => 100.00,
+            'sale_price' => null,
+            'stock_quantity' => 50,
             'low_stock_threshold' => 5,
-            'manage_stock'        => true,
-            'stock_status'        => 'in_stock',
-            'status'              => 'active',
+            'manage_stock' => true,
+            'stock_status' => 'in_stock',
+            'status' => 'active',
         ]);
 
         $this->cart = Cart::create([
@@ -51,9 +54,9 @@ class CheckoutApiTest extends TestCase
         ]);
 
         $this->cart->items()->create([
-            'product_id'  => $this->product->id,
-            'quantity'    => 2,
-            'unit_price'  => 100.00,
+            'product_id' => $this->product->id,
+            'quantity' => 2,
+            'unit_price' => 100.00,
             'total_price' => 200.00,
         ]);
     }
@@ -78,8 +81,8 @@ class CheckoutApiTest extends TestCase
             ->postJson('/api/v1/checkout', [
                 'shipping_address' => [
                     'address_line' => '123 Test St',
-                    'city'         => 'Dhaka',
-                    'country'      => 'Bangladesh',
+                    'city' => 'Dhaka',
+                    'country' => 'Bangladesh',
                 ],
                 'payment_method' => 'cod',
             ]);
@@ -107,7 +110,7 @@ class CheckoutApiTest extends TestCase
         $response = $this->actingAs($this->user, 'sanctum')
             ->postJson('/api/v1/checkout', [
                 'shipping_address' => 'Test Address',
-                'payment_method'   => 'cod',
+                'payment_method' => 'cod',
             ]);
 
         $response->assertStatus(400);
@@ -152,7 +155,7 @@ class CheckoutApiTest extends TestCase
         $this->actingAs($this->user, 'sanctum')
             ->postJson('/api/v1/checkout', [
                 'shipping_address' => '123 Test St',
-                'payment_method'   => 'cod',
+                'payment_method' => 'cod',
             ]);
 
         $this->assertDatabaseMissing('cart_items', [
@@ -168,7 +171,7 @@ class CheckoutApiTest extends TestCase
         $this->actingAs($this->user, 'sanctum')
             ->postJson('/api/v1/checkout', [
                 'shipping_address' => '123 Test St',
-                'payment_method'   => 'cod',
+                'payment_method' => 'cod',
             ]);
 
         $this->assertEquals(
@@ -185,11 +188,11 @@ class CheckoutApiTest extends TestCase
         $response = $this->actingAs($this->user, 'sanctum')
             ->postJson('/api/v1/checkout', [
                 'shipping_address' => ['address_line' => '123 Test St', 'city' => 'Dhaka', 'country' => 'USA'],
-                'payment_method'   => 'cod',
+                'payment_method' => 'cod',
             ]);
 
         $response->assertCreated();
-        $order = \Modules\Orders\Models\Order::first();
+        $order = Order::first();
         $this->assertEquals(200.00, (float) $order->subtotal);
     }
 
@@ -201,7 +204,7 @@ class CheckoutApiTest extends TestCase
         $response = $this->actingAs($this->user, 'sanctum')
             ->postJson('/api/v1/checkout', [
                 'shipping_address' => '123 Test St',
-                'payment_method'   => 'cod',
+                'payment_method' => 'cod',
             ]);
 
         $response->assertStatus(400);
@@ -211,19 +214,19 @@ class CheckoutApiTest extends TestCase
     public function checkout_with_saved_address_uuid_snapshots_address_line1_and_creates_cod_payment(): void
     {
         $address = Address::create([
-            'user_id'        => $this->user->id,
-            'label'          => 'home',
+            'user_id' => $this->user->id,
+            'label' => 'home',
             'recipient_name' => 'Test Recipient',
-            'phone'          => '01712345678',
-            'address_line1'  => 'Road 11, House 42',
-            'city'           => 'Dhaka',
-            'country'        => 'Bangladesh',
-            'is_default'     => true,
+            'phone' => '01712345678',
+            'address_line1' => 'Road 11, House 42',
+            'city' => 'Dhaka',
+            'country' => 'Bangladesh',
+            'is_default' => true,
         ]);
 
         $response = $this->actingAs($this->user, 'sanctum')
             ->postJson('/api/v1/checkout', [
-                'address_uuid'   => $address->uuid,
+                'address_uuid' => $address->uuid,
                 'payment_method' => 'cod',
             ]);
 
@@ -231,15 +234,15 @@ class CheckoutApiTest extends TestCase
             ->assertJsonPath('data.payment_method', 'cod')
             ->assertJsonPath('data.payment_status', 'pending');
 
-        $order = \Modules\Orders\Models\Order::first();
+        $order = Order::first();
         $this->assertNotNull($order);
         $this->assertEquals('Test Recipient', $order->shipping_name);
         $this->assertEquals('01712345678', $order->shipping_phone);
         $this->assertEquals('Road 11, House 42', $order->shipping_address_line1);
 
         $this->assertDatabaseHas('payments', [
-            'order_id'       => $order->id,
-            'gateway'        => 'cod',
+            'order_id' => $order->id,
+            'gateway' => 'cod',
             'payment_method' => 'cod',
             'payment_status' => 'pending',
         ]);
@@ -256,7 +259,7 @@ class CheckoutApiTest extends TestCase
             ->withHeader('Idempotency-Key', $key)
             ->postJson('/api/v1/checkout', [
                 'shipping_address' => '123 Test St',
-                'payment_method'   => 'cod',
+                'payment_method' => 'cod',
             ]);
 
         $first->assertCreated();
@@ -266,14 +269,14 @@ class CheckoutApiTest extends TestCase
             ->withHeader('Idempotency-Key', $key)
             ->postJson('/api/v1/checkout', [
                 'shipping_address' => '123 Test St',
-                'payment_method'   => 'cod',
+                'payment_method' => 'cod',
             ]);
 
         $second->assertOk()
             ->assertJsonPath('data.idempotent_replay', true)
             ->assertJsonPath('data.orders.0.order_number', $firstOrderNumber);
 
-        $this->assertEquals(1, \Modules\Orders\Models\Order::count());
+        $this->assertEquals(1, Order::count());
         $this->assertEquals($initialStock - 2, $this->product->fresh()->stock_quantity);
     }
 
@@ -283,7 +286,7 @@ class CheckoutApiTest extends TestCase
         $disabledRes = $this->actingAs($this->user, 'sanctum')
             ->postJson('/api/v1/checkout', [
                 'shipping_address' => '123 Test St',
-                'payment_method'   => 'stripe',
+                'payment_method' => 'stripe',
             ]);
         $disabledRes->assertStatus(422);
 
@@ -296,7 +299,7 @@ class CheckoutApiTest extends TestCase
         $overLimitRes = $this->actingAs($this->user, 'sanctum')
             ->postJson('/api/v1/checkout', [
                 'shipping_address' => '123 Test St',
-                'payment_method'   => 'cod',
+                'payment_method' => 'cod',
             ]);
         $overLimitRes->assertStatus(422);
     }
