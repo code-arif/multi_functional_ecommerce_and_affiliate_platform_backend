@@ -2,23 +2,25 @@
 
 namespace Modules\Promotions\Tests\Feature;
 
-use Tests\TestCase;
 use App\Models\User;
-use Modules\Product\Models\Product;;
-use Modules\Catalog\Models\Category;
-use Modules\Vendor\Models\Vendor;
-use Modules\Promotions\Models\Promotion;
-use Modules\Promotions\Models\PromotionUsage;
-use Modules\Promotions\Services\PromotionService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Modules\Catalog\Models\Category;
+use Modules\Product\Models\Product;
+use Modules\Promotions\Models\Promotion;
+use Modules\Promotions\Services\PromotionService;
+use Modules\Vendor\Models\Vendor;
+use Tests\TestCase;
 
 class PromotionApiTest extends TestCase
 {
     use RefreshDatabase;
 
     private Promotion $flashSale;
+
     private Promotion $activePromotion;
+
     private Promotion $expiredPromotion;
+
     private Product $product;
 
     protected function setUp(): void
@@ -27,8 +29,8 @@ class PromotionApiTest extends TestCase
 
         $vendor = Vendor::factory()->create([
             'shop_name' => 'Promo Vendor',
-            'slug'      => 'promo-vendor',
-            'status'    => 'active',
+            'slug' => 'promo-vendor',
+            'status' => 'active',
         ]);
 
         $category = Category::factory()->create([
@@ -37,46 +39,46 @@ class PromotionApiTest extends TestCase
         ]);
 
         $this->product = Product::factory()->create([
-            'vendor_id'   => $vendor->id,
+            'vendor_id' => $vendor->id,
             'category_id' => $category->id,
-            'name'        => 'Promo Product',
-            'slug'        => 'promo-product',
-            'price'       => 100.00,
-            'status'      => 'active',
+            'name' => 'Promo Product',
+            'slug' => 'promo-product',
+            'price' => 100.00,
+            'status' => 'active',
         ]);
 
         $this->flashSale = Promotion::create([
-            'name'           => 'Summer Sale',
-            'type'           => 'flash_sale',
-            'discount_type'  => 'percentage',
+            'name' => 'Summer Sale',
+            'type' => 'flash_sale',
+            'discount_type' => 'percentage',
             'discount_value' => 20,
-            'applies_to'     => 'all',
-            'is_active'      => true,
-            'starts_at'      => now()->subDay(),
-            'ends_at'        => now()->addDay(),
-            'badge_text'     => '20% OFF',
+            'applies_to' => 'all',
+            'is_active' => true,
+            'starts_at' => now()->subDay(),
+            'ends_at' => now()->addDay(),
+            'badge_text' => '20% OFF',
         ]);
 
         $this->activePromotion = Promotion::create([
-            'name'           => 'Active Promo',
-            'type'           => 'seasonal',
-            'discount_type'  => 'fixed',
+            'name' => 'Active Promo',
+            'type' => 'seasonal',
+            'discount_type' => 'fixed',
             'discount_value' => 50,
-            'applies_to'     => 'all',
-            'is_active'      => true,
-            'starts_at'      => now()->subDay(),
-            'ends_at'        => now()->addDay(),
+            'applies_to' => 'all',
+            'is_active' => true,
+            'starts_at' => now()->subDay(),
+            'ends_at' => now()->addDay(),
         ]);
 
         $this->expiredPromotion = Promotion::create([
-            'name'           => 'Expired Promo',
-            'type'           => 'flash_sale',
-            'discount_type'  => 'percentage',
+            'name' => 'Expired Promo',
+            'type' => 'flash_sale',
+            'discount_type' => 'percentage',
             'discount_value' => 50,
-            'applies_to'     => 'all',
-            'is_active'      => true,
-            'starts_at'      => now()->subDays(10),
-            'ends_at'        => now()->subDays(5),
+            'applies_to' => 'all',
+            'is_active' => true,
+            'starts_at' => now()->subDays(10),
+            'ends_at' => now()->subDays(5),
         ]);
     }
 
@@ -104,14 +106,14 @@ class PromotionApiTest extends TestCase
     {
         // Add an upcoming promotion
         Promotion::create([
-            'name'           => 'Upcoming Sale',
-            'type'           => 'seasonal',
-            'discount_type'  => 'percentage',
+            'name' => 'Upcoming Sale',
+            'type' => 'seasonal',
+            'discount_type' => 'percentage',
             'discount_value' => 10,
-            'applies_to'     => 'all',
-            'is_active'      => true,
-            'starts_at'      => now()->addDays(5),
-            'ends_at'        => now()->addDays(10),
+            'applies_to' => 'all',
+            'is_active' => true,
+            'starts_at' => now()->addDays(5),
+            'ends_at' => now()->addDays(10),
         ]);
 
         $response = $this->getJson('/api/v1/promotions/upcoming');
@@ -127,29 +129,29 @@ class PromotionApiTest extends TestCase
         $this->assertEquals('20% OFF', $this->flashSale->discount_label);
 
         $bxgy = Promotion::create([
-            'name'          => 'BXGY',
-            'type'          => 'buy_x_get_y',
+            'name' => 'BXGY',
+            'type' => 'buy_x_get_y',
             'discount_type' => 'fixed',
             'discount_value' => 0,
-            'min_quantity'  => 2,
+            'min_quantity' => 2,
             'free_quantity' => 1,
-            'applies_to'    => 'all',
-            'is_active'     => true,
-            'starts_at'     => now(),
-            'ends_at'       => now()->addDay(),
+            'applies_to' => 'all',
+            'is_active' => true,
+            'starts_at' => now(),
+            'ends_at' => now()->addDay(),
         ]);
 
         $this->assertEquals('Buy 2 Get 1 Free', $bxgy->discount_label);
 
         $freeShipping = Promotion::create([
-            'name'           => 'Free Shipping',
-            'type'           => 'free_shipping',
-            'discount_type'  => 'fixed',
+            'name' => 'Free Shipping',
+            'type' => 'free_shipping',
+            'discount_type' => 'fixed',
             'discount_value' => 0,
-            'applies_to'     => 'all',
-            'is_active'      => true,
-            'starts_at'      => now(),
-            'ends_at'        => now()->addDay(),
+            'applies_to' => 'all',
+            'is_active' => true,
+            'starts_at' => now(),
+            'ends_at' => now()->addDay(),
         ]);
 
         $this->assertEquals('Free Shipping', $freeShipping->discount_label);
@@ -162,14 +164,14 @@ class PromotionApiTest extends TestCase
         $this->assertFalse($this->expiredPromotion->is_currently_active);
 
         $inactive = Promotion::create([
-            'name'           => 'Inactive',
-            'type'           => 'flash_sale',
-            'discount_type'  => 'percentage',
+            'name' => 'Inactive',
+            'type' => 'flash_sale',
+            'discount_type' => 'percentage',
             'discount_value' => 10,
-            'applies_to'     => 'all',
-            'is_active'      => false,
-            'starts_at'      => now()->subDay(),
-            'ends_at'        => now()->addDay(),
+            'applies_to' => 'all',
+            'is_active' => false,
+            'starts_at' => now()->subDay(),
+            'ends_at' => now()->addDay(),
         ]);
 
         $this->assertFalse($inactive->is_currently_active);
@@ -189,23 +191,23 @@ class PromotionApiTest extends TestCase
     public function applies_to_product_check(): void
     {
         $promotion = Promotion::create([
-            'name'           => 'Product Specific',
-            'type'           => 'flash_sale',
-            'discount_type'  => 'percentage',
+            'name' => 'Product Specific',
+            'type' => 'flash_sale',
+            'discount_type' => 'percentage',
             'discount_value' => 10,
-            'applies_to'     => 'products',
-            'product_ids'    => [$this->product->id],
-            'is_active'      => true,
-            'starts_at'      => now(),
-            'ends_at'        => now()->addDay(),
+            'applies_to' => 'products',
+            'product_ids' => [$this->product->id],
+            'is_active' => true,
+            'starts_at' => now(),
+            'ends_at' => now()->addDay(),
         ]);
 
         $this->assertTrue($promotion->appliesToProduct($this->product));
 
         $otherProduct = Product::factory()->create([
-            'name'   => 'Other Product',
-            'slug'   => 'other-product',
-            'price'  => 50,
+            'name' => 'Other Product',
+            'slug' => 'other-product',
+            'price' => 50,
             'status' => 'active',
         ]);
 
@@ -216,19 +218,19 @@ class PromotionApiTest extends TestCase
     public function tiered_discount_value_calculation(): void
     {
         $promotion = Promotion::create([
-            'name'           => 'Tiered',
-            'type'           => 'tiered_discount',
-            'discount_type'  => 'percentage',
+            'name' => 'Tiered',
+            'type' => 'tiered_discount',
+            'discount_type' => 'percentage',
             'discount_value' => 5,
-            'tiers'          => [
+            'tiers' => [
                 ['from' => 2, 'value' => 10],
                 ['from' => 5, 'value' => 15],
                 ['from' => 10, 'value' => 20],
             ],
-            'applies_to'     => 'all',
-            'is_active'      => true,
-            'starts_at'      => now(),
-            'ends_at'        => now()->addDay(),
+            'applies_to' => 'all',
+            'is_active' => true,
+            'starts_at' => now(),
+            'ends_at' => now()->addDay(),
         ]);
 
         // Quantity 1 → default (5%)
@@ -245,15 +247,15 @@ class PromotionApiTest extends TestCase
     public function usage_limits_are_enforced(): void
     {
         $promotion = Promotion::create([
-            'name'           => 'Limited',
-            'type'           => 'flash_sale',
-            'discount_type'  => 'percentage',
+            'name' => 'Limited',
+            'type' => 'flash_sale',
+            'discount_type' => 'percentage',
             'discount_value' => 10,
-            'usage_limit'    => 3,
-            'applies_to'     => 'all',
-            'is_active'      => true,
-            'starts_at'      => now(),
-            'ends_at'        => now()->addDay(),
+            'usage_limit' => 3,
+            'applies_to' => 'all',
+            'is_active' => true,
+            'starts_at' => now(),
+            'ends_at' => now()->addDay(),
         ]);
 
         $this->assertFalse($promotion->hasReachedUsageLimit());

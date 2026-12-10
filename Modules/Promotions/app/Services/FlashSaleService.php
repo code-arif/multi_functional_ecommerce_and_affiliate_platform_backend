@@ -2,6 +2,7 @@
 
 namespace Modules\Promotions\Services;
 
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Modules\Cart\Models\Cart;
@@ -26,9 +27,7 @@ use Modules\Promotions\Models\Promotion;
  */
 class FlashSaleService
 {
-    public function __construct(private PromotionService $promotions)
-    {
-    }
+    public function __construct(private PromotionService $promotions) {}
 
     /**
      * Active flash sales with their pools and stock.
@@ -183,7 +182,7 @@ class FlashSaleService
         $claimed = DB::table('flash_sale_items')
             ->where('id', $item->id)
             ->whereRaw('sold_count + ? <= stock_pool', [$quantity])
-            ->update(['sold_count' => DB::raw('sold_count + ' . (int) $quantity)]);
+            ->update(['sold_count' => DB::raw('sold_count + '.(int) $quantity)]);
 
         if ($claimed === 0) {
             $item->refresh();
@@ -555,8 +554,7 @@ class FlashSaleService
         }
 
         foreach ($orders as $order) {
-            $line = $order->items->first(fn (OrderItem $candidate) =>
-                (int) $candidate->product_id === (int) $cartItem->product_id
+            $line = $order->items->first(fn (OrderItem $candidate) => (int) $candidate->product_id === (int) $cartItem->product_id
                 && (int) $candidate->variant_id === (int) $cartItem->variant_id);
 
             if ($line) {
@@ -603,8 +601,8 @@ class FlashSaleService
 
         DB::table('flash_sale_items')
             ->where('id', $flashSaleItemId)
-            ->update(['sold_count' => DB::raw('CASE WHEN sold_count >= ' . (int) $quantity
-                . ' THEN sold_count - ' . (int) $quantity . ' ELSE 0 END')]);
+            ->update(['sold_count' => DB::raw('CASE WHEN sold_count >= '.(int) $quantity
+                .' THEN sold_count - '.(int) $quantity.' ELSE 0 END')]);
     }
 
     private function ttlMinutes(): int
@@ -612,7 +610,7 @@ class FlashSaleService
         return max(1, (int) config('ecommerce.cart.flash_reservation_minutes', 60));
     }
 
-    private function expiry(): \Illuminate\Support\Carbon
+    private function expiry(): Carbon
     {
         return now()->addMinutes($this->ttlMinutes());
     }

@@ -29,12 +29,12 @@ class Coupon extends Model
     ];
 
     protected $casts = [
-        'value'                => 'decimal:2',
+        'value' => 'decimal:2',
         'minimum_order_amount' => 'decimal:2',
-        'maximum_discount'     => 'decimal:2',
-        'is_active'            => 'boolean',
-        'starts_at'            => 'datetime',
-        'expires_at'           => 'datetime',
+        'maximum_discount' => 'decimal:2',
+        'is_active' => 'boolean',
+        'starts_at' => 'datetime',
+        'expires_at' => 'datetime',
     ];
 
     public function usages()

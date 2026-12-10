@@ -2,11 +2,11 @@
 
 namespace Modules\Promotions\Http\Controllers;
 
-use Modules\Promotions\Services\PromotionService;
-use Modules\Promotions\Http\Resources\PromotionResource;
-use Modules\Core\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Modules\Core\Traits\ApiResponse;
+use Modules\Promotions\Http\Resources\PromotionResource;
+use Modules\Promotions\Services\PromotionService;
 
 class PromotionController
 {

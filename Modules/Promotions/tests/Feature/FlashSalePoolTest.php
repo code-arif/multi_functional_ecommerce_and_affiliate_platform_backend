@@ -67,7 +67,7 @@ class FlashSalePoolTest extends TestCase
         $this->admin = User::create([
             'name' => 'Admin',
             'email' => 'admin-flash@example.com',
-            'phone' => '+88017' . mt_rand(10000000, 99999999),
+            'phone' => '+88017'.mt_rand(10000000, 99999999),
             'password' => Hash::make('password'),
             'status' => 'active',
         ]);
@@ -76,7 +76,7 @@ class FlashSalePoolTest extends TestCase
         $this->customer = User::create([
             'name' => 'Buyer',
             'email' => 'buyer-flash@example.com',
-            'phone' => '+88018' . mt_rand(10000000, 99999999),
+            'phone' => '+88018'.mt_rand(10000000, 99999999),
             'password' => Hash::make('password'),
             'status' => 'active',
         ]);

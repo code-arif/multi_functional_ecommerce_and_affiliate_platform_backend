@@ -2,9 +2,9 @@
 
 namespace Modules\Promotions\Services;
 
+use App\Models\User;
 use Modules\Promotions\Models\Coupon;
 use Modules\Promotions\Models\CouponUsage;
-use App\Models\User;
 
 class CouponService
 {
@@ -12,7 +12,7 @@ class CouponService
     {
         $coupon = Coupon::active()->where('code', $code)->first();
 
-        if (!$coupon) {
+        if (! $coupon) {
             return ['success' => false, 'message' => 'Invalid or expired coupon code.'];
         }
 
@@ -34,14 +34,14 @@ class CouponService
         }
 
         $discount = match ($coupon->type) {
-            'fixed'    => min($coupon->value, $orderTotal),
+            'fixed' => min($coupon->value, $orderTotal),
             'percentage' => min($orderTotal * ($coupon->value / 100), $coupon->maximum_discount ?? $orderTotal),
-            default    => 0,
+            default => 0,
         };
 
         return [
-            'success'  => true,
-            'coupon'   => $coupon,
+            'success' => true,
+            'coupon' => $coupon,
             'discount' => round($discount, 2),
         ];
     }
@@ -49,9 +49,9 @@ class CouponService
     public function recordUsage(Coupon $coupon, User $user, int $orderId, float $discountAmount): void
     {
         CouponUsage::create([
-            'coupon_id'       => $coupon->id,
-            'user_id'         => $user->id,
-            'order_id'        => $orderId,
+            'coupon_id' => $coupon->id,
+            'user_id' => $user->id,
+            'order_id' => $orderId,
             'discount_amount' => $discountAmount,
         ]);
 

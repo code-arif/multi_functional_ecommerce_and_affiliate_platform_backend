@@ -4,6 +4,7 @@ namespace Modules\Promotions\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Modules\Core\Traits\HasUuid;
+use Modules\Orders\Models\OrderItem;
 
 class FlashSaleReservation extends Model
 {
@@ -40,7 +41,7 @@ class FlashSaleReservation extends Model
 
     public function orderItem()
     {
-        return $this->belongsTo(\Modules\Orders\Models\OrderItem::class);
+        return $this->belongsTo(OrderItem::class);
     }
 
     public function scopeHolding($query)

@@ -5,7 +5,6 @@ namespace Modules\Promotions\Http\Controllers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Modules\Core\Traits\ApiResponse;
-use Modules\Promotions\Exceptions\FlashSaleException;
 use Modules\Promotions\Http\Resources\FlashSaleItemResource;
 use Modules\Promotions\Models\Promotion;
 use Modules\Promotions\Services\FlashSaleService;
@@ -14,9 +13,7 @@ class AdminFlashSalePoolController
 {
     use ApiResponse;
 
-    public function __construct(private FlashSaleService $flashSales)
-    {
-    }
+    public function __construct(private FlashSaleService $flashSales) {}
 
     /**
      * GET /api/v1/admin/promotions/{promotion}/flash-items

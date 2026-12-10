@@ -11,9 +11,7 @@ class FlashSaleController
 {
     use ApiResponse;
 
-    public function __construct(private FlashSaleService $flashSales)
-    {
-    }
+    public function __construct(private FlashSaleService $flashSales) {}
 
     /**
      * GET /api/v1/flash-sales

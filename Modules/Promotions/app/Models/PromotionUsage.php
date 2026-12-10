@@ -2,12 +2,11 @@
 
 namespace Modules\Promotions\Models;
 
-use Modules\Promotions\Models\Promotion;
 use App\Models\User;
-use Modules\Orders\Models\Order;
-use Modules\Core\Traits\HasUuid;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Modules\Core\Traits\HasUuid;
+use Modules\Orders\Models\Order;
 
 class PromotionUsage extends Model
 {

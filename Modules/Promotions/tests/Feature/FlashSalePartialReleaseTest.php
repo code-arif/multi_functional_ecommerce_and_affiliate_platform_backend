@@ -86,7 +86,7 @@ class FlashSalePartialReleaseTest extends TestCase
         $user = User::create([
             'name' => $name,
             'email' => $email,
-            'phone' => '+88019' . mt_rand(10000000, 99999999),
+            'phone' => '+88019'.mt_rand(10000000, 99999999),
             'password' => Hash::make('password'),
             'status' => 'active',
         ]);

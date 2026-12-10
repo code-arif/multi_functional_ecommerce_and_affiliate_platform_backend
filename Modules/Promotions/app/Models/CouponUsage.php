@@ -2,8 +2,10 @@
 
 namespace Modules\Promotions\Models;
 
-use Modules\Core\Traits\HasUuid;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
+use Modules\Core\Traits\HasUuid;
+use Modules\Orders\Models\Order;
 
 class CouponUsage extends Model
 {
@@ -22,11 +24,11 @@ class CouponUsage extends Model
 
     public function user()
     {
-        return $this->belongsTo(\App\Models\User::class);
+        return $this->belongsTo(User::class);
     }
 
     public function order()
     {
-        return $this->belongsTo(\Modules\Orders\Models\Order::class);
+        return $this->belongsTo(Order::class);
     }
 }

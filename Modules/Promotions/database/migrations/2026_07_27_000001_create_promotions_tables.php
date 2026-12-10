@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         // Create promotions table
-        if (!Schema::hasTable('promotions')) {
+        if (! Schema::hasTable('promotions')) {
             Schema::create('promotions', function (Blueprint $table) {
                 $table->id();
                 $table->uuid('uuid')->unique();
@@ -68,7 +68,7 @@ return new class extends Migration
         }
 
         // Add promotion_id to coupons table
-        if (Schema::hasTable('coupons') && !Schema::hasColumn('coupons', 'promotion_id')) {
+        if (Schema::hasTable('coupons') && ! Schema::hasColumn('coupons', 'promotion_id')) {
             Schema::table('coupons', function (Blueprint $table) {
                 $table->foreignId('promotion_id')
                     ->nullable()
@@ -79,7 +79,7 @@ return new class extends Migration
         }
 
         // Add applied_promotion_id to order_items table
-        if (Schema::hasTable('order_items') && !Schema::hasColumn('order_items', 'applied_promotion_id')) {
+        if (Schema::hasTable('order_items') && ! Schema::hasColumn('order_items', 'applied_promotion_id')) {
             Schema::table('order_items', function (Blueprint $table) {
                 $table->foreignId('applied_promotion_id')
                     ->nullable()
@@ -93,7 +93,7 @@ return new class extends Migration
         }
 
         // Create promotion_usages table
-        if (!Schema::hasTable('promotion_usages')) {
+        if (! Schema::hasTable('promotion_usages')) {
             Schema::create('promotion_usages', function (Blueprint $table) {
                 $table->id();
                 $table->uuid('uuid')->unique();

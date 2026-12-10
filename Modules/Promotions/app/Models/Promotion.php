@@ -2,14 +2,11 @@
 
 namespace Modules\Promotions\Models;
 
-use Modules\Product\Models\Product;;
-use Modules\Catalog\Models\Category;
-use Modules\Vendor\Models\Vendor;
-use Modules\Orders\Models\OrderItem;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Modules\Core\Traits\HasUuid;
+use Modules\Product\Models\Product;
 
 class Promotion extends Model
 {
@@ -43,15 +40,15 @@ class Promotion extends Model
     ];
 
     protected $casts = [
-        'discount_value'    => 'decimal:2',
-        'maximum_discount'  => 'decimal:2',
-        'tiers'             => 'array',
-        'product_ids'       => 'array',
-        'category_ids'      => 'array',
-        'vendor_ids'        => 'array',
-        'is_active'         => 'boolean',
-        'starts_at'         => 'datetime',
-        'ends_at'           => 'datetime',
+        'discount_value' => 'decimal:2',
+        'maximum_discount' => 'decimal:2',
+        'tiers' => 'array',
+        'product_ids' => 'array',
+        'category_ids' => 'array',
+        'vendor_ids' => 'array',
+        'is_active' => 'boolean',
+        'starts_at' => 'datetime',
+        'ends_at' => 'datetime',
     ];
 
     protected $appends = [
@@ -122,11 +119,17 @@ class Promotion extends Model
 
     public function getIsCurrentlyActiveAttribute(): bool
     {
-        if (!$this->is_active) return false;
+        if (! $this->is_active) {
+            return false;
+        }
 
         $now = now();
-        if ($this->starts_at && $this->starts_at > $now) return false;
-        if ($this->ends_at && $this->ends_at <= $now) return false;
+        if ($this->starts_at && $this->starts_at > $now) {
+            return false;
+        }
+        if ($this->ends_at && $this->ends_at <= $now) {
+            return false;
+        }
 
         return true;
     }
@@ -134,16 +137,16 @@ class Promotion extends Model
     public function getDiscountLabelAttribute(): string
     {
         return match ($this->type) {
-            'flash_sale'    => $this->discount_type === 'percentage'
+            'flash_sale' => $this->discount_type === 'percentage'
                 ? "{$this->discount_value}% OFF"
                 : "-{$this->discount_value}",
-            'buy_x_get_y'   => "Buy {$this->min_quantity} Get {$this->free_quantity} Free",
+            'buy_x_get_y' => "Buy {$this->min_quantity} Get {$this->free_quantity} Free",
             'tiered_discount' => 'Volume Discount',
-            'seasonal'      => $this->discount_type === 'percentage'
+            'seasonal' => $this->discount_type === 'percentage'
                 ? "{$this->discount_value}% OFF"
                 : "-{$this->discount_value}",
             'free_shipping' => 'Free Shipping',
-            default         => $this->name,
+            default => $this->name,
         };
     }
 
@@ -170,11 +173,11 @@ class Promotion extends Model
     public function appliesToProduct(Product $product): bool
     {
         return match ($this->applies_to) {
-            'all'       => true,
-            'products'  => in_array($product->id, $this->product_ids ?? []),
+            'all' => true,
+            'products' => in_array($product->id, $this->product_ids ?? []),
             'categories' => $product->category_id && in_array($product->category_id, $this->category_ids ?? []),
-            'vendors'   => $product->vendor_id && in_array($product->vendor_id, $this->vendor_ids ?? []),
-            default     => false,
+            'vendors' => $product->vendor_id && in_array($product->vendor_id, $this->vendor_ids ?? []),
+            default => false,
         };
     }
 
@@ -184,10 +187,12 @@ class Promotion extends Model
     public function getTieredDiscountValue(int $quantity): float
     {
         $tiers = $this->tiers ?? [];
-        if (empty($tiers)) return $this->discount_value;
+        if (empty($tiers)) {
+            return $this->discount_value;
+        }
 
         // Sort tiers by from quantity descending
-        usort($tiers, fn($a, $b) => $b['from'] <=> $a['from']);
+        usort($tiers, fn ($a, $b) => $b['from'] <=> $a['from']);
 
         foreach ($tiers as $tier) {
             if ($quantity >= $tier['from']) {
