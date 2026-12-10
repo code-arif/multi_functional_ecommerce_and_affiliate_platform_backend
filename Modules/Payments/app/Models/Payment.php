@@ -3,13 +3,15 @@
 namespace Modules\Payments\Models;
 
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Modules\Core\Traits\HasUuid;
+use Modules\Orders\Models\Order;
 
 class Payment extends Model
 {
     use HasUuid;
+
     protected $fillable = [
         'order_id',
         'payment_method',
@@ -28,17 +30,17 @@ class Payment extends Model
     ];
 
     protected $casts = [
-        'amount'           => 'decimal:2',
-        'fee'              => 'decimal:2',
-        'net'              => 'decimal:2',
+        'amount' => 'decimal:2',
+        'fee' => 'decimal:2',
+        'net' => 'decimal:2',
         'gateway_response' => 'array',
-        'paid_at'          => 'datetime',
-        'expires_at'       => 'datetime',
+        'paid_at' => 'datetime',
+        'expires_at' => 'datetime',
     ];
 
     public function order(): BelongsTo
     {
-        return $this->belongsTo(\Modules\Orders\Models\Order::class);
+        return $this->belongsTo(Order::class);
     }
 
     public function transactions(): HasMany

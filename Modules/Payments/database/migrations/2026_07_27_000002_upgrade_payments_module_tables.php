@@ -28,7 +28,7 @@ return new class extends Migration
             if (DB::getDriverName() !== 'sqlite') {
                 try {
                     DB::statement("ALTER TABLE payments MODIFY status VARCHAR(40) NOT NULL DEFAULT 'pending'");
-                } catch (\Throwable) {
+                } catch (Throwable) {
                     // Ignore if already compatible
                 }
             }

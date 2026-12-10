@@ -34,15 +34,15 @@ final class WebhookResult
     public function toArray(): array
     {
         return [
-            'valid'          => $this->valid,
-            'event_id'       => $this->eventId,
-            'event_type'     => $this->eventType,
-            'outcome'        => $this->outcome,
+            'valid' => $this->valid,
+            'event_id' => $this->eventId,
+            'event_type' => $this->eventType,
+            'outcome' => $this->outcome,
             'transaction_id' => $this->transactionId,
-            'reference'      => $this->reference,
-            'amount'         => $this->amount,
-            'currency'       => $this->currency,
-            'message'        => $this->message,
+            'reference' => $this->reference,
+            'amount' => $this->amount,
+            'currency' => $this->currency,
+            'message' => $this->message,
         ];
     }
 }

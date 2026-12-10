@@ -2,12 +2,13 @@
 
 namespace Modules\Payments\Http\Controllers;
 
-use Modules\Payments\Services\PaymentService;
-use Modules\Payments\Models\Payment;
-use Modules\Payments\Http\Resources\RefundResource;
-use Modules\Core\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Modules\Core\Traits\ApiResponse;
+use Modules\Orders\Models\Order;
+use Modules\Payments\Http\Resources\RefundResource;
+use Modules\Payments\Models\Payment;
+use Modules\Payments\Services\PaymentService;
 
 class AdminRefundController
 {
@@ -22,15 +23,15 @@ class AdminRefundController
     public function refund(Payment $payment, Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'amount' => 'required|numeric|min:0.01|max:' . $payment->amount,
+            'amount' => 'required|numeric|min:0.01|max:'.$payment->amount,
             'reason' => 'nullable|string|max:500',
-            'disbursement_method'    => 'nullable|string|max:30',
+            'disbursement_method' => 'nullable|string|max:30',
             'disbursement_reference' => 'nullable|string|max:120',
         ]);
 
         $method = strtolower((string) ($payment->gateway ?: $payment->payment_method));
         $disbursement = [
-            'method'    => $validated['disbursement_method'] ?? null,
+            'method' => $validated['disbursement_method'] ?? null,
             'reference' => $validated['disbursement_reference'] ?? null,
         ];
 
@@ -62,14 +63,15 @@ class AdminRefundController
      */
     public function orderPayment(string $orderNumber): JsonResponse
     {
-        $order = \Modules\Orders\Models\Order::where('order_number', $orderNumber)->firstOrFail();
+        $order = Order::where('order_number', $orderNumber)->firstOrFail();
         $payment = $this->paymentService->getOrderPayments($order);
 
-        if (!$payment) {
+        if (! $payment) {
             return $this->successResponse(null, 'No payment found.');
         }
 
         $payment->load('transactions', 'refunds');
+
         return $this->successResponse($payment);
     }
 }

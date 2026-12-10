@@ -25,7 +25,9 @@ class CodRefundDisbursementTest extends TestCase
     use RefreshDatabase;
 
     private User $admin;
+
     private Order $order;
+
     private Payment $payment;
 
     protected function setUp(): void
@@ -43,36 +45,36 @@ class CodRefundDisbursementTest extends TestCase
         $customer = User::factory()->create(['status' => 'active']);
 
         $this->order = Order::create([
-            'order_number'     => 'ORD-COD-REFUND',
-            'user_id'          => $customer->id,
-            'subtotal'         => 1000.00,
-            'shipping_charge'  => 60.00,
-            'tax_amount'       => 50.00,
-            'total_amount'     => 1110.00,
-            'status'           => OrderStatus::Delivered->value,
-            'payment_method'   => 'cod',
-            'payment_status'   => 'paid',
-            'paid_at'          => now()->subDay(),
-            'tracking_token'   => 'tok-cod-refund',
-            'shipping_name'    => 'COD Buyer',
-            'shipping_phone'   => '01911000777',
+            'order_number' => 'ORD-COD-REFUND',
+            'user_id' => $customer->id,
+            'subtotal' => 1000.00,
+            'shipping_charge' => 60.00,
+            'tax_amount' => 50.00,
+            'total_amount' => 1110.00,
+            'status' => OrderStatus::Delivered->value,
+            'payment_method' => 'cod',
+            'payment_status' => 'paid',
+            'paid_at' => now()->subDay(),
+            'tracking_token' => 'tok-cod-refund',
+            'shipping_name' => 'COD Buyer',
+            'shipping_phone' => '01911000777',
             'shipping_address_line1' => 'House 7, Dhanmondi',
-            'shipping_city'    => 'Dhaka',
+            'shipping_city' => 'Dhaka',
             'shipping_country' => 'Bangladesh',
         ]);
 
         $this->payment = Payment::create([
-            'order_id'       => $this->order->id,
+            'order_id' => $this->order->id,
             'payment_method' => 'cod',
-            'gateway'        => 'cod',
+            'gateway' => 'cod',
             'payment_status' => 'paid',
-            'status'         => 'completed',
+            'status' => 'completed',
             'transaction_id' => 'COD-TXN-1',
-            'amount'         => 1110.00,
-            'fee'            => 0,
-            'net'            => 1110.00,
-            'currency'       => 'BDT',
-            'paid_at'        => now()->subDay(),
+            'amount' => 1110.00,
+            'fee' => 0,
+            'net' => 1110.00,
+            'currency' => 'BDT',
+            'paid_at' => now()->subDay(),
         ]);
     }
 
@@ -80,9 +82,9 @@ class CodRefundDisbursementTest extends TestCase
     {
         $response = $this->actingAs($this->admin, 'sanctum')
             ->postJson("/api/v1/admin/payments/{$this->payment->uuid}/refund", [
-                'amount'                 => 300.00,
-                'reason'                 => 'Damaged item',
-                'disbursement_method'    => 'bank',
+                'amount' => 300.00,
+                'reason' => 'Damaged item',
+                'disbursement_method' => 'bank',
                 'disbursement_reference' => 'BRAC-TRF-99812',
             ]);
 
@@ -105,8 +107,8 @@ class CodRefundDisbursementTest extends TestCase
     {
         $this->actingAs($this->admin, 'sanctum')
             ->postJson("/api/v1/admin/payments/{$this->payment->uuid}/refund", [
-                'amount'              => 1110.00,
-                'reason'              => 'Returned to courier',
+                'amount' => 1110.00,
+                'reason' => 'Returned to courier',
                 'disbursement_method' => 'cash',
             ])
             ->assertOk()

@@ -32,9 +32,7 @@ class PaymentWebhookController
 {
     use ApiResponse;
 
-    public function __construct(private PaymentService $paymentService)
-    {
-    }
+    public function __construct(private PaymentService $paymentService) {}
 
     /**
      * Receive an asynchronous provider callback.
@@ -57,8 +55,8 @@ class PaymentWebhookController
             Log::channel('payments')->warning('Rejected payment webhook', [
                 'provider' => strtolower($provider),
                 'event_id' => $result->eventId,
-                'ip'       => $request->ip(),
-                'reason'   => $result->message,
+                'ip' => $request->ip(),
+                'reason' => $result->message,
             ]);
 
             return $this->errorResponse($result->message ?: 'Invalid signature.', null, 400);
@@ -95,27 +93,27 @@ class PaymentWebhookController
         $order = $payment?->order;
         $status = match ($appliedStatus) {
             PaymentWebhookEvent::STATUS_PROCESSED => 'success',
-            PaymentWebhookEvent::STATUS_DISPUTED  => 'disputed',
-            PaymentWebhookEvent::STATUS_FAILED    => 'failed',
-            'duplicate'                           => 'success',
-            default                               => $outcome,
+            PaymentWebhookEvent::STATUS_DISPUTED => 'disputed',
+            PaymentWebhookEvent::STATUS_FAILED => 'failed',
+            'duplicate' => 'success',
+            default => $outcome,
         };
 
         // The API group force-negotiates JSON, so the browser landing page is
         // chosen explicitly (`?format=json`) rather than by Accept header.
         if ($request->query('format') === 'json') {
             return $this->successResponse([
-                'status'       => $status,
-                'order_uuid'   => $order?->uuid,
+                'status' => $status,
+                'order_uuid' => $order?->uuid,
                 'order_number' => $order?->order_number,
             ], 'ok');
         }
 
         $frontend = rtrim((string) config('ecommerce.frontend_url'), '/');
 
-        return redirect()->away($frontend . '/checkout/return?' . http_build_query(array_filter([
+        return redirect()->away($frontend.'/checkout/return?'.http_build_query(array_filter([
             'status' => $status,
-            'order'  => $order?->order_number ?? $order?->uuid,
+            'order' => $order?->order_number ?? $order?->uuid,
         ])));
     }
 
@@ -129,10 +127,10 @@ class PaymentWebhookController
         $event = PaymentWebhookEvent::firstOrCreate(
             ['provider' => $provider, 'event_id' => $result->eventId],
             [
-                'event_type'      => $result->eventType,
+                'event_type' => $result->eventType,
                 'signature_valid' => true,
-                'payload'         => $this->scrub($result->raw ?: []),
-                'status'          => PaymentWebhookEvent::STATUS_RECEIVED,
+                'payload' => $this->scrub($result->raw ?: []),
+                'status' => PaymentWebhookEvent::STATUS_RECEIVED,
             ]
         );
 
@@ -144,7 +142,7 @@ class PaymentWebhookController
                 // (processed / failed / disputed) is never rewritten, so history stays.
                 if ($event->status === PaymentWebhookEvent::STATUS_IGNORED) {
                     $event->update([
-                        'status'       => PaymentWebhookEvent::STATUS_DUPLICATE,
+                        'status' => PaymentWebhookEvent::STATUS_DUPLICATE,
                         'processed_at' => now(),
                     ]);
                 }
@@ -152,11 +150,11 @@ class PaymentWebhookController
                 Log::channel('payments')->info('Duplicate payment webhook ignored', [
                     'provider' => $provider,
                     'event_id' => $result->eventId,
-                    'status'   => $event->status,
+                    'status' => $event->status,
                 ]);
 
                 return $this->successResponse([
-                    'status'     => 'duplicate',
+                    'status' => 'duplicate',
                     'event_uuid' => $event->uuid,
                 ], 'ok');
             }
@@ -164,25 +162,25 @@ class PaymentWebhookController
 
         $applied = $this->paymentService->handleGatewayCallback($result);
         $payment = $applied['payment'] ?? null;
-        $order   = $applied['order'] ?? null;
+        $order = $applied['order'] ?? null;
 
         $status = match ($applied['status'] ?? 'ignored') {
             'processed' => PaymentWebhookEvent::STATUS_PROCESSED,
-            'disputed'  => PaymentWebhookEvent::STATUS_DISPUTED,
-            'failed'    => PaymentWebhookEvent::STATUS_FAILED,
-            default     => PaymentWebhookEvent::STATUS_IGNORED,
+            'disputed' => PaymentWebhookEvent::STATUS_DISPUTED,
+            'failed' => PaymentWebhookEvent::STATUS_FAILED,
+            default => PaymentWebhookEvent::STATUS_IGNORED,
         };
 
         $event->update([
-            'status'       => $status,
-            'payment_id'   => $payment?->id,
-            'order_id'     => $order?->id ?? $payment?->order_id,
-            'error'        => $applied['error'] ?? null,
+            'status' => $status,
+            'payment_id' => $payment?->id,
+            'order_id' => $order?->id ?? $payment?->order_id,
+            'error' => $applied['error'] ?? null,
             'processed_at' => now(),
         ]);
 
         return $this->successResponse([
-            'status'     => $status,
+            'status' => $status,
             'event_uuid' => $event->uuid,
         ], 'ok');
     }
@@ -214,7 +212,7 @@ class PaymentWebhookController
     }
 
     /**
-     * @param array<string, mixed> $payload
+     * @param  array<string, mixed>  $payload
      */
     private function paymentFromPayload(array $payload): ?Payment
     {
@@ -250,6 +248,7 @@ class PaymentWebhookController
         foreach ($payload as $key => $value) {
             if (is_array($value)) {
                 $payload[$key] = $this->scrub($value);
+
                 continue;
             }
 

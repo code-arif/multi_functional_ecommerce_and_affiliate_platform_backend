@@ -15,7 +15,7 @@ use Modules\Payments\Models\PaymentGateway;
  * verified server-side (signature when present + validation API) before any
  * payment state changes.
  */
-class SslcommerzGateway implements PaymentGatewayInterface, PaymentWebhookVerifier, ConfigurableGatewayInterface, HostedRedirectGateway
+class SslcommerzGateway implements ConfigurableGatewayInterface, HostedRedirectGateway, PaymentGatewayInterface, PaymentWebhookVerifier
 {
     private ?PaymentGateway $gateway = null;
 
@@ -32,7 +32,7 @@ class SslcommerzGateway implements PaymentGatewayInterface, PaymentWebhookVerifi
         if (! $storeId || ! $storePassword) {
             return [
                 'success' => false,
-                'status'  => 'failed',
+                'status' => 'failed',
                 'message' => 'SSLCommerz credentials are not configured.',
             ];
         }
@@ -41,49 +41,49 @@ class SslcommerzGateway implements PaymentGatewayInterface, PaymentWebhookVerifi
         if ($reference === '') {
             return [
                 'success' => false,
-                'status'  => 'failed',
+                'status' => 'failed',
                 'message' => 'A payment reference is required to start an SSLCommerz session.',
             ];
         }
 
         $payload = [
-            'store_id'         => $storeId,
-            'store_passwd'     => $storePassword,
-            'total_amount'     => number_format((float) ($data['amount'] ?? 0), 2, '.', ''),
-            'currency'         => strtoupper((string) ($data['currency'] ?? 'BDT')),
-            'tran_id'          => $reference,
-            'success_url'      => $this->returnUrl('success'),
-            'fail_url'         => $this->returnUrl('fail'),
-            'cancel_url'       => $this->returnUrl('cancel'),
-            'ipn_url'          => url('/api/v1/payments/webhook/sslcommerz'),
-            'cus_name'         => $this->limit((string) ($data['customer_name'] ?? 'Customer'), 50),
-            'cus_email'        => $this->limit((string) ($data['customer_email'] ?? config('ecommerce.store_email', 'customer@example.com')), 50),
-            'cus_add1'         => $this->limit((string) ($data['customer_address'] ?? 'N/A'), 50),
-            'cus_city'         => $this->limit((string) ($data['customer_city'] ?? 'Dhaka'), 50),
-            'cus_postcode'     => $this->limit((string) ($data['customer_postcode'] ?? '1000'), 10),
-            'cus_country'      => $this->limit((string) ($data['customer_country'] ?? 'Bangladesh'), 50),
-            'cus_phone'        => $this->limit((string) ($data['customer_phone'] ?? config('ecommerce.store_phone', '01700000000')), 20),
-            'shipping_method'  => 'NO',
-            'num_of_item'      => max(1, (int) ($data['item_count'] ?? 1)),
-            'product_name'     => $this->limit((string) ($data['product_name'] ?? 'Order payment'), 100),
+            'store_id' => $storeId,
+            'store_passwd' => $storePassword,
+            'total_amount' => number_format((float) ($data['amount'] ?? 0), 2, '.', ''),
+            'currency' => strtoupper((string) ($data['currency'] ?? 'BDT')),
+            'tran_id' => $reference,
+            'success_url' => $this->returnUrl('success'),
+            'fail_url' => $this->returnUrl('fail'),
+            'cancel_url' => $this->returnUrl('cancel'),
+            'ipn_url' => url('/api/v1/payments/webhook/sslcommerz'),
+            'cus_name' => $this->limit((string) ($data['customer_name'] ?? 'Customer'), 50),
+            'cus_email' => $this->limit((string) ($data['customer_email'] ?? config('ecommerce.store_email', 'customer@example.com')), 50),
+            'cus_add1' => $this->limit((string) ($data['customer_address'] ?? 'N/A'), 50),
+            'cus_city' => $this->limit((string) ($data['customer_city'] ?? 'Dhaka'), 50),
+            'cus_postcode' => $this->limit((string) ($data['customer_postcode'] ?? '1000'), 10),
+            'cus_country' => $this->limit((string) ($data['customer_country'] ?? 'Bangladesh'), 50),
+            'cus_phone' => $this->limit((string) ($data['customer_phone'] ?? config('ecommerce.store_phone', '01700000000')), 20),
+            'shipping_method' => 'NO',
+            'num_of_item' => max(1, (int) ($data['item_count'] ?? 1)),
+            'product_name' => $this->limit((string) ($data['product_name'] ?? 'Order payment'), 100),
             'product_category' => 'Ecommerce',
-            'product_profile'  => 'general',
-            'value_a'          => $this->limit((string) ($data['order_uuid'] ?? ''), 100),
+            'product_profile' => 'general',
+            'value_a' => $this->limit((string) ($data['order_uuid'] ?? ''), 100),
         ];
 
         try {
             $response = Http::asForm()
                 ->timeout(20)
-                ->post($this->baseUrl() . '/gwprocess/v4/api.php', $payload);
+                ->post($this->baseUrl().'/gwprocess/v4/api.php', $payload);
         } catch (\Throwable $e) {
             Log::channel('payments')->error('SSLCommerz session request failed', [
                 'tran_id' => $reference,
-                'error'   => $e->getMessage(),
+                'error' => $e->getMessage(),
             ]);
 
             return [
                 'success' => false,
-                'status'  => 'failed',
+                'status' => 'failed',
                 'message' => 'Could not reach SSLCommerz. Please try again.',
             ];
         }
@@ -93,24 +93,24 @@ class SslcommerzGateway implements PaymentGatewayInterface, PaymentWebhookVerifi
         if (! $response->successful() || strtoupper((string) ($body['status'] ?? '')) !== 'SUCCESS' || empty($body['GatewayPageURL'])) {
             Log::channel('payments')->warning('SSLCommerz session rejected', [
                 'tran_id' => $reference,
-                'http'    => $response->status(),
-                'reason'  => $body['failedreason'] ?? null,
+                'http' => $response->status(),
+                'reason' => $body['failedreason'] ?? null,
             ]);
 
             return [
                 'success' => false,
-                'status'  => 'failed',
+                'status' => 'failed',
                 'message' => (string) ($body['failedreason'] ?? 'SSLCommerz could not start this payment.'),
             ];
         }
 
         return [
-            'success'        => true,
-            'status'         => 'pending',
+            'success' => true,
+            'status' => 'pending',
             'transaction_id' => null,
-            'redirect_url'   => (string) $body['GatewayPageURL'],
-            'session_key'    => $body['sessionkey'] ?? null,
-            'message'        => 'Redirecting to SSLCommerz.',
+            'redirect_url' => (string) $body['GatewayPageURL'],
+            'session_key' => $body['sessionkey'] ?? null,
+            'message' => 'Redirecting to SSLCommerz.',
         ];
     }
 
@@ -122,25 +122,25 @@ class SslcommerzGateway implements PaymentGatewayInterface, PaymentWebhookVerifi
         if (! $storeId || ! $storePassword) {
             return [
                 'success' => false,
-                'status'  => 'failed',
+                'status' => 'failed',
                 'message' => 'SSLCommerz credentials are not configured.',
             ];
         }
 
         try {
-            $response = Http::timeout(20)->get($this->baseUrl() . '/validator/api/merchantTransIDvalidationAPI.php', [
-                'bank_tran_id'  => $transactionId,
+            $response = Http::timeout(20)->get($this->baseUrl().'/validator/api/merchantTransIDvalidationAPI.php', [
+                'bank_tran_id' => $transactionId,
                 'refund_amount' => number_format($amount, 2, '.', ''),
-                'ref_orn'       => 'REFUND-' . strtoupper(substr(hash('sha256', $transactionId . $amount . microtime(true)), 0, 16)),
-                'store_id'      => $storeId,
-                'store_passwd'  => $storePassword,
-                'format'        => 'json',
+                'ref_orn' => 'REFUND-'.strtoupper(substr(hash('sha256', $transactionId.$amount.microtime(true)), 0, 16)),
+                'store_id' => $storeId,
+                'store_passwd' => $storePassword,
+                'format' => 'json',
             ]);
         } catch (\Throwable $e) {
             return [
                 'success' => false,
-                'status'  => 'failed',
-                'message' => 'Could not reach SSLCommerz to refund: ' . $e->getMessage(),
+                'status' => 'failed',
+                'message' => 'Could not reach SSLCommerz to refund: '.$e->getMessage(),
             ];
         }
 
@@ -150,17 +150,17 @@ class SslcommerzGateway implements PaymentGatewayInterface, PaymentWebhookVerifi
         if (! $response->successful() || ! in_array($status, ['success', 'successful', 'completed'], true)) {
             return [
                 'success' => false,
-                'status'  => 'failed',
+                'status' => 'failed',
                 'message' => (string) ($body['errorReason'] ?? $body['APIConnect'] ?? 'SSLCommerz rejected the refund.'),
-                'raw'     => $body,
+                'raw' => $body,
             ];
         }
 
         return [
-            'success'   => true,
-            'status'    => 'succeeded',
+            'success' => true,
+            'status' => 'succeeded',
             'refund_id' => $body['refund_ref_id'] ?? $body['refund_id'] ?? null,
-            'raw'       => $body,
+            'raw' => $body,
         ];
     }
 
@@ -171,7 +171,7 @@ class SslcommerzGateway implements PaymentGatewayInterface, PaymentWebhookVerifi
         if ($data === null) {
             return [
                 'success' => false,
-                'status'  => 'unknown',
+                'status' => 'unknown',
                 'message' => 'SSLCommerz validation failed.',
             ];
         }
@@ -179,10 +179,10 @@ class SslcommerzGateway implements PaymentGatewayInterface, PaymentWebhookVerifi
         $status = strtoupper((string) ($data['status'] ?? ''));
 
         return [
-            'success'        => in_array($status, ['VALID', 'VALIDATED'], true),
-            'status'         => strtolower($status ?: 'unknown'),
+            'success' => in_array($status, ['VALID', 'VALIDATED'], true),
+            'status' => strtolower($status ?: 'unknown'),
             'transaction_id' => $data['bank_tran_id'] ?? $transactionId,
-            'raw'            => $data,
+            'raw' => $data,
         ];
     }
 
@@ -196,7 +196,7 @@ class SslcommerzGateway implements PaymentGatewayInterface, PaymentWebhookVerifi
             ?: hash('sha256', $rawBody);
 
         $payloadStatus = strtoupper((string) ($payload['status'] ?? ''));
-        $eventType = 'payment.' . ($payloadStatus !== '' ? strtolower($payloadStatus) : 'callback');
+        $eventType = 'payment.'.($payloadStatus !== '' ? strtolower($payloadStatus) : 'callback');
         $amount = isset($payload['amount']) ? (float) $payload['amount'] : null;
         $currency = isset($payload['currency']) ? (string) $payload['currency'] : null;
 
@@ -301,16 +301,16 @@ class SslcommerzGateway implements PaymentGatewayInterface, PaymentWebhookVerifi
         }
 
         try {
-            $response = Http::timeout(20)->get($this->baseUrl() . '/validator/api/validationserverAPI.php', [
-                'val_id'       => $valId,
-                'store_id'     => $storeId,
+            $response = Http::timeout(20)->get($this->baseUrl().'/validator/api/validationserverAPI.php', [
+                'val_id' => $valId,
+                'store_id' => $storeId,
                 'store_passwd' => $storePassword,
-                'format'       => 'json',
+                'format' => 'json',
             ]);
         } catch (\Throwable $e) {
             Log::channel('payments')->error('SSLCommerz validation request failed', [
                 'val_id' => $valId,
-                'error'  => $e->getMessage(),
+                'error' => $e->getMessage(),
             ]);
 
             return null;
@@ -367,7 +367,7 @@ class SslcommerzGateway implements PaymentGatewayInterface, PaymentWebhookVerifi
 
         $pairs = [];
         foreach ($data as $key => $value) {
-            $pairs[] = $key . '=' . $value;
+            $pairs[] = $key.'='.$value;
         }
 
         $hashString = implode('&', $pairs);

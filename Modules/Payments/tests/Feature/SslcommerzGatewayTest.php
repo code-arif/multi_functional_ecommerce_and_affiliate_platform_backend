@@ -19,8 +19,8 @@ class SslcommerzGatewayTest extends TestCase
     {
         $result = $this->driver([])->charge([
             'payment_uuid' => 'uuid-1',
-            'amount'       => 945.00,
-            'currency'     => 'BDT',
+            'amount' => 945.00,
+            'currency' => 'BDT',
         ]);
 
         $this->assertFalse($result['success']);
@@ -31,16 +31,16 @@ class SslcommerzGatewayTest extends TestCase
     {
         Http::fake([
             'sandbox.sslcommerz.com/gwprocess/v4/api.php*' => Http::response([
-                'status'         => 'SUCCESS',
+                'status' => 'SUCCESS',
                 'GatewayPageURL' => 'https://sandbox.sslcommerz.com/EasyCheckOut/test-session',
-                'sessionkey'     => 'SESSION-1',
+                'sessionkey' => 'SESSION-1',
             ], 200),
         ]);
 
         $result = $this->driver()->charge([
             'payment_uuid' => 'uuid-1',
-            'amount'       => 945.00,
-            'currency'     => 'BDT',
+            'amount' => 945.00,
+            'currency' => 'BDT',
         ]);
 
         $this->assertTrue($result['success']);
@@ -58,14 +58,14 @@ class SslcommerzGatewayTest extends TestCase
     {
         Http::fake([
             'sandbox.sslcommerz.com/gwprocess/v4/api.php*' => Http::response([
-                'status'       => 'FAILED',
+                'status' => 'FAILED',
                 'failedreason' => 'Store does not exist',
             ], 200),
         ]);
 
         $result = $this->driver()->charge([
             'payment_uuid' => 'uuid-1',
-            'amount'       => 945.00,
+            'amount' => 945.00,
         ]);
 
         $this->assertFalse($result['success']);
@@ -76,7 +76,7 @@ class SslcommerzGatewayTest extends TestCase
     {
         Http::fake([
             'sandbox.sslcommerz.com/validator/api/merchantTransIDvalidationAPI.php*' => Http::response([
-                'status'        => 'SUCCESS',
+                'status' => 'SUCCESS',
                 'refund_ref_id' => 'REF-9001',
             ], 200),
         ]);
@@ -91,7 +91,7 @@ class SslcommerzGatewayTest extends TestCase
     {
         Http::fake([
             'sandbox.sslcommerz.com/validator/api/merchantTransIDvalidationAPI.php*' => Http::response([
-                'status'      => 'FAILED',
+                'status' => 'FAILED',
                 'errorReason' => 'Insufficient balance',
             ], 200),
         ]);
@@ -106,12 +106,12 @@ class SslcommerzGatewayTest extends TestCase
     {
         Http::fake([
             'sandbox.sslcommerz.com/validator/api/validationserverAPI.php*' => Http::response([
-                'status'       => 'VALID',
-                'tran_id'      => 'uuid-1',
-                'val_id'       => 'VAL-1',
+                'status' => 'VALID',
+                'tran_id' => 'uuid-1',
+                'val_id' => 'VAL-1',
                 'bank_tran_id' => 'BANK-1',
-                'amount'       => '945.00',
-                'currency'     => 'BDT',
+                'amount' => '945.00',
+                'currency' => 'BDT',
             ], 200),
         ]);
 
@@ -126,8 +126,8 @@ class SslcommerzGatewayTest extends TestCase
     public function test_webhook_rejects_a_forged_signature(): void
     {
         $result = $this->driver()->verifyWebhook([
-            'tran_id'     => 'uuid-1',
-            'val_id'      => 'VAL-1',
+            'tran_id' => 'uuid-1',
+            'val_id' => 'VAL-1',
             'verify_sign' => 'DEADBEEFDEADBEEFDEADBEEFDEADBEEF',
         ], '');
 
@@ -142,7 +142,7 @@ class SslcommerzGatewayTest extends TestCase
         $gateway = PaymentGateway::where('code', 'sslcommerz')->firstOrFail();
         $gateway->update(['mode' => 'sandbox', 'credentials' => $credentials]);
 
-        $driver = new SslcommerzGateway();
+        $driver = new SslcommerzGateway;
         $driver->configure($gateway->fresh());
 
         return $driver;

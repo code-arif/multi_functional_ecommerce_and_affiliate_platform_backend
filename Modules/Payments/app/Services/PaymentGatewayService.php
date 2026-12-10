@@ -38,25 +38,25 @@ class PaymentGatewayService
                 ->get()
                 ->filter(fn (PaymentGateway $gw) => $this->isSellable($gw))
                 ->map(fn (PaymentGateway $gw) => [
-                    'uuid'                   => $gw->uuid,
-                    'code'                   => $gw->code,
-                    'driver'                 => $gw->driver,
-                    'name'                   => $gw->name,
-                    'category'               => $gw->category,
-                    'description'            => $gw->description,
-                    'instructions'           => $gw->instructions,
-                    'icon'                   => $gw->icon,
-                    'mode'                   => $gw->mode,
-                    'is_default'             => (bool) $gw->is_default,
+                    'uuid' => $gw->uuid,
+                    'code' => $gw->code,
+                    'driver' => $gw->driver,
+                    'name' => $gw->name,
+                    'category' => $gw->category,
+                    'description' => $gw->description,
+                    'instructions' => $gw->instructions,
+                    'icon' => $gw->icon,
+                    'mode' => $gw->mode,
+                    'is_default' => (bool) $gw->is_default,
                     'requires_online_action' => (bool) $gw->requires_online_action,
-                    'fee_type'               => $gw->fee_type,
-                    'fee_amount'             => (float) $gw->fee_amount,
-                    'min_order_amount'       => $gw->min_order_amount !== null ? (float) $gw->min_order_amount : null,
-                    'max_order_amount'       => $gw->max_order_amount !== null ? (float) $gw->max_order_amount : null,
-                    'supported_currencies'   => $gw->supported_currencies ?? [],
-                    'public_config'          => $gw->config ?? [],
-                    'settings'               => $this->extractPublicSettings($gw),
-                    'sort_order'             => (int) $gw->sort_order,
+                    'fee_type' => $gw->fee_type,
+                    'fee_amount' => (float) $gw->fee_amount,
+                    'min_order_amount' => $gw->min_order_amount !== null ? (float) $gw->min_order_amount : null,
+                    'max_order_amount' => $gw->max_order_amount !== null ? (float) $gw->max_order_amount : null,
+                    'supported_currencies' => $gw->supported_currencies ?? [],
+                    'public_config' => $gw->config ?? [],
+                    'settings' => $this->extractPublicSettings($gw),
+                    'sort_order' => (int) $gw->sort_order,
                 ])
                 ->values()
                 ->all();
@@ -75,10 +75,10 @@ class PaymentGatewayService
             if ($eligible && $orderAmount !== null) {
                 if ($gw['min_order_amount'] !== null && $orderAmount < (float) $gw['min_order_amount']) {
                     $eligible = false;
-                    $reason = 'Minimum order ' . number_format((float) $gw['min_order_amount'], 2);
+                    $reason = 'Minimum order '.number_format((float) $gw['min_order_amount'], 2);
                 } elseif ($gw['max_order_amount'] !== null && $orderAmount > (float) $gw['max_order_amount']) {
                     $eligible = false;
-                    $reason = 'Maximum order ' . number_format((float) $gw['max_order_amount'], 2);
+                    $reason = 'Maximum order '.number_format((float) $gw['max_order_amount'], 2);
                 }
             }
 
@@ -188,7 +188,7 @@ class PaymentGatewayService
         return $query
             ->where(function ($q) use ($identifier) {
                 $q->where('uuid', $identifier)
-                  ->orWhere('code', strtolower($identifier));
+                    ->orWhere('code', strtolower($identifier));
             })
             ->firstOrFail();
     }
@@ -234,27 +234,27 @@ class PaymentGatewayService
             }
 
             return PaymentGateway::create([
-                'code'                   => $code,
-                'driver'                 => $data['driver'] ?? 'manual',
-                'name'                   => $data['name'],
-                'category'               => $data['category'] ?? (($data['driver'] ?? 'manual') === 'cod' ? 'cod' : 'manual'),
-                'description'            => $data['description'] ?? null,
-                'instructions'           => $data['instructions'] ?? null,
-                'icon'                   => $data['icon'] ?? 'wallet',
-                'mode'                   => $data['mode'] ?? 'live',
-                'acceptance_tested_at'   => $data['acceptance_tested_at'] ?? null,
-                'is_active'              => (bool) ($data['is_active'] ?? false),
-                'is_default'             => (bool) ($data['is_default'] ?? false),
+                'code' => $code,
+                'driver' => $data['driver'] ?? 'manual',
+                'name' => $data['name'],
+                'category' => $data['category'] ?? (($data['driver'] ?? 'manual') === 'cod' ? 'cod' : 'manual'),
+                'description' => $data['description'] ?? null,
+                'instructions' => $data['instructions'] ?? null,
+                'icon' => $data['icon'] ?? 'wallet',
+                'mode' => $data['mode'] ?? 'live',
+                'acceptance_tested_at' => $data['acceptance_tested_at'] ?? null,
+                'is_active' => (bool) ($data['is_active'] ?? false),
+                'is_default' => (bool) ($data['is_default'] ?? false),
                 'requires_online_action' => (bool) ($data['requires_online_action'] ?? (($data['category'] ?? 'manual') === 'online')),
-                'fee_type'               => $data['fee_type'] ?? 'none',
-                'fee_amount'             => $data['fee_amount'] ?? 0,
-                'min_order_amount'       => $data['min_order_amount'] ?? null,
-                'max_order_amount'       => $data['max_order_amount'] ?? null,
-                'supported_currencies'   => $data['supported_currencies'] ?? ['BDT'],
-                'credentials'            => $data['credentials'] ?? [],
-                'config'                 => $data['config'] ?? [],
-                'settings'               => $data['settings'] ?? [],
-                'sort_order'             => $data['sort_order'] ?? ($maxOrder + 1),
+                'fee_type' => $data['fee_type'] ?? 'none',
+                'fee_amount' => $data['fee_amount'] ?? 0,
+                'min_order_amount' => $data['min_order_amount'] ?? null,
+                'max_order_amount' => $data['max_order_amount'] ?? null,
+                'supported_currencies' => $data['supported_currencies'] ?? ['BDT'],
+                'credentials' => $data['credentials'] ?? [],
+                'config' => $data['config'] ?? [],
+                'settings' => $data['settings'] ?? [],
+                'sort_order' => $data['sort_order'] ?? ($maxOrder + 1),
             ]);
         });
     }
@@ -342,37 +342,37 @@ class PaymentGatewayService
         }
 
         return [
-            'uuid'                   => $gw->uuid,
-            'code'                   => $gw->code,
-            'driver'                 => $gw->driver,
-            'name'                   => $gw->name,
-            'category'               => $gw->category,
-            'description'            => $gw->description,
-            'instructions'           => $gw->instructions,
-            'icon'                   => $gw->icon,
-            'mode'                   => $gw->mode,
-            'acceptance_tested_at'   => $gw->acceptance_tested_at?->toIso8601String(),
-            'acceptance_pending'     => $gw->acceptancePending(),
-            'is_sellable'            => $this->isSellable($gw),
-            'is_active'              => (bool) $gw->is_active,
-            'is_default'             => (bool) $gw->is_default,
+            'uuid' => $gw->uuid,
+            'code' => $gw->code,
+            'driver' => $gw->driver,
+            'name' => $gw->name,
+            'category' => $gw->category,
+            'description' => $gw->description,
+            'instructions' => $gw->instructions,
+            'icon' => $gw->icon,
+            'mode' => $gw->mode,
+            'acceptance_tested_at' => $gw->acceptance_tested_at?->toIso8601String(),
+            'acceptance_pending' => $gw->acceptancePending(),
+            'is_sellable' => $this->isSellable($gw),
+            'is_active' => (bool) $gw->is_active,
+            'is_default' => (bool) $gw->is_default,
             'requires_online_action' => (bool) $gw->requires_online_action,
-            'fee_type'               => $gw->fee_type,
-            'fee_amount'             => (float) $gw->fee_amount,
-            'min_order_amount'       => $gw->min_order_amount !== null ? (float) $gw->min_order_amount : null,
-            'max_order_amount'       => $gw->max_order_amount !== null ? (float) $gw->max_order_amount : null,
-            'supported_currencies'   => $gw->supported_currencies ?? ['BDT'],
-            'credentials'            => $maskedCredentials,
-            'has_credentials'        => ! empty(array_filter($rawCredentials)),
-            'config'                 => $gw->config ?? [],
-            'settings'               => $gw->settings ?? [],
-            'sort_order'             => (int) $gw->sort_order,
-            'schema'                 => $schema,
-            'webhook_url'            => $gw->requires_online_action
+            'fee_type' => $gw->fee_type,
+            'fee_amount' => (float) $gw->fee_amount,
+            'min_order_amount' => $gw->min_order_amount !== null ? (float) $gw->min_order_amount : null,
+            'max_order_amount' => $gw->max_order_amount !== null ? (float) $gw->max_order_amount : null,
+            'supported_currencies' => $gw->supported_currencies ?? ['BDT'],
+            'credentials' => $maskedCredentials,
+            'has_credentials' => ! empty(array_filter($rawCredentials)),
+            'config' => $gw->config ?? [],
+            'settings' => $gw->settings ?? [],
+            'sort_order' => (int) $gw->sort_order,
+            'schema' => $schema,
+            'webhook_url' => $gw->requires_online_action
                 ? url("/api/v1/payments/webhook/{$gw->code}")
                 : null,
-            'deleted_at'             => $gw->deleted_at,
-            'updated_at'             => $gw->updated_at,
+            'deleted_at' => $gw->deleted_at,
+            'updated_at' => $gw->updated_at,
         ];
     }
 

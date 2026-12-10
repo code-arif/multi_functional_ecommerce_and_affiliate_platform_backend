@@ -12,12 +12,17 @@ class PaymentWebhookEvent extends Model
 {
     use HasUuid;
 
-    public const STATUS_RECEIVED  = 'received';
+    public const STATUS_RECEIVED = 'received';
+
     public const STATUS_PROCESSED = 'processed';
-    public const STATUS_IGNORED   = 'ignored';
+
+    public const STATUS_IGNORED = 'ignored';
+
     public const STATUS_DUPLICATE = 'duplicate';
-    public const STATUS_DISPUTED  = 'disputed';
-    public const STATUS_FAILED    = 'failed';
+
+    public const STATUS_DISPUTED = 'disputed';
+
+    public const STATUS_FAILED = 'failed';
 
     protected $fillable = [
         'provider',
@@ -34,8 +39,8 @@ class PaymentWebhookEvent extends Model
 
     protected $casts = [
         'signature_valid' => 'boolean',
-        'payload'         => 'array',
-        'processed_at'    => 'datetime',
+        'payload' => 'array',
+        'processed_at' => 'datetime',
     ];
 
     protected $hidden = [

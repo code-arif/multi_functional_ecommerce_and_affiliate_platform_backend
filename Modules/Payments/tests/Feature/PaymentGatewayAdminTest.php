@@ -54,13 +54,13 @@ class PaymentGatewayAdminTest extends TestCase
             ->putJson("/api/v1/admin/payments/gateways/{$stripe['uuid']}", [
                 // Going live now requires an acceptance record in the same request;
                 // this test is about credential masking, not the gate itself.
-                'mode'                   => 'live',
+                'mode' => 'live',
                 'mark_acceptance_tested' => true,
-                'fee_type'    => 'fixed',
-                'fee_amount'  => 15,
+                'fee_type' => 'fixed',
+                'fee_amount' => 15,
                 'credentials' => [
                     'publishable_key' => 'pk_test_123',
-                    'secret_key'      => 'sk_test_supersecret',
+                    'secret_key' => 'sk_test_supersecret',
                 ],
             ]);
 
@@ -73,7 +73,7 @@ class PaymentGatewayAdminTest extends TestCase
             ->putJson("/api/v1/admin/payments/gateways/{$stripe['uuid']}", [
                 'credentials' => [
                     'publishable_key' => 'pk_test_123',
-                    'secret_key'      => '********',
+                    'secret_key' => '********',
                 ],
             ]);
         $preserveRes->assertOk();
@@ -88,10 +88,10 @@ class PaymentGatewayAdminTest extends TestCase
         // Create and delete custom manual gateway, while protecting core COD from deletion
         $createRes = $this->actingAs($this->admin, 'sanctum')
             ->postJson('/api/v1/admin/payments/gateways', [
-                'code'     => 'rocket_manual',
-                'name'     => 'Rocket Manual Transfer',
+                'code' => 'rocket_manual',
+                'name' => 'Rocket Manual Transfer',
                 'category' => 'manual',
-                'driver'   => 'manual',
+                'driver' => 'manual',
             ]);
         $createRes->assertCreated();
         $customUuid = $createRes->json('data.uuid');

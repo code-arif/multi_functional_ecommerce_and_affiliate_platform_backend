@@ -2,21 +2,21 @@
 
 namespace Modules\Payments\Tests\Feature;
 
-use Tests\TestCase;
 use App\Models\User;
-use Modules\Orders\Models\Order;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Modules\Orders\Models\Order;
 use Modules\Payments\Models\Payment;
 use Modules\Payments\Models\PaymentGateway;
-use Modules\Payments\Models\Transaction;
 use Modules\Payments\Models\Refund;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
 
 class PaymentApiTest extends TestCase
 {
     use RefreshDatabase;
 
     private User $user;
+
     private Order $order;
 
     protected function setUp(): void
@@ -24,19 +24,19 @@ class PaymentApiTest extends TestCase
         parent::setUp();
 
         $this->user = User::factory()->create([
-            'name'   => 'Payment User',
-            'email'  => 'payment@example.com',
+            'name' => 'Payment User',
+            'email' => 'payment@example.com',
             'status' => 'active',
         ]);
 
         $this->order = Order::create([
-            'user_id'       => $this->user->id,
-            'order_number'  => 'ORD-PAY-TEST',
-            'subtotal'      => 200.00,
-            'total'         => 200.00,
+            'user_id' => $this->user->id,
+            'order_number' => 'ORD-PAY-TEST',
+            'subtotal' => 200.00,
+            'total' => 200.00,
             'payment_method' => 'cod',
             'payment_status' => 'pending',
-            'status'        => 'pending',
+            'status' => 'pending',
             'tracking_token' => 'tok-pay-test',
         ]);
     }
@@ -46,7 +46,7 @@ class PaymentApiTest extends TestCase
     {
         $response = $this->actingAs($this->user, 'sanctum')
             ->postJson('/api/v1/payments/process', [
-                'order_uuid'     => $this->order->uuid,
+                'order_uuid' => $this->order->uuid,
                 'payment_method' => 'cod',
             ]);
 
@@ -59,14 +59,14 @@ class PaymentApiTest extends TestCase
     {
         $this->actingAs($this->user, 'sanctum')
             ->postJson('/api/v1/payments/process', [
-                'order_uuid'     => $this->order->uuid,
+                'order_uuid' => $this->order->uuid,
                 'payment_method' => 'cod',
             ]);
 
         $this->assertDatabaseHas('transactions', [
             'order_id' => $this->order->id,
-            'type'     => 'payment',
-            'amount'   => 200.00,
+            'type' => 'payment',
+            'amount' => 200.00,
         ]);
     }
 
@@ -74,13 +74,13 @@ class PaymentApiTest extends TestCase
     public function user_can_view_order_payment(): void
     {
         Payment::create([
-            'order_uuid'     => $this->order->uuid,
+            'order_uuid' => $this->order->uuid,
             'payment_method' => 'cod',
             'payment_status' => 'pending',
-            'gateway'        => 'cod',
-            'status'         => 'pending',
-            'amount'         => 200.00,
-            'currency'       => 'BDT',
+            'gateway' => 'cod',
+            'status' => 'pending',
+            'amount' => 200.00,
+            'currency' => 'BDT',
         ]);
 
         $response = $this->actingAs($this->user, 'sanctum')
@@ -96,7 +96,7 @@ class PaymentApiTest extends TestCase
 
         $response = $this->actingAs($this->user, 'sanctum')
             ->postJson('/api/v1/payments/process', [
-                'order_uuid'     => $this->order->uuid,
+                'order_uuid' => $this->order->uuid,
                 'payment_method' => 'cod',
             ]);
 
@@ -108,10 +108,10 @@ class PaymentApiTest extends TestCase
     {
         $response = $this->actingAs($this->user, 'sanctum')
             ->postJson('/api/v1/payments/methods', [
-                'gateway'          => 'stripe',
+                'gateway' => 'stripe',
                 'gateway_method_id' => 'pm_test_123',
-                'type'             => 'card',
-                'label'            => 'Visa ending in 4242',
+                'type' => 'card',
+                'label' => 'Visa ending in 4242',
             ]);
 
         $response->assertCreated();
@@ -121,15 +121,15 @@ class PaymentApiTest extends TestCase
     public function refund_creates_transaction(): void
     {
         $payment = Payment::create([
-            'order_uuid'     => $this->order->uuid,
+            'order_uuid' => $this->order->uuid,
             'payment_method' => 'stripe',
             'payment_status' => 'paid',
-            'gateway'        => 'stripe',
-            'status'         => 'completed',
+            'gateway' => 'stripe',
+            'status' => 'completed',
             'transaction_id' => 'ch_test_123',
-            'amount'         => 200.00,
-            'currency'       => 'BDT',
-            'paid_at'        => now(),
+            'amount' => 200.00,
+            'currency' => 'BDT',
+            'paid_at' => now(),
         ]);
 
         $this->order->update(['payment_status' => 'paid']);
@@ -153,21 +153,21 @@ class PaymentApiTest extends TestCase
     {
         PaymentGateway::seedDefaults();
         PaymentGateway::where('code', 'sslcommerz')->firstOrFail()->update([
-            'is_active'   => true,
-            'mode'        => 'sandbox',
+            'is_active' => true,
+            'mode' => 'sandbox',
             'credentials' => ['store_id' => 'testbox', 'store_password' => 'qwerty'],
         ]);
 
         Http::fake([
             'sandbox.sslcommerz.com/gwprocess/v4/api.php*' => Http::response([
-                'status'         => 'SUCCESS',
+                'status' => 'SUCCESS',
                 'GatewayPageURL' => 'https://sandbox.sslcommerz.com/EasyCheckOut/qa-session',
             ], 200),
         ]);
 
         $response = $this->actingAs($this->user, 'sanctum')
             ->postJson('/api/v1/payments/process', [
-                'order_uuid'     => $this->order->uuid,
+                'order_uuid' => $this->order->uuid,
                 'payment_method' => 'sslcommerz',
             ]);
 
@@ -180,7 +180,7 @@ class PaymentApiTest extends TestCase
     public function unauthenticated_user_cannot_process_payment(): void
     {
         $response = $this->postJson('/api/v1/payments/process', [
-            'order_uuid'     => $this->order->uuid,
+            'order_uuid' => $this->order->uuid,
             'payment_method' => 'cod',
         ]);
 

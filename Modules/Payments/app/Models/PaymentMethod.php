@@ -10,6 +10,7 @@ use Modules\Core\Traits\HasUuid;
 class PaymentMethod extends Model
 {
     use HasUuid;
+
     protected $table = 'payment_methods';
 
     protected $fillable = [
@@ -23,7 +24,7 @@ class PaymentMethod extends Model
     ];
 
     protected $casts = [
-        'details'    => 'array',
+        'details' => 'array',
         'is_default' => 'boolean',
     ];
 

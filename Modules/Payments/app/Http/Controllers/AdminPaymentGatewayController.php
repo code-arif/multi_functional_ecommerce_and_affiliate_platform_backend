@@ -37,27 +37,27 @@ class AdminPaymentGatewayController
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'code'                   => 'required|string|max:50|alpha_dash|unique:payment_gateways,code',
-            'driver'                 => 'nullable|string|in:cod,stripe,sslcommerz,bkash,nagad,manual',
-            'name'                   => 'required|string|max:120',
-            'category'               => 'nullable|string|in:cod,online,manual',
-            'description'            => 'nullable|string|max:500',
-            'instructions'           => 'nullable|string|max:2000',
-            'icon'                   => 'nullable|string|max:50',
-            'mode'                   => 'nullable|string|in:sandbox,live',
-            'is_active'              => 'boolean',
-            'is_default'             => 'boolean',
+            'code' => 'required|string|max:50|alpha_dash|unique:payment_gateways,code',
+            'driver' => 'nullable|string|in:cod,stripe,sslcommerz,bkash,nagad,manual',
+            'name' => 'required|string|max:120',
+            'category' => 'nullable|string|in:cod,online,manual',
+            'description' => 'nullable|string|max:500',
+            'instructions' => 'nullable|string|max:2000',
+            'icon' => 'nullable|string|max:50',
+            'mode' => 'nullable|string|in:sandbox,live',
+            'is_active' => 'boolean',
+            'is_default' => 'boolean',
             'requires_online_action' => 'boolean',
-            'fee_type'               => 'nullable|string|in:none,fixed,percentage',
-            'fee_amount'             => 'nullable|numeric|min:0',
-            'min_order_amount'       => 'nullable|numeric|min:0',
-            'max_order_amount'       => 'nullable|numeric|min:0',
-            'supported_currencies'   => 'nullable|array',
+            'fee_type' => 'nullable|string|in:none,fixed,percentage',
+            'fee_amount' => 'nullable|numeric|min:0',
+            'min_order_amount' => 'nullable|numeric|min:0',
+            'max_order_amount' => 'nullable|numeric|min:0',
+            'supported_currencies' => 'nullable|array',
             'supported_currencies.*' => 'string|max:10',
-            'credentials'            => 'nullable|array',
-            'config'                 => 'nullable|array',
-            'settings'               => 'nullable|array',
-            'acceptance_tested_at'   => 'nullable|date',
+            'credentials' => 'nullable|array',
+            'config' => 'nullable|array',
+            'settings' => 'nullable|array',
+            'acceptance_tested_at' => 'nullable|date',
             'mark_acceptance_tested' => 'sometimes|boolean',
         ]);
 
@@ -91,25 +91,25 @@ class AdminPaymentGatewayController
         $record = $this->gatewayService->findByIdentifierOrFail($gateway);
 
         $validated = $request->validate([
-            'name'                   => 'sometimes|required|string|max:120',
-            'description'            => 'nullable|string|max:500',
-            'instructions'           => 'nullable|string|max:2000',
-            'icon'                   => 'nullable|string|max:50',
-            'mode'                   => 'sometimes|string|in:sandbox,live',
-            'acceptance_tested_at'   => 'nullable|date',
+            'name' => 'sometimes|required|string|max:120',
+            'description' => 'nullable|string|max:500',
+            'instructions' => 'nullable|string|max:2000',
+            'icon' => 'nullable|string|max:50',
+            'mode' => 'sometimes|string|in:sandbox,live',
+            'acceptance_tested_at' => 'nullable|date',
             'mark_acceptance_tested' => 'sometimes|boolean',
-            'is_active'              => 'sometimes|boolean',
-            'is_default'             => 'sometimes|boolean',
-            'fee_type'               => 'sometimes|string|in:none,fixed,percentage',
-            'fee_amount'             => 'nullable|numeric|min:0',
-            'min_order_amount'       => 'nullable|numeric|min:0',
-            'max_order_amount'       => 'nullable|numeric|min:0',
-            'supported_currencies'   => 'nullable|array',
+            'is_active' => 'sometimes|boolean',
+            'is_default' => 'sometimes|boolean',
+            'fee_type' => 'sometimes|string|in:none,fixed,percentage',
+            'fee_amount' => 'nullable|numeric|min:0',
+            'min_order_amount' => 'nullable|numeric|min:0',
+            'max_order_amount' => 'nullable|numeric|min:0',
+            'supported_currencies' => 'nullable|array',
             'supported_currencies.*' => 'string|max:10',
-            'credentials'            => 'nullable|array',
-            'config'                 => 'nullable|array',
-            'settings'               => 'nullable|array',
-            'sort_order'             => 'nullable|integer|min:0',
+            'credentials' => 'nullable|array',
+            'config' => 'nullable|array',
+            'settings' => 'nullable|array',
+            'sort_order' => 'nullable|integer|min:0',
         ]);
 
         if (
@@ -219,7 +219,7 @@ class AdminPaymentGatewayController
     public function reorder(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'order'   => 'required|array|min:1',
+            'order' => 'required|array|min:1',
             'order.*' => 'required|string',
         ]);
 
@@ -245,7 +245,7 @@ class AdminPaymentGatewayController
         if ($search = trim((string) $request->query('search', ''))) {
             $query->where(function ($q) use ($search) {
                 $q->where('transaction_id', 'like', "%{$search}%")
-                  ->orWhereHas('order', fn ($oq) => $oq->where('order_number', 'like', "%{$search}%"));
+                    ->orWhereHas('order', fn ($oq) => $oq->where('order_number', 'like', "%{$search}%"));
             });
         }
 

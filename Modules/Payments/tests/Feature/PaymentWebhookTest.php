@@ -19,6 +19,7 @@ class PaymentWebhookTest extends TestCase
     use RefreshDatabase;
 
     private Payment $payment;
+
     private Order $order;
 
     protected function setUp(): void
@@ -29,38 +30,38 @@ class PaymentWebhookTest extends TestCase
         // Model update (not a query-builder update) so the encrypted:array cast
         // actually encrypts the credentials the driver reads back.
         PaymentGateway::where('code', 'sslcommerz')->firstOrFail()->update([
-            'is_active'   => true,
-            'mode'        => 'sandbox',
+            'is_active' => true,
+            'mode' => 'sandbox',
             'credentials' => ['store_id' => 'testbox', 'store_password' => 'qwerty'],
         ]);
 
         $this->order = Order::create([
-            'order_number'   => 'ORD-WH-1001',
-            'subtotal'       => 900.00,
-            'tax_amount'     => 45.00,
+            'order_number' => 'ORD-WH-1001',
+            'subtotal' => 900.00,
+            'tax_amount' => 45.00,
             'shipping_charge' => 0,
-            'total_amount'   => 945.00,
-            'status'         => 'pending',
+            'total_amount' => 945.00,
+            'status' => 'pending',
             'payment_method' => 'sslcommerz',
             'payment_status' => 'pending',
             'tracking_token' => 'tok-wh-1001',
-            'shipping_name'          => 'Tariq Buyer',
-            'shipping_phone'         => '01911000003',
+            'shipping_name' => 'Tariq Buyer',
+            'shipping_phone' => '01911000003',
             'shipping_address_line1' => 'House 5, Gulshan',
-            'shipping_city'          => 'Dhaka',
-            'shipping_country'       => 'Bangladesh',
+            'shipping_city' => 'Dhaka',
+            'shipping_country' => 'Bangladesh',
         ]);
 
         $this->payment = Payment::create([
-            'order_id'         => $this->order->id,
-            'payment_method'   => 'sslcommerz',
-            'payment_status'   => 'pending',
-            'gateway'          => 'sslcommerz',
-            'status'           => 'pending',
-            'amount'           => 945.00,
-            'fee'              => 0,
-            'net'              => 945.00,
-            'currency'         => 'BDT',
+            'order_id' => $this->order->id,
+            'payment_method' => 'sslcommerz',
+            'payment_status' => 'pending',
+            'gateway' => 'sslcommerz',
+            'status' => 'pending',
+            'amount' => 945.00,
+            'fee' => 0,
+            'net' => 945.00,
+            'currency' => 'BDT',
             'gateway_response' => ['redirect_url' => 'https://sandbox.sslcommerz.com/EasyCheckOut/test'],
         ]);
     }
@@ -94,9 +95,9 @@ class PaymentWebhookTest extends TestCase
         $this->assertNotNull($event->processed_at);
 
         $this->assertDatabaseHas('transactions', [
-            'payment_id'     => $this->payment->id,
-            'type'           => 'payment',
-            'status'         => 'completed',
+            'payment_id' => $this->payment->id,
+            'type' => 'payment',
+            'status' => 'completed',
             'transaction_id' => 'BANK-1001',
         ]);
     }
@@ -153,7 +154,7 @@ class PaymentWebhookTest extends TestCase
 
         $this->postJson('/api/v1/payments/webhook/sslcommerz', $this->paidPayload([
             'tran_id' => 'ghost-payment-uuid',
-            'val_id'  => 'VAL-GHOST',
+            'val_id' => 'VAL-GHOST',
         ]))->assertOk()
             ->assertJsonPath('data.status', 'failed');
 
@@ -185,7 +186,7 @@ class PaymentWebhookTest extends TestCase
     {
         $this->post('/api/v1/payments/return/cancel', [
             'tran_id' => $this->payment->uuid,
-            'status'  => 'CANCELLED',
+            'status' => 'CANCELLED',
         ])->assertRedirectContains('/checkout/return?status=cancel');
 
         $this->assertSame('pending', $this->payment->fresh()->payment_status);
@@ -197,12 +198,12 @@ class PaymentWebhookTest extends TestCase
         $this->fakeValidation();
 
         $payload = $this->paidPayload([
-            'store_id'      => 'testbox',
-            'card_type'     => 'VISA-Dutch Bangla',
-            'bank_tran_id'  => 'BANK-1001',
-            'tran_date'     => '2026-12-05 10:06:11',
-            'risk_level'    => '0',
-            'card_no'       => '411111XXXXXX1111',
+            'store_id' => 'testbox',
+            'card_type' => 'VISA-Dutch Bangla',
+            'bank_tran_id' => 'BANK-1001',
+            'tran_date' => '2026-12-05 10:06:11',
+            'risk_level' => '0',
+            'card_no' => '411111XXXXXX1111',
             'currency_type' => 'BDT',
         ]);
 
@@ -240,7 +241,7 @@ class PaymentWebhookTest extends TestCase
         ksort($data);
 
         return strtoupper(md5(implode('&', array_map(
-            fn ($key) => $key . '=' . $data[$key],
+            fn ($key) => $key.'='.$data[$key],
             array_keys($data),
         ))));
     }
@@ -249,12 +250,12 @@ class PaymentWebhookTest extends TestCase
     {
         Http::fake([
             'sandbox.sslcommerz.com/validator/api/validationserverAPI.php*' => Http::response(array_merge([
-                'status'        => 'VALID',
-                'tran_id'       => $this->payment->uuid,
-                'val_id'        => 'VAL-1001',
-                'bank_tran_id'  => 'BANK-1001',
-                'amount'        => '945.00',
-                'currency'      => 'BDT',
+                'status' => 'VALID',
+                'tran_id' => $this->payment->uuid,
+                'val_id' => 'VAL-1001',
+                'bank_tran_id' => 'BANK-1001',
+                'amount' => '945.00',
+                'currency' => 'BDT',
             ], $overrides), 200),
         ]);
     }
@@ -262,10 +263,10 @@ class PaymentWebhookTest extends TestCase
     private function paidPayload(array $overrides = []): array
     {
         return array_merge([
-            'tran_id'  => $this->payment->uuid,
-            'val_id'   => 'VAL-1001',
-            'status'   => 'VALID',
-            'amount'   => '945.00',
+            'tran_id' => $this->payment->uuid,
+            'val_id' => 'VAL-1001',
+            'status' => 'VALID',
+            'amount' => '945.00',
             'currency' => 'BDT',
         ], $overrides);
     }

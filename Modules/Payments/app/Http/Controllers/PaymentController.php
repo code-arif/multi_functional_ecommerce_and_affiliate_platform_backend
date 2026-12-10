@@ -2,13 +2,14 @@
 
 namespace Modules\Payments\Http\Controllers;
 
-use Modules\Payments\Services\PaymentGatewayService;
-use Modules\Payments\Services\PaymentService;
-use Modules\Payments\Http\Resources\PaymentResource;
-use Modules\Payments\Http\Resources\TransactionResource;
-use Modules\Core\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Modules\Core\Traits\ApiResponse;
+use Modules\Orders\Models\Order;
+use Modules\Payments\Http\Resources\PaymentResource;
+use Modules\Payments\Models\PaymentMethod;
+use Modules\Payments\Services\PaymentGatewayService;
+use Modules\Payments\Services\PaymentService;
 
 class PaymentController
 {
@@ -40,12 +41,12 @@ class PaymentController
     public function process(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'order_uuid'     => 'required|exists:orders,uuid',
+            'order_uuid' => 'required|exists:orders,uuid',
             'payment_method' => 'required|string|max:50',
-            'token'          => 'nullable|string',
+            'token' => 'nullable|string',
         ]);
 
-        $order = \Modules\Orders\Models\Order::where('uuid', $validated['order_uuid'])
+        $order = Order::where('uuid', $validated['order_uuid'])
             ->where('user_id', $request->user()->id)
             ->firstOrFail();
 
@@ -68,13 +69,13 @@ class PaymentController
      */
     public function show(string $orderNumber, Request $request): JsonResponse
     {
-        $order = \Modules\Orders\Models\Order::where('order_number', $orderNumber)
+        $order = Order::where('order_number', $orderNumber)
             ->where('user_id', $request->user()->id)
             ->firstOrFail();
 
         $payment = $this->paymentService->getOrderPayments($order);
 
-        if (!$payment) {
+        if (! $payment) {
             return $this->successResponse(null, 'No payment found for this order.');
         }
 
@@ -88,6 +89,7 @@ class PaymentController
     public function methods(Request $request): JsonResponse
     {
         $methods = $this->paymentService->getUserPaymentMethods($request->user());
+
         return $this->successResponse($methods);
     }
 
@@ -98,12 +100,12 @@ class PaymentController
     public function storeMethod(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'gateway'          => 'required|string|max:50',
+            'gateway' => 'required|string|max:50',
             'gateway_method_id' => 'required|string|max:100',
-            'type'             => 'nullable|string|max:50',
-            'label'            => 'nullable|string|max:100',
-            'details'          => 'nullable|array',
-            'is_default'       => 'boolean',
+            'type' => 'nullable|string|max:50',
+            'label' => 'nullable|string|max:100',
+            'details' => 'nullable|array',
+            'is_default' => 'boolean',
         ]);
 
         $method = $this->paymentService->storePaymentMethod($request->user(), $validated);
@@ -117,7 +119,7 @@ class PaymentController
      */
     public function destroyMethod(string $method, Request $request): JsonResponse
     {
-        $methodModel = \Modules\Payments\Models\PaymentMethod::findByUuidOrFail($method);
+        $methodModel = PaymentMethod::findByUuidOrFail($method);
         $this->paymentService->deletePaymentMethod($methodModel, $request->user());
 
         return $this->noContentResponse('Payment method removed.');

@@ -9,10 +9,10 @@ class CodGateway implements PaymentGatewayInterface
     public function charge(array $data): array
     {
         return [
-            'success'       => true,
-            'transaction_id' => 'COD-' . strtoupper(Str::random(16)),
-            'status'        => 'pending',
-            'message'       => 'Cash on delivery order placed.',
+            'success' => true,
+            'transaction_id' => 'COD-'.strtoupper(Str::random(16)),
+            'status' => 'pending',
+            'message' => 'Cash on delivery order placed.',
         ];
     }
 
@@ -27,8 +27,8 @@ class CodGateway implements PaymentGatewayInterface
     public function verify(string $transactionId): array
     {
         return [
-            'success'       => true,
-            'status'        => 'pending',
+            'success' => true,
+            'status' => 'pending',
             'transaction_id' => $transactionId,
         ];
     }

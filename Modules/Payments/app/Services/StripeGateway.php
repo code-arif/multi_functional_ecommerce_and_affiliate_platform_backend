@@ -2,12 +2,12 @@
 
 namespace Modules\Payments\Services;
 
-use Stripe\Stripe;
-use Stripe\Charge;
-use Stripe\Refund;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Log;
 use Modules\Payments\Models\PaymentGateway;
+use Stripe\Charge;
+use Stripe\Refund;
+use Stripe\Stripe;
 use Throwable;
 
 /**
@@ -19,7 +19,7 @@ use Throwable;
  *  - A callback only changes money state when its `Stripe-Signature` verifies
  *    against the endpoint secret; nothing in the payload is trusted before that.
  */
-class StripeGateway implements PaymentGatewayInterface, ConfigurableGatewayInterface, PaymentWebhookVerifier
+class StripeGateway implements ConfigurableGatewayInterface, PaymentGatewayInterface, PaymentWebhookVerifier
 {
     private ?PaymentGateway $gateway = null;
 
@@ -54,44 +54,44 @@ class StripeGateway implements PaymentGatewayInterface, ConfigurableGatewayInter
         if (! $source) {
             return [
                 'success' => false,
-                'status'  => 'failed',
+                'status' => 'failed',
                 'message' => 'A card or payment method is required to charge with Stripe.',
             ];
         }
 
         try {
             $charge = Charge::create([
-                'amount'   => (int) round(((float) ($data['amount'] ?? 0)) * 100),
+                'amount' => (int) round(((float) ($data['amount'] ?? 0)) * 100),
                 'currency' => strtolower((string) ($data['currency'] ?? 'usd')),
-                'source'   => $source,
-                'description' => 'Order #' . ($data['order_number'] ?? $data['order_id'] ?? ''),
+                'source' => $source,
+                'description' => 'Order #'.($data['order_number'] ?? $data['order_id'] ?? ''),
                 'metadata' => array_filter([
-                    'order_id'     => $data['order_id'] ?? null,
-                    'order_uuid'   => $data['order_uuid'] ?? null,
+                    'order_id' => $data['order_id'] ?? null,
+                    'order_uuid' => $data['order_uuid'] ?? null,
                     'payment_uuid' => $data['payment_uuid'] ?? null,
                 ]),
             ], [
                 // A retried request for the same attempt returns the first charge
                 // instead of taking the money twice.
-                'idempotency_key' => 'charge:' . ($data['payment_uuid'] ?? $data['order_id'] ?? $source),
+                'idempotency_key' => 'charge:'.($data['payment_uuid'] ?? $data['order_id'] ?? $source),
             ]);
 
             return [
-                'success'        => true,
+                'success' => true,
                 'transaction_id' => $charge->id,
-                'status'         => $charge->status === 'succeeded' ? 'completed' : 'pending',
-                'charge'         => $charge->toArray(),
-                'message'        => 'Payment processed successfully.',
+                'status' => $charge->status === 'succeeded' ? 'completed' : 'pending',
+                'charge' => $charge->toArray(),
+                'message' => 'Payment processed successfully.',
             ];
         } catch (Throwable $e) {
             Log::channel('payments')->error('Stripe payment failed', [
-                'error'    => $e->getMessage(),
+                'error' => $e->getMessage(),
                 'order_id' => $data['order_id'] ?? null,
             ]);
 
             return [
                 'success' => false,
-                'status'  => 'failed',
+                'status' => 'failed',
                 'message' => 'The card payment could not be completed.',
             ];
         }
@@ -106,20 +106,20 @@ class StripeGateway implements PaymentGatewayInterface, ConfigurableGatewayInter
             ]);
 
             return [
-                'success'   => true,
+                'success' => true,
                 'refund_id' => $refund->id,
-                'status'    => $refund->status,
-                'message'   => 'Refund processed successfully.',
+                'status' => $refund->status,
+                'message' => 'Refund processed successfully.',
             ];
         } catch (Throwable $e) {
             Log::channel('payments')->error('Stripe refund failed', [
                 'transaction_id' => $transactionId,
-                'error'          => $e->getMessage(),
+                'error' => $e->getMessage(),
             ]);
 
             return [
                 'success' => false,
-                'status'  => 'failed',
+                'status' => 'failed',
                 'message' => 'The refund was rejected by Stripe.',
             ];
         }
@@ -131,17 +131,17 @@ class StripeGateway implements PaymentGatewayInterface, ConfigurableGatewayInter
             $charge = Charge::retrieve($transactionId);
 
             return [
-                'success'        => true,
-                'status'         => $charge->status === 'succeeded' ? 'completed' : $charge->status,
+                'success' => true,
+                'status' => $charge->status === 'succeeded' ? 'completed' : $charge->status,
                 'transaction_id' => $charge->id,
-                'amount'         => $charge->amount / 100,
-                'currency'       => $charge->currency,
-                'charge'         => $charge->toArray(),
+                'amount' => $charge->amount / 100,
+                'currency' => $charge->currency,
+                'charge' => $charge->toArray(),
             ];
         } catch (Throwable $e) {
             return [
                 'success' => false,
-                'status'  => 'unknown',
+                'status' => 'unknown',
                 'message' => $e->getMessage(),
             ];
         }
@@ -216,7 +216,7 @@ class StripeGateway implements PaymentGatewayInterface, ConfigurableGatewayInter
             );
         }
 
-        $expected = hash_hmac('sha256', $timestamp . '.' . $rawBody, $secret);
+        $expected = hash_hmac('sha256', $timestamp.'.'.$rawBody, $secret);
 
         $matched = false;
         foreach ($signatures as $signature) {

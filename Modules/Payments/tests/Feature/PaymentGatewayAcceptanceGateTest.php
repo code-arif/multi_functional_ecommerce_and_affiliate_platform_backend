@@ -85,7 +85,7 @@ class PaymentGatewayAcceptanceGateTest extends TestCase
 
         $this->actingAs($this->admin, 'sanctum')
             ->putJson('/api/v1/admin/payments/gateways/stripe', [
-                'mode'                   => 'live',
+                'mode' => 'live',
                 'mark_acceptance_tested' => true,
             ])
             ->assertOk()
@@ -100,10 +100,10 @@ class PaymentGatewayAcceptanceGateTest extends TestCase
     {
         $this->actingAs($this->admin, 'sanctum')
             ->postJson('/api/v1/admin/payments/gateways', [
-                'code'                   => 'stripe_local',
-                'driver'                 => 'stripe',
-                'name'                   => 'Stripe (local)',
-                'mode'                   => 'live',
+                'code' => 'stripe_local',
+                'driver' => 'stripe',
+                'name' => 'Stripe (local)',
+                'mode' => 'live',
                 'requires_online_action' => true,
             ])
             ->assertStatus(422);
@@ -122,7 +122,7 @@ class PaymentGatewayAcceptanceGateTest extends TestCase
 
         $this->actingAs($this->admin, 'sanctum')
             ->putJson('/api/v1/admin/payments/gateways/sslcommerz', [
-                'mode'      => 'live',
+                'mode' => 'live',
                 'is_active' => true,
             ])
             ->assertOk()
@@ -174,8 +174,8 @@ class PaymentGatewayAcceptanceGateTest extends TestCase
     public function test_sign_off_can_be_withdrawn(): void
     {
         $this->gateway('stripe')->update([
-            'is_active'            => true,
-            'mode'                 => 'live',
+            'is_active' => true,
+            'mode' => 'live',
             'acceptance_tested_at' => now()->subDay(),
         ]);
 

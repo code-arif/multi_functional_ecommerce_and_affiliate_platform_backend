@@ -5,10 +5,12 @@ namespace Modules\Payments\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Core\Traits\HasUuid;
+use Modules\Orders\Models\Order;
 
 class Transaction extends Model
 {
     use HasUuid;
+
     protected $fillable = [
         'payment_id',
         'order_id',
@@ -24,9 +26,9 @@ class Transaction extends Model
     ];
 
     protected $casts = [
-        'amount'           => 'decimal:2',
-        'fee'              => 'decimal:2',
-        'net'              => 'decimal:2',
+        'amount' => 'decimal:2',
+        'fee' => 'decimal:2',
+        'net' => 'decimal:2',
         'gateway_response' => 'array',
     ];
 
@@ -37,7 +39,7 @@ class Transaction extends Model
 
     public function order(): BelongsTo
     {
-        return $this->belongsTo(\Modules\Orders\Models\Order::class);
+        return $this->belongsTo(Order::class);
     }
 
     public function scopeOfType($query, string $type)

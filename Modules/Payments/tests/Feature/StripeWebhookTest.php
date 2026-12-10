@@ -4,6 +4,7 @@ namespace Modules\Payments\Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
 use Modules\Orders\Enums\OrderStatus;
 use Modules\Orders\Models\Order;
 use Modules\Payments\Models\Payment;
@@ -35,63 +36,63 @@ class StripeWebhookTest extends TestCase
         PaymentGateway::seedDefaults();
 
         PaymentGateway::where('code', 'stripe')->firstOrFail()->update([
-            'is_active'   => true,
-            'mode'        => 'sandbox',
+            'is_active' => true,
+            'mode' => 'sandbox',
             'credentials' => ['webhook_secret' => self::SECRET, 'secret_key' => 'sk_test_x'],
         ]);
 
         $customer = User::factory()->create(['status' => 'active']);
 
         $order = Order::create([
-            'order_number'     => 'ORD-STRIPE-1',
-            'user_id'          => $customer->id,
-            'subtotal'         => 500.00,
-            'shipping_charge'  => 0,
-            'tax_amount'       => 0,
-            'total_amount'     => 500.00,
-            'status'           => OrderStatus::Pending->value,
-            'payment_method'   => 'stripe',
-            'payment_status'   => 'pending',
-            'tracking_token'   => 'tok-stripe-1',
-            'shipping_name'    => 'Card Buyer',
-            'shipping_phone'   => '01911000666',
+            'order_number' => 'ORD-STRIPE-1',
+            'user_id' => $customer->id,
+            'subtotal' => 500.00,
+            'shipping_charge' => 0,
+            'tax_amount' => 0,
+            'total_amount' => 500.00,
+            'status' => OrderStatus::Pending->value,
+            'payment_method' => 'stripe',
+            'payment_status' => 'pending',
+            'tracking_token' => 'tok-stripe-1',
+            'shipping_name' => 'Card Buyer',
+            'shipping_phone' => '01911000666',
             'shipping_address_line1' => 'House 6, Banani',
-            'shipping_city'    => 'Dhaka',
+            'shipping_city' => 'Dhaka',
             'shipping_country' => 'Bangladesh',
         ]);
 
         $this->payment = Payment::create([
-            'order_id'       => $order->id,
+            'order_id' => $order->id,
             'payment_method' => 'stripe',
-            'gateway'        => 'stripe',
+            'gateway' => 'stripe',
             'payment_status' => 'pending',
-            'status'         => 'pending',
+            'status' => 'pending',
             'transaction_id' => 'pi_test_1',
-            'amount'         => 500.00,
-            'fee'            => 0,
-            'net'            => 500.00,
-            'currency'       => 'BDT',
+            'amount' => 500.00,
+            'fee' => 0,
+            'net' => 500.00,
+            'currency' => 'BDT',
         ]);
     }
 
     private function event(string $type = 'payment_intent.succeeded'): array
     {
         return [
-            'id'   => 'evt_test_' . $type,
+            'id' => 'evt_test_'.$type,
             'type' => $type,
             'data' => [
                 'object' => [
-                    'id'              => 'pi_test_1',
-                    'amount'          => 50000,
+                    'id' => 'pi_test_1',
+                    'amount' => 50000,
                     'amount_received' => 50000,
-                    'currency'        => 'bdt',
-                    'metadata'        => ['payment_uuid' => $this->payment->uuid],
+                    'currency' => 'bdt',
+                    'metadata' => ['payment_uuid' => $this->payment->uuid],
                 ],
             ],
         ];
     }
 
-    private function send(string $body, ?string $signature): \Illuminate\Testing\TestResponse
+    private function send(string $body, ?string $signature): TestResponse
     {
         $server = ['CONTENT_TYPE' => 'application/json'];
 
@@ -105,7 +106,7 @@ class StripeWebhookTest extends TestCase
     private function signedHeader(string $body, ?string $secret = null, ?int $timestamp = null): string
     {
         $timestamp ??= time();
-        $signature = hash_hmac('sha256', $timestamp . '.' . $body, $secret ?? self::SECRET);
+        $signature = hash_hmac('sha256', $timestamp.'.'.$body, $secret ?? self::SECRET);
 
         return "t={$timestamp},v1={$signature}";
     }

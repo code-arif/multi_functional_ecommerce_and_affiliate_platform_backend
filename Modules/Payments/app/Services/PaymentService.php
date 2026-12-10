@@ -2,16 +2,17 @@
 
 namespace Modules\Payments\Services;
 
-use Modules\Payments\Models\Payment;
-use Modules\Payments\Models\PaymentGateway;
-use Modules\Payments\Models\Transaction;
-use Modules\Payments\Models\Refund;
-use Modules\Payments\Models\PaymentMethod;
-use Modules\Orders\Models\Order;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Modules\Orders\Models\Order;
+use Modules\Orders\Services\OrderService;
+use Modules\Payments\Models\Payment;
+use Modules\Payments\Models\PaymentGateway;
+use Modules\Payments\Models\PaymentMethod;
+use Modules\Payments\Models\Refund;
+use Modules\Payments\Models\Transaction;
 
 class PaymentService
 {
@@ -35,8 +36,8 @@ class PaymentService
     public static function driverClasses(): array
     {
         return [
-            'cod'        => CodGateway::class,
-            'stripe'     => StripeGateway::class,
+            'cod' => CodGateway::class,
+            'stripe' => StripeGateway::class,
             'sslcommerz' => SslcommerzGateway::class,
         ];
     }
@@ -52,17 +53,17 @@ class PaymentService
             return $existing;
         }
 
-        $transactionId = strtoupper($gateway->code) . '-' . strtoupper(Str::random(12));
+        $transactionId = strtoupper($gateway->code).'-'.strtoupper(Str::random(12));
         $currency = config('ecommerce.currency', 'BDT');
         $amount = (float) $order->total_amount;
         $net = max(0, round($amount - $gatewayFee, 2));
 
         $gatewayResponse = [
-            'success'        => true,
-            'status'         => 'pending',
-            'driver'         => $gateway->driver,
+            'success' => true,
+            'status' => 'pending',
+            'driver' => $gateway->driver,
             'transaction_id' => $transactionId,
-            'message'        => $gateway->requires_online_action
+            'message' => $gateway->requires_online_action
                 ? "Awaiting online payment confirmation via {$gateway->name}."
                 : ($gateway->code === 'cod'
                     ? 'Cash on delivery order placed.'
@@ -70,31 +71,31 @@ class PaymentService
         ];
 
         $payment = Payment::create([
-            'order_id'         => $order->id,
-            'payment_method'   => $gateway->code,
-            'payment_status'   => 'pending',
-            'transaction_id'   => $transactionId,
-            'gateway'          => $gateway->code,
-            'status'           => 'pending',
-            'amount'           => $amount,
-            'fee'              => $gatewayFee,
-            'net'              => $net,
-            'currency'         => $currency,
+            'order_id' => $order->id,
+            'payment_method' => $gateway->code,
+            'payment_status' => 'pending',
+            'transaction_id' => $transactionId,
+            'gateway' => $gateway->code,
+            'status' => 'pending',
+            'amount' => $amount,
+            'fee' => $gatewayFee,
+            'net' => $net,
+            'currency' => $currency,
             'gateway_response' => $gatewayResponse,
-            'paid_at'          => null,
+            'paid_at' => null,
         ]);
 
         $payment->transactions()->create([
-            'order_id'         => $order->id,
-            'transaction_id'   => $transactionId,
-            'type'             => 'payment',
-            'amount'           => $amount,
-            'fee'              => $gatewayFee,
-            'net'              => $net,
-            'currency'         => $currency,
-            'status'           => 'pending',
+            'order_id' => $order->id,
+            'transaction_id' => $transactionId,
+            'type' => 'payment',
+            'amount' => $amount,
+            'fee' => $gatewayFee,
+            'net' => $net,
+            'currency' => $currency,
+            'status' => 'pending',
             'gateway_response' => $gatewayResponse,
-            'notes'            => "Initialized via checkout ({$gateway->name}).",
+            'notes' => "Initialized via checkout ({$gateway->name}).",
         ]);
 
         return $payment;
@@ -145,13 +146,13 @@ class PaymentService
         $payment->fill([
             'payment_method' => $gatewayConfig->code,
             'payment_status' => 'pending',
-            'gateway'        => $gatewayConfig->code,
-            'status'         => 'pending',
-            'amount'         => $amount,
-            'fee'            => $fee,
-            'net'            => $net,
-            'currency'       => $currency,
-            'expires_at'     => $expiresAt,
+            'gateway' => $gatewayConfig->code,
+            'status' => 'pending',
+            'amount' => $amount,
+            'fee' => $fee,
+            'net' => $net,
+            'currency' => $currency,
+            'expires_at' => $expiresAt,
         ])->save();
 
         $driver = $this->makeGateway($gatewayConfig);
@@ -161,26 +162,26 @@ class PaymentService
         }
 
         $customer = array_merge([
-            'customer_name'     => $order->shipping_name ?: config('ecommerce.store_name', 'Customer'),
-            'customer_email'    => $order->shipping_email ?: config('ecommerce.store_email'),
-            'customer_phone'    => $order->shipping_phone ?: config('ecommerce.store_phone'),
-            'customer_address'  => $order->shipping_address_line1 ?: 'N/A',
-            'customer_city'     => $order->shipping_city ?: 'Dhaka',
+            'customer_name' => $order->shipping_name ?: config('ecommerce.store_name', 'Customer'),
+            'customer_email' => $order->shipping_email ?: config('ecommerce.store_email'),
+            'customer_phone' => $order->shipping_phone ?: config('ecommerce.store_phone'),
+            'customer_address' => $order->shipping_address_line1 ?: 'N/A',
+            'customer_city' => $order->shipping_city ?: 'Dhaka',
             'customer_postcode' => $order->shipping_postal_code ?: '1000',
-            'customer_country'  => $order->shipping_country ?: 'Bangladesh',
-            'product_name'      => 'Order ' . $order->order_number,
-            'item_count'        => (int) $order->items()->sum('quantity'),
-            'order_uuid'        => $order->uuid,
+            'customer_country' => $order->shipping_country ?: 'Bangladesh',
+            'product_name' => 'Order '.$order->order_number,
+            'item_count' => (int) $order->items()->sum('quantity'),
+            'order_uuid' => $order->uuid,
         ], $customer);
 
         try {
             $result = $driver->charge(array_merge($customer, [
-                'amount'        => $amount,
-                'currency'      => $currency,
-                'order_id'      => $order->id,
-                'order_number'  => $order->order_number,
-                'payment_uuid'  => $payment->uuid,
-                'tran_id'       => $payment->uuid,
+                'amount' => $amount,
+                'currency' => $currency,
+                'order_id' => $order->id,
+                'order_number' => $order->order_number,
+                'payment_uuid' => $payment->uuid,
+                'tran_id' => $payment->uuid,
             ]));
         } catch (\Throwable $e) {
             Log::channel('payments')->error('Payment initiation failed', [
@@ -192,18 +193,18 @@ class PaymentService
 
             $result = [
                 'success' => false,
-                'status'  => 'failed',
+                'status' => 'failed',
                 'message' => 'The payment gateway is temporarily unavailable. Please try again.',
             ];
         }
 
         $response = [
-            'success'      => (bool) ($result['success'] ?? false),
-            'status'       => (string) ($result['status'] ?? 'failed'),
-            'driver'       => $gatewayConfig->driver,
+            'success' => (bool) ($result['success'] ?? false),
+            'status' => (string) ($result['status'] ?? 'failed'),
+            'driver' => $gatewayConfig->driver,
             'redirect_url' => $result['redirect_url'] ?? null,
-            'session_key'  => $result['session_key'] ?? null,
-            'message'      => $result['message'] ?? null,
+            'session_key' => $result['session_key'] ?? null,
+            'message' => $result['message'] ?? null,
         ];
 
         $payment->update([
@@ -211,16 +212,16 @@ class PaymentService
         ]);
 
         $transactionData = [
-            'order_id'         => $order->id,
-            'transaction_id'   => $payment->transaction_id,
-            'type'             => 'payment',
-            'amount'           => $amount,
-            'fee'              => $fee,
-            'net'              => $net,
-            'currency'         => $currency,
-            'status'           => 'pending',
+            'order_id' => $order->id,
+            'transaction_id' => $payment->transaction_id,
+            'type' => 'payment',
+            'amount' => $amount,
+            'fee' => $fee,
+            'net' => $net,
+            'currency' => $currency,
+            'status' => 'pending',
             'gateway_response' => $response,
-            'notes'            => "Hosted session via {$gatewayConfig->name}.",
+            'notes' => "Hosted session via {$gatewayConfig->name}.",
         ];
 
         $existingTransaction = $payment->transactions()->where('type', 'payment')->latest('id')->first();
@@ -274,7 +275,7 @@ class PaymentService
         }
 
         $result = $gateway->charge(array_merge($data, [
-            'amount'   => $orderTotal,
+            'amount' => $orderTotal,
             'currency' => config('ecommerce.currency', 'BDT'),
             'order_id' => $order->id,
         ]));
@@ -286,45 +287,45 @@ class PaymentService
             $net = max(0, round($amount - $fee, 2));
 
             $payment = Payment::create([
-                'order_id'         => $order->id,
-                'payment_method'   => $gatewayConfig->code,
-                'payment_status'   => $status === 'completed' ? 'paid' : 'pending',
-                'transaction_id'   => $result['transaction_id'] ?? null,
-                'gateway'          => $gatewayConfig->code,
-                'status'           => $status,
-                'amount'           => $amount,
-                'fee'              => $fee,
-                'net'              => $net,
-                'currency'         => config('ecommerce.currency', 'BDT'),
+                'order_id' => $order->id,
+                'payment_method' => $gatewayConfig->code,
+                'payment_status' => $status === 'completed' ? 'paid' : 'pending',
+                'transaction_id' => $result['transaction_id'] ?? null,
+                'gateway' => $gatewayConfig->code,
+                'status' => $status,
+                'amount' => $amount,
+                'fee' => $fee,
+                'net' => $net,
+                'currency' => config('ecommerce.currency', 'BDT'),
                 'gateway_response' => $result,
-                'paid_at'          => $status === 'completed' ? now() : null,
+                'paid_at' => $status === 'completed' ? now() : null,
             ]);
 
             // Log transaction
             $payment->transactions()->create([
-                'order_id'         => $order->id,
-                'transaction_id'   => $result['transaction_id'] ?? null,
-                'type'             => 'payment',
-                'amount'           => $amount,
-                'fee'              => $fee,
-                'net'              => $net,
-                'currency'         => config('ecommerce.currency', 'BDT'),
-                'status'           => $status,
+                'order_id' => $order->id,
+                'transaction_id' => $result['transaction_id'] ?? null,
+                'type' => 'payment',
+                'amount' => $amount,
+                'fee' => $fee,
+                'net' => $net,
+                'currency' => config('ecommerce.currency', 'BDT'),
+                'status' => $status,
                 'gateway_response' => $result,
             ]);
 
             if ($status === 'completed') {
                 $order->update([
                     'payment_status' => 'paid',
-                    'paid_at'        => now(),
+                    'paid_at' => now(),
                 ]);
             }
 
             Log::info('Payment processed', [
-                'order_id'       => $order->id,
-                'method'         => $method,
+                'order_id' => $order->id,
+                'method' => $method,
                 'transaction_id' => $result['transaction_id'] ?? null,
-                'status'         => $status,
+                'status' => $status,
             ]);
 
             return $payment;
@@ -341,30 +342,30 @@ class PaymentService
 
         return DB::transaction(function () use ($payment, $amount, $reason, $processedBy, $result) {
             $refund = Refund::create([
-                'payment_id'           => $payment->id,
-                'order_id'             => $payment->order_id,
+                'payment_id' => $payment->id,
+                'order_id' => $payment->order_id,
                 'refund_transaction_id' => $result['refund_id'] ?? $result['transaction_id'] ?? null,
-                'amount'               => $amount,
-                'currency'             => $payment->currency,
-                'reason'               => $reason,
-                'status'               => $result['status'] === 'succeeded' ? 'completed' : ($result['success'] ? 'pending' : 'failed'),
-                'processed_by'         => $processedBy?->id,
-                'processed_at'         => $result['status'] === 'succeeded' ? now() : null,
-                'gateway_response'     => $result,
+                'amount' => $amount,
+                'currency' => $payment->currency,
+                'reason' => $reason,
+                'status' => $result['status'] === 'succeeded' ? 'completed' : ($result['success'] ? 'pending' : 'failed'),
+                'processed_by' => $processedBy?->id,
+                'processed_at' => $result['status'] === 'succeeded' ? now() : null,
+                'gateway_response' => $result,
             ]);
 
             // Log refund transaction
             $payment->transactions()->create([
-                'order_id'       => $payment->order_id,
+                'order_id' => $payment->order_id,
                 'transaction_id' => $refund->refund_transaction_id,
-                'type'           => $refund->amount >= $payment->amount ? 'refund' : 'partial_refund',
-                'amount'         => -$amount,
-                'fee'            => $result['fee'] ?? 0,
-                'net'            => -($amount + ($result['fee'] ?? 0)),
-                'currency'       => $payment->currency,
-                'status'         => $refund->status === 'completed' ? 'completed' : 'pending',
+                'type' => $refund->amount >= $payment->amount ? 'refund' : 'partial_refund',
+                'amount' => -$amount,
+                'fee' => $result['fee'] ?? 0,
+                'net' => -($amount + ($result['fee'] ?? 0)),
+                'currency' => $payment->currency,
+                'status' => $refund->status === 'completed' ? 'completed' : 'pending',
                 'gateway_response' => $result,
-                'notes'          => $reason,
+                'notes' => $reason,
             ]);
 
             // Update payment status
@@ -378,9 +379,9 @@ class PaymentService
 
             Log::info('Refund processed', [
                 'payment_id' => $payment->id,
-                'order_id'   => $payment->order_id,
-                'amount'     => $amount,
-                'status'     => $refund->status,
+                'order_id' => $payment->order_id,
+                'amount' => $amount,
+                'status' => $refund->status,
             ]);
 
             return $refund;
@@ -392,8 +393,8 @@ class PaymentService
      */
     /**
      * @param  array{method?: string|null, reference?: string|null}|null  $disbursement
-     *         How the money left for a manual refund (cash, bank, bKash…). A
-     *         completed manual refund without it cannot be tied to a payout.
+     *                                                                                   How the money left for a manual refund (cash, bank, bKash…). A
+     *                                                                                   completed manual refund without it cannot be tied to a payout.
      */
     public function refundForOrder(
         Order $order,
@@ -408,17 +409,17 @@ class PaymentService
 
             if (! $payment) {
                 $payment = Payment::create([
-                    'order_id'       => $order->id,
+                    'order_id' => $order->id,
                     'payment_method' => $order->payment_method ?: 'cod',
                     'payment_status' => $order->payment_status ?: 'paid',
-                    'gateway'        => $order->payment_method ?: 'cod',
-                    'status'         => 'completed',
-                    'transaction_id' => 'ORD-' . strtoupper(Str::random(12)),
-                    'amount'         => (float) $order->total_amount,
-                    'fee'            => 0,
-                    'net'            => (float) $order->total_amount,
-                    'currency'       => config('payments.currency', 'BDT'),
-                    'paid_at'        => $order->paid_at ?? now(),
+                    'gateway' => $order->payment_method ?: 'cod',
+                    'status' => 'completed',
+                    'transaction_id' => 'ORD-'.strtoupper(Str::random(12)),
+                    'amount' => (float) $order->total_amount,
+                    'fee' => 0,
+                    'net' => (float) $order->total_amount,
+                    'currency' => config('payments.currency', 'BDT'),
+                    'paid_at' => $order->paid_at ?? now(),
                 ]);
             }
 
@@ -431,37 +432,37 @@ class PaymentService
                 }
             }
 
-            $refundTxId = 'RFD-' . strtoupper(Str::random(12));
+            $refundTxId = 'RFD-'.strtoupper(Str::random(12));
             $refund = Refund::create([
-                'payment_id'            => $payment->id,
-                'order_id'              => $order->id,
+                'payment_id' => $payment->id,
+                'order_id' => $order->id,
                 'refund_transaction_id' => $refundTxId,
-                'amount'                => $amount,
-                'currency'              => $payment->currency ?: 'BDT',
-                'reason'                => $reason,
-                'status'                => 'completed',
-                'disbursement_method'   => $disbursement['method'] ?? null,
-                'disbursement_reference'=> $disbursement['reference'] ?? null,
-                'processed_by'          => $processedBy?->id,
-                'processed_at'          => now(),
-                'gateway_response'      => [
-                    'channel'         => $resolutionType === 'store_credit' ? 'store_credit' : ($method === 'cod' ? 'cod_manual_refund' : 'manual_refund'),
+                'amount' => $amount,
+                'currency' => $payment->currency ?: 'BDT',
+                'reason' => $reason,
+                'status' => 'completed',
+                'disbursement_method' => $disbursement['method'] ?? null,
+                'disbursement_reference' => $disbursement['reference'] ?? null,
+                'processed_by' => $processedBy?->id,
+                'processed_at' => now(),
+                'gateway_response' => [
+                    'channel' => $resolutionType === 'store_credit' ? 'store_credit' : ($method === 'cod' ? 'cod_manual_refund' : 'manual_refund'),
                     'original_method' => $method,
-                    'disbursement'    => $disbursement,
+                    'disbursement' => $disbursement,
                 ],
             ]);
 
             $payment->transactions()->create([
-                'order_id'         => $order->id,
-                'transaction_id'   => $refundTxId,
-                'type'             => $amount >= (float) $payment->amount ? 'refund' : 'partial_refund',
-                'amount'           => -$amount,
-                'fee'              => 0,
-                'net'              => -$amount,
-                'currency'         => $payment->currency ?: 'BDT',
-                'status'           => 'completed',
+                'order_id' => $order->id,
+                'transaction_id' => $refundTxId,
+                'type' => $amount >= (float) $payment->amount ? 'refund' : 'partial_refund',
+                'amount' => -$amount,
+                'fee' => 0,
+                'net' => -$amount,
+                'currency' => $payment->currency ?: 'BDT',
+                'status' => 'completed',
                 'gateway_response' => $refund->gateway_response,
-                'notes'            => $reason,
+                'notes' => $reason,
             ]);
 
             $totalRefunded = (float) $payment->refunds()->completed()->sum('amount');
@@ -482,6 +483,7 @@ class PaymentService
     public function verifyPayment(string $transactionId, string $method): array
     {
         $gateway = $this->gatewayFor($method);
+
         return $gateway->verify($transactionId);
     }
 
@@ -515,10 +517,10 @@ class PaymentService
                 ]);
 
                 return [
-                    'status'  => 'failed',
+                    'status' => 'failed',
                     'payment' => null,
-                    'order'   => null,
-                    'error'   => 'Unknown payment reference.',
+                    'order' => null,
+                    'error' => 'Unknown payment reference.',
                 ];
             }
 
@@ -526,66 +528,66 @@ class PaymentService
 
             if ($payment->payment_status === 'paid') {
                 return [
-                    'status'  => 'ignored',
+                    'status' => 'ignored',
                     'payment' => $payment,
-                    'order'   => $order,
-                    'error'   => 'Payment is already paid.',
+                    'order' => $order,
+                    'error' => 'Payment is already paid.',
                 ];
             }
 
             if ($this->reservationExpired($payment)) {
                 Log::channel('payments')->warning('Expired payment attempt ignored', [
                     'payment_id' => $payment->id,
-                    'order_id'   => $payment->order_id,
-                    'status'     => $payment->payment_status,
+                    'order_id' => $payment->order_id,
+                    'status' => $payment->payment_status,
                     'expires_at' => $payment->expires_at?->toIso8601String(),
-                    'event_id'   => $result->eventId,
+                    'event_id' => $result->eventId,
                 ]);
 
                 return [
-                    'status'  => 'ignored',
+                    'status' => 'ignored',
                     'payment' => $payment,
-                    'order'   => $order,
-                    'error'   => 'Payment attempt has expired.',
+                    'order' => $order,
+                    'error' => 'Payment attempt has expired.',
                 ];
             }
 
             if ($order && in_array($order->status, ['cancelled', 'refunded'], true)) {
                 return [
-                    'status'  => 'ignored',
+                    'status' => 'ignored',
                     'payment' => $payment,
-                    'order'   => $order,
-                    'error'   => 'Order is no longer payable.',
+                    'order' => $order,
+                    'error' => 'Order is no longer payable.',
                 ];
             }
 
             if ($this->callbackAmountMismatches($payment, $result)) {
                 Log::channel('payments')->error('Payment amount mismatch', [
-                    'payment_id'       => $payment->id,
-                    'order_id'         => $payment->order_id,
-                    'expected_amount'  => (float) $payment->amount,
-                    'provider_amount'  => $result->amount,
-                    'expected_currency'=> $payment->currency,
-                    'provider_currency'=> $result->currency,
-                    'event_id'         => $result->eventId,
+                    'payment_id' => $payment->id,
+                    'order_id' => $payment->order_id,
+                    'expected_amount' => (float) $payment->amount,
+                    'provider_amount' => $result->amount,
+                    'expected_currency' => $payment->currency,
+                    'provider_currency' => $result->currency,
+                    'event_id' => $result->eventId,
                 ]);
 
                 return [
-                    'status'  => 'disputed',
+                    'status' => 'disputed',
                     'payment' => $payment,
-                    'order'   => $order,
-                    'error'   => 'Provider amount or currency does not match the payment.',
+                    'order' => $order,
+                    'error' => 'Provider amount or currency does not match the payment.',
                 ];
             }
 
             return match ($result->outcome) {
-                'paid'               => $this->applyPaidCallback($payment, $order, $result),
-                'failed', 'cancelled'=> $this->applyFailedCallback($payment, $order, $result),
-                default              => [
-                    'status'  => 'ignored',
+                'paid' => $this->applyPaidCallback($payment, $order, $result),
+                'failed', 'cancelled' => $this->applyFailedCallback($payment, $order, $result),
+                default => [
+                    'status' => 'ignored',
                     'payment' => $payment,
-                    'order'   => $order,
-                    'error'   => 'No payment state change for this callback.',
+                    'order' => $order,
+                    'error' => 'No payment state change for this callback.',
                 ],
             };
         }, 3);
@@ -598,52 +600,52 @@ class PaymentService
     {
         $providerTransactionId = $result->transactionId ?: $payment->transaction_id;
         $gatewayResponse = array_merge($payment->gateway_response ?? [], [
-            'provider_status'    => 'paid',
+            'provider_status' => 'paid',
             'provider_reference' => $providerTransactionId,
-            'confirmed_by'       => 'webhook',
+            'confirmed_by' => 'webhook',
             // SSLCommerz needs val_id to refund or re-validate a transaction, so
             // keep it on the payment instead of only in the raw callback row.
-            'val_id'             => $result->raw['val_id'] ?? ($payment->gateway_response['val_id'] ?? null),
-            'bank_tran_id'       => $result->raw['bank_tran_id'] ?? $providerTransactionId,
+            'val_id' => $result->raw['val_id'] ?? ($payment->gateway_response['val_id'] ?? null),
+            'bank_tran_id' => $result->raw['bank_tran_id'] ?? $providerTransactionId,
         ]);
 
         $payment->update([
-            'payment_status'   => 'paid',
-            'status'           => 'completed',
-            'transaction_id'   => $providerTransactionId,
+            'payment_status' => 'paid',
+            'status' => 'completed',
+            'transaction_id' => $providerTransactionId,
             'gateway_response' => $gatewayResponse,
-            'paid_at'          => now(),
+            'paid_at' => now(),
         ]);
 
         $transaction = $payment->transactions()->where('type', 'payment')->latest('id')->first();
         $transactionData = [
-            'transaction_id'   => $providerTransactionId,
-            'status'           => 'completed',
+            'transaction_id' => $providerTransactionId,
+            'status' => 'completed',
             'gateway_response' => $gatewayResponse,
-            'notes'            => 'Confirmed by verified provider webhook.',
+            'notes' => 'Confirmed by verified provider webhook.',
         ];
 
         $transaction
             ? $transaction->update($transactionData)
             : $payment->transactions()->create(array_merge($transactionData, [
                 'order_id' => $payment->order_id,
-                'type'     => 'payment',
-                'amount'   => $payment->amount,
-                'fee'      => $payment->fee,
-                'net'      => $payment->net,
+                'type' => 'payment',
+                'amount' => $payment->amount,
+                'fee' => $payment->fee,
+                'net' => $payment->net,
                 'currency' => $payment->currency,
             ]));
 
         if ($order && $order->payment_status !== 'paid') {
             // Reuse the order service so paid_at, invoice status and the activity
             // log stay consistent with an admin marking the order paid.
-            app(\Modules\Orders\Services\OrderService::class)->markPaid($order);
+            app(OrderService::class)->markPaid($order);
         }
 
         Log::channel('payments')->info('Payment confirmed by webhook', [
             'payment_id' => $payment->id,
-            'order_id'   => $payment->order_id,
-            'event_id'   => $result->eventId,
+            'order_id' => $payment->order_id,
+            'event_id' => $result->eventId,
         ]);
 
         return ['status' => 'processed', 'payment' => $payment->fresh(), 'order' => $order?->fresh()];
@@ -657,13 +659,13 @@ class PaymentService
         $gatewayResponse = array_merge($payment->gateway_response ?? [], [
             'provider_status' => $result->outcome,
             'provider_reference' => $result->transactionId,
-            'message'         => $result->message,
-            'confirmed_by'    => 'webhook',
+            'message' => $result->message,
+            'confirmed_by' => 'webhook',
         ]);
 
         $payment->update([
-            'payment_status'   => 'failed',
-            'status'           => 'failed',
+            'payment_status' => 'failed',
+            'status' => 'failed',
             'gateway_response' => $gatewayResponse,
         ]);
 
@@ -672,9 +674,9 @@ class PaymentService
             ->latest('id')
             ->first()
             ?->update([
-                'status'           => 'failed',
+                'status' => 'failed',
                 'gateway_response' => $gatewayResponse,
-                'notes'            => 'Provider reported a failed/cancelled payment.',
+                'notes' => 'Provider reported a failed/cancelled payment.',
             ]);
 
         if ($order && $order->payment_status === 'pending') {
@@ -683,9 +685,9 @@ class PaymentService
 
         Log::channel('payments')->warning('Payment failed at provider', [
             'payment_id' => $payment->id,
-            'order_id'   => $payment->order_id,
-            'event_id'   => $result->eventId,
-            'message'    => $result->message,
+            'order_id' => $payment->order_id,
+            'event_id' => $result->eventId,
+            'message' => $result->message,
         ]);
 
         return ['status' => 'processed', 'payment' => $payment->fresh(), 'order' => $order?->fresh()];
@@ -716,11 +718,11 @@ class PaymentService
     private function retireExpiredAttempt(Payment $payment): void
     {
         $payment->update([
-            'payment_status'   => 'expired',
-            'status'           => 'expired',
+            'payment_status' => 'expired',
+            'status' => 'expired',
             'gateway_response' => array_merge($payment->gateway_response ?? [], [
                 'provider_status' => 'expired',
-                'expired_at'      => now()->toIso8601String(),
+                'expired_at' => now()->toIso8601String(),
             ]),
         ]);
 
@@ -730,12 +732,12 @@ class PaymentService
             ->first()
             ?->update([
                 'status' => 'failed',
-                'notes'  => 'Reservation expired before the provider confirmed the payment.',
+                'notes' => 'Reservation expired before the provider confirmed the payment.',
             ]);
 
         Log::channel('payments')->info('Expired payment attempt retired', [
             'payment_id' => $payment->id,
-            'order_id'   => $payment->order_id,
+            'order_id' => $payment->order_id,
             'expires_at' => $payment->expires_at?->toIso8601String(),
         ]);
     }
@@ -774,7 +776,7 @@ class PaymentService
 
     public function storePaymentMethod(User $user, array $data): PaymentMethod
     {
-        if (!empty($data['is_default'])) {
+        if (! empty($data['is_default'])) {
             PaymentMethod::where('user_id', $user->id)->update(['is_default' => false]);
         }
 

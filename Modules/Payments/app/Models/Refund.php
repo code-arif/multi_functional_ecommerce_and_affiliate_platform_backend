@@ -6,10 +6,12 @@ use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Core\Traits\HasUuid;
+use Modules\Orders\Models\Order;
 
 class Refund extends Model
 {
     use HasUuid;
+
     protected $fillable = [
         'payment_id',
         'order_id',
@@ -27,10 +29,10 @@ class Refund extends Model
     ];
 
     protected $casts = [
-        'amount'           => 'decimal:2',
-        'fee'              => 'decimal:2',
+        'amount' => 'decimal:2',
+        'fee' => 'decimal:2',
         'gateway_response' => 'array',
-        'processed_at'     => 'datetime',
+        'processed_at' => 'datetime',
     ];
 
     public function payment(): BelongsTo
@@ -40,7 +42,7 @@ class Refund extends Model
 
     public function order(): BelongsTo
     {
-        return $this->belongsTo(\Modules\Orders\Models\Order::class);
+        return $this->belongsTo(Order::class);
     }
 
     public function processor(): BelongsTo
