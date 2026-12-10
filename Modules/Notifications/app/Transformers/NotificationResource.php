@@ -21,16 +21,16 @@ class NotificationResource extends JsonResource
         $actionUrl = $payload['action_url'] ?? $payload['url'] ?? null;
 
         return [
-            'id'          => (string) $this->id,
-            'type'        => $normalizedType,
-            'raw_type'    => $rawType,
-            'title'       => $title,
-            'message'     => $message,
-            'action_url'  => $actionUrl,
-            'data'        => $payload,
-            'is_read'     => $this->read_at !== null,
-            'read_at'     => $this->read_at ? ($this->read_at instanceof \DateTimeInterface ? $this->read_at->toIso8601String() : (string) $this->read_at) : null,
-            'created_at'  => $this->created_at ? ($this->created_at instanceof \DateTimeInterface ? $this->created_at->toIso8601String() : (string) $this->created_at) : now()->toIso8601String(),
+            'id' => (string) $this->id,
+            'type' => $normalizedType,
+            'raw_type' => $rawType,
+            'title' => $title,
+            'message' => $message,
+            'action_url' => $actionUrl,
+            'data' => $payload,
+            'is_read' => $this->read_at !== null,
+            'read_at' => $this->read_at ? ($this->read_at instanceof \DateTimeInterface ? $this->read_at->toIso8601String() : (string) $this->read_at) : null,
+            'created_at' => $this->created_at ? ($this->created_at instanceof \DateTimeInterface ? $this->created_at->toIso8601String() : (string) $this->created_at) : now()->toIso8601String(),
         ];
     }
 
@@ -44,12 +44,24 @@ class NotificationResource extends JsonResource
         }
 
         $lower = strtolower($rawType);
-        if (str_contains($lower, 'order')) return 'order';
-        if (str_contains($lower, 'vendor')) return 'vendor';
-        if (str_contains($lower, 'stock') || str_contains($lower, 'inventory')) return 'inventory';
-        if (str_contains($lower, 'review')) return 'review';
-        if (str_contains($lower, 'affiliate') || str_contains($lower, 'payout')) return 'affiliate';
-        if (str_contains($lower, 'user') || str_contains($lower, 'customer')) return 'user';
+        if (str_contains($lower, 'order')) {
+            return 'order';
+        }
+        if (str_contains($lower, 'vendor')) {
+            return 'vendor';
+        }
+        if (str_contains($lower, 'stock') || str_contains($lower, 'inventory')) {
+            return 'inventory';
+        }
+        if (str_contains($lower, 'review')) {
+            return 'review';
+        }
+        if (str_contains($lower, 'affiliate') || str_contains($lower, 'payout')) {
+            return 'affiliate';
+        }
+        if (str_contains($lower, 'user') || str_contains($lower, 'customer')) {
+            return 'user';
+        }
 
         return 'system';
     }
@@ -60,13 +72,13 @@ class NotificationResource extends JsonResource
     private function resolveTitle(string $type, array $payload): string
     {
         return match ($type) {
-            'order'     => 'Order Update',
-            'vendor'    => 'Vendor Application',
+            'order' => 'Order Update',
+            'vendor' => 'Vendor Application',
             'inventory' => 'Inventory Alert',
-            'user'      => 'Account Notification',
-            'review'    => 'New Product Review',
+            'user' => 'Account Notification',
+            'review' => 'New Product Review',
             'affiliate' => 'Affiliate Notification',
-            default     => 'System Alert',
+            default => 'System Alert',
         };
     }
 }

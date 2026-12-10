@@ -13,9 +13,9 @@ class HttpSmsSender implements SmsSender
         Http::withToken((string) config('services.sms.token'))
             ->timeout(10)
             ->post((string) config('services.sms.url'), [
-                'to'      => $to,
+                'to' => $to,
                 'message' => $message,
-                'sender'  => config('services.sms.sender'),
+                'sender' => config('services.sms.sender'),
             ])
             ->throw();
     }

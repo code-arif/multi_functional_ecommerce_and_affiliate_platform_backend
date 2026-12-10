@@ -2,17 +2,15 @@
 
 namespace Modules\Notifications\Notifications;
 
-use Modules\Product\Models\Product;;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Notification;
+use Modules\Product\Models\Product;
 
 class LowStockNotification extends Notification
 {
     use Queueable;
 
-    public function __construct(public Product $product)
-    {
-    }
+    public function __construct(public Product $product) {}
 
     public function via($notifiable): array
     {

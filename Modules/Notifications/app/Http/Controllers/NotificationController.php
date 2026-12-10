@@ -19,7 +19,7 @@ class NotificationController extends Controller
     public function index(Request $request): JsonResponse
     {
         $user = $request->user();
-        if (!$user) {
+        if (! $user) {
             return response()->json(['message' => 'Unauthenticated.'], 401);
         }
 
@@ -35,7 +35,7 @@ class NotificationController extends Controller
             $type = strtolower($request->type);
             $query->where(function ($q) use ($type) {
                 $q->where('type', 'like', "%{$type}%")
-                  ->orWhere('data->type', $type);
+                    ->orWhere('data->type', $type);
             });
         }
 
@@ -47,14 +47,14 @@ class NotificationController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Notifications retrieved successfully.',
-            'data'    => NotificationResource::collection($paginator->items()),
-            'meta'    => [
+            'data' => NotificationResource::collection($paginator->items()),
+            'meta' => [
                 'current_page' => $paginator->currentPage(),
-                'last_page'    => $paginator->lastPage(),
-                'per_page'     => $paginator->perPage(),
-                'total'        => $paginator->total(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
             ],
-            'unread'  => $unreadCount,
+            'unread' => $unreadCount,
         ]);
     }
 
@@ -65,7 +65,7 @@ class NotificationController extends Controller
     public function markAsRead(string $id, Request $request): JsonResponse
     {
         $user = $request->user();
-        if (!$user) {
+        if (! $user) {
             return response()->json(['message' => 'Unauthenticated.'], 401);
         }
 
@@ -77,7 +77,7 @@ class NotificationController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Marked as read.',
-            'unread'  => $user->unreadNotifications()->count(),
+            'unread' => $user->unreadNotifications()->count(),
         ]);
     }
 
@@ -88,7 +88,7 @@ class NotificationController extends Controller
     public function markAllAsRead(Request $request): JsonResponse
     {
         $user = $request->user();
-        if (!$user) {
+        if (! $user) {
             return response()->json(['message' => 'Unauthenticated.'], 401);
         }
 
@@ -97,7 +97,7 @@ class NotificationController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'All notifications marked as read.',
-            'unread'  => 0,
+            'unread' => 0,
         ]);
     }
 
@@ -108,7 +108,7 @@ class NotificationController extends Controller
     public function destroy(string $id, Request $request): JsonResponse
     {
         $user = $request->user();
-        if (!$user) {
+        if (! $user) {
             return response()->json(['message' => 'Unauthenticated.'], 401);
         }
 
@@ -117,7 +117,7 @@ class NotificationController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Notification deleted successfully.',
-            'unread'  => $user->unreadNotifications()->count(),
+            'unread' => $user->unreadNotifications()->count(),
         ]);
     }
 
@@ -128,7 +128,7 @@ class NotificationController extends Controller
     public function destroyAll(Request $request): JsonResponse
     {
         $user = $request->user();
-        if (!$user) {
+        if (! $user) {
             return response()->json(['message' => 'Unauthenticated.'], 401);
         }
 
@@ -137,7 +137,7 @@ class NotificationController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Read notifications cleared.',
-            'unread'  => $user->unreadNotifications()->count(),
+            'unread' => $user->unreadNotifications()->count(),
         ]);
     }
 }

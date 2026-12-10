@@ -27,16 +27,16 @@ class ProductWishlistedVendorNotification extends Notification implements Should
     public function toArray(object $notifiable): array
     {
         return [
-            'type'          => 'wishlist',
-            'title'         => 'Product Added to Wishlist',
-            'message'       => "{$this->customer->name} added your product \"{$this->product->name}\" to their wishlist.",
-            'action_url'    => "/products/{$this->product->uuid}",
-            'product_id'    => $this->product->id,
-            'product_uuid'  => $this->product->uuid,
-            'product_name'  => $this->product->name,
+            'type' => 'wishlist',
+            'title' => 'Product Added to Wishlist',
+            'message' => "{$this->customer->name} added your product \"{$this->product->name}\" to their wishlist.",
+            'action_url' => "/products/{$this->product->uuid}",
+            'product_id' => $this->product->id,
+            'product_uuid' => $this->product->uuid,
+            'product_name' => $this->product->name,
             'customer_uuid' => $this->customer->uuid,
             'customer_name' => $this->customer->name,
-            'owner_type'    => 'vendor',
+            'owner_type' => 'vendor',
         ];
     }
 }

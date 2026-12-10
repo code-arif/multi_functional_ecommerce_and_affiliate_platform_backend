@@ -1,32 +1,34 @@
 <?php
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\DatabaseNotification;
-use App\Models\User;
+use Illuminate\Support\Str;
+use Tests\TestCase;
 
-uses(Tests\TestCase::class)->use(RefreshDatabase::class);
+uses(TestCase::class)->use(RefreshDatabase::class);
 
 // ─── Helpers ─────────────────────────────────────────────────────
 
-if (!function_exists('makeUser')) {
+if (! function_exists('makeUser')) {
     function makeUser(string $email = 'notif@example.com'): User
     {
-    return User::create([
-        'name'     => 'Notification User',
-        'email'    => $email,
-        'phone'    => '+88017' . mt_rand(10000000, 99999999),
-        'password' => bcrypt('password'),
-        'status'   => 'active',
-    ]);
+        return User::create([
+            'name' => 'Notification User',
+            'email' => $email,
+            'phone' => '+88017'.mt_rand(10000000, 99999999),
+            'password' => bcrypt('password'),
+            'status' => 'active',
+        ]);
     }
 }
 
 function createNotification(User $user, array $data = []): DatabaseNotification
 {
     return $user->notifications()->create(array_merge([
-        'id'      => (string) \Illuminate\Support\Str::uuid(),
-        'type'    => 'App\Notifications\TestNotification',
-        'data'    => ['message' => 'Test notification', 'action_url' => '/orders/1'],
+        'id' => (string) Str::uuid(),
+        'type' => 'App\Notifications\TestNotification',
+        'data' => ['message' => 'Test notification', 'action_url' => '/orders/1'],
         'read_at' => null,
     ], $data));
 }

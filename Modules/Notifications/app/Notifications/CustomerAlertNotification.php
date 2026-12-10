@@ -30,12 +30,12 @@ class CustomerAlertNotification extends Notification implements ShouldQueue
     public function toArray(object $notifiable): array
     {
         return [
-            'type'         => $this->notificationType,
-            'title'        => $this->title,
-            'message'      => $this->message,
-            'action_url'   => $this->actionUrl ?: ($this->product ? "/products/{$this->product->slug}" : null),
-            'context'      => $this->context,
-            'product_id'   => $this->product?->id,
+            'type' => $this->notificationType,
+            'title' => $this->title,
+            'message' => $this->message,
+            'action_url' => $this->actionUrl ?: ($this->product ? "/products/{$this->product->slug}" : null),
+            'context' => $this->context,
+            'product_id' => $this->product?->id,
             'product_uuid' => $this->product?->uuid,
             'product_name' => $this->product?->name,
         ];

@@ -28,8 +28,7 @@ class SendPushJob implements ShouldQueue
         public string $title,
         public string $body,
         public array $data = [],
-    ) {
-    }
+    ) {}
 
     public function handle(PushSender $sender): void
     {
@@ -44,12 +43,12 @@ class SendPushJob implements ShouldQueue
     public function failed(Throwable $e): void
     {
         NotificationFailure::create([
-            'user_id'   => $this->userId,
-            'channel'   => 'push',
+            'user_id' => $this->userId,
+            'channel' => 'push',
             'recipient' => (string) $this->userId,
-            'message'   => $this->title,
-            'error'     => mb_substr($e->getMessage(), 0, 2000),
-            'attempts'  => $this->attempts(),
+            'message' => $this->title,
+            'error' => mb_substr($e->getMessage(), 0, 2000),
+            'attempts' => $this->attempts(),
         ]);
     }
 }

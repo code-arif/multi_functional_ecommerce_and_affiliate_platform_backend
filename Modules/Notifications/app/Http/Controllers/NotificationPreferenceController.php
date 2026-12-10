@@ -22,17 +22,17 @@ class NotificationPreferenceController
     public function update(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'preferences'                 => ['required', 'array'],
-            'preferences.*.category'      => ['required', 'string', 'in:' . implode(',', self::CATEGORIES)],
-            'preferences.*.sms'           => ['sometimes', 'boolean'],
-            'preferences.*.push'          => ['sometimes', 'boolean'],
+            'preferences' => ['required', 'array'],
+            'preferences.*.category' => ['required', 'string', 'in:'.implode(',', self::CATEGORIES)],
+            'preferences.*.sms' => ['sometimes', 'boolean'],
+            'preferences.*.push' => ['sometimes', 'boolean'],
         ]);
 
         foreach ($validated['preferences'] as $row) {
             NotificationPreference::updateOrCreate(
                 ['user_id' => $request->user()->id, 'category' => $row['category']],
                 [
-                    'sms'  => $row['sms'] ?? true,
+                    'sms' => $row['sms'] ?? true,
                     'push' => $row['push'] ?? true,
                 ],
             );
@@ -48,8 +48,8 @@ class NotificationPreferenceController
     {
         return array_map(fn (string $category) => [
             'category' => $category,
-            'sms'      => NotificationPreference::allows($userId, $category, 'sms'),
-            'push'     => NotificationPreference::allows($userId, $category, 'push'),
+            'sms' => NotificationPreference::allows($userId, $category, 'sms'),
+            'push' => NotificationPreference::allows($userId, $category, 'push'),
         ], self::CATEGORIES);
     }
 }

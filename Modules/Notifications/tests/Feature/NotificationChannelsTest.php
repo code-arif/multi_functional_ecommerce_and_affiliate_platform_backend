@@ -4,11 +4,10 @@ namespace Modules\Notifications\Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Queue;
+use Modules\Notifications\Contracts\PushSender;
 use Modules\Notifications\Contracts\SmsSender;
-use Modules\Notifications\Jobs\SendPushJob;
 use Modules\Notifications\Jobs\SendSmsJob;
 use Modules\Notifications\Models\NotificationFailure;
 use Modules\Notifications\Models\NotificationPreference;
@@ -37,48 +36,48 @@ class NotificationChannelsTest extends TestCase
         $this->seed(RBACSeeder::class);
 
         $this->customer = User::create([
-            'name'     => 'SMS Buyer',
-            'email'    => 'sms-buyer@example.com',
-            'phone'    => '+8801711112222',
+            'name' => 'SMS Buyer',
+            'email' => 'sms-buyer@example.com',
+            'phone' => '+8801711112222',
             'password' => Hash::make('password'),
-            'status'   => 'active',
+            'status' => 'active',
         ]);
         $this->customer->assignRole('customer');
 
         $vendorUser = User::create([
-            'name'     => 'SMS Vendor',
-            'email'    => 'sms-vendor@example.com',
-            'phone'    => '+8801711113333',
+            'name' => 'SMS Vendor',
+            'email' => 'sms-vendor@example.com',
+            'phone' => '+8801711113333',
             'password' => Hash::make('password'),
-            'status'   => 'active',
+            'status' => 'active',
         ]);
         $vendorUser->assignRole('vendor');
 
         $vendor = Vendor::create([
-            'user_id'         => $vendorUser->id,
-            'shop_name'       => 'SMS Shop',
-            'slug'            => 'sms-shop',
-            'status'          => 'active',
+            'user_id' => $vendorUser->id,
+            'shop_name' => 'SMS Shop',
+            'slug' => 'sms-shop',
+            'status' => 'active',
             'commission_rate' => 10,
             'commission_type' => 'percentage',
-            'wallet_balance'  => 0,
+            'wallet_balance' => 0,
         ]);
 
         $this->order = Order::create([
-            'user_id'        => $this->customer->id,
-            'vendor_id'      => $vendor->id,
-            'order_number'   => 'ORD-SMS-1',
-            'subtotal'       => 500.00,
+            'user_id' => $this->customer->id,
+            'vendor_id' => $vendor->id,
+            'order_number' => 'ORD-SMS-1',
+            'subtotal' => 500.00,
             'shipping_charge' => 0,
-            'tax_amount'     => 0,
-            'total_amount'   => 500.00,
-            'status'         => 'shipped',
+            'tax_amount' => 0,
+            'total_amount' => 500.00,
+            'status' => 'shipped',
             'payment_status' => 'paid',
             'tracking_token' => 'tok-sms-1',
-            'shipping_name'  => 'SMS Buyer',
+            'shipping_name' => 'SMS Buyer',
             'shipping_phone' => '01911000999',
             'shipping_address_line1' => 'House 1, Dhanmondi',
-            'shipping_city'  => 'Dhaka',
+            'shipping_city' => 'Dhaka',
             'shipping_country' => 'Bangladesh',
         ]);
     }
@@ -89,10 +88,10 @@ class NotificationChannelsTest extends TestCase
         $this->assertTrue(NotificationPreference::allows($this->customer->id, 'orders', 'push'));
 
         NotificationPreference::create([
-            'user_id'  => $this->customer->id,
+            'user_id' => $this->customer->id,
             'category' => 'orders',
-            'sms'      => false,
-            'push'     => true,
+            'sms' => false,
+            'push' => true,
         ]);
 
         $this->assertFalse(NotificationPreference::allows($this->customer->id, 'orders', 'sms'));
@@ -118,15 +117,16 @@ class NotificationChannelsTest extends TestCase
             ->assertJsonPath('data.0.sms', false);
 
         $this->assertDatabaseHas('notification_preferences', [
-            'user_id'  => $this->customer->id,
+            'user_id' => $this->customer->id,
             'category' => 'orders',
-            'sms'      => false,
+            'sms' => false,
         ]);
     }
 
-        public function test_a_shipped_order_sends_only_to_opted_in_channels(): void
+    public function test_a_shipped_order_sends_only_to_opted_in_channels(): void
     {
-        $sms = new class implements SmsSender {
+        $sms = new class implements SmsSender
+        {
             public array $sent = [];
 
             public function send(string $to, string $message): void
@@ -135,7 +135,8 @@ class NotificationChannelsTest extends TestCase
             }
         };
 
-        $push = new class implements \Modules\Notifications\Contracts\PushSender {
+        $push = new class implements PushSender
+        {
             public array $sent = [];
 
             public function send(string $userId, string $title, string $body, array $data = []): void
@@ -162,7 +163,8 @@ class NotificationChannelsTest extends TestCase
 
     public function test_an_exhausted_sms_lands_in_the_dead_letter_queue(): void
     {
-        $this->app->instance(SmsSender::class, new class implements SmsSender {
+        $this->app->instance(SmsSender::class, new class implements SmsSender
+        {
             public function send(string $to, string $message): void
             {
                 throw new RuntimeException('Gateway returned 503');
@@ -187,7 +189,8 @@ class NotificationChannelsTest extends TestCase
 
     public function test_a_successful_sms_is_not_dead_lettered(): void
     {
-        $this->app->instance(SmsSender::class, new class implements SmsSender {
+        $this->app->instance(SmsSender::class, new class implements SmsSender
+        {
             public array $sent = [];
 
             public function send(string $to, string $message): void

@@ -14,6 +14,7 @@ use Modules\Product\Models\Product;
 class AdminNotificationController extends Controller
 {
     use ApiResponse;
+
     public function __construct(
         private readonly NotificationDispatchService $dispatchService
     ) {}
@@ -66,55 +67,55 @@ class AdminNotificationController extends Controller
         $logs = $query->orderByDesc('created_at')->paginate($perPage);
 
         $summary = [
-            'total_dispatches'   => NotificationLog::count(),
-            'outreach_sent'      => NotificationLog::where('context', 'wishlist_outreach')->count(),
-            'in_app_deliveries'  => NotificationLog::where('in_app_sent', true)->count(),
-            'email_deliveries'   => NotificationLog::where('email_sent', true)->count(),
-            'failed_or_partial'  => NotificationLog::whereIn('status', ['failed', 'partial'])->count(),
+            'total_dispatches' => NotificationLog::count(),
+            'outreach_sent' => NotificationLog::where('context', 'wishlist_outreach')->count(),
+            'in_app_deliveries' => NotificationLog::where('in_app_sent', true)->count(),
+            'email_deliveries' => NotificationLog::where('email_sent', true)->count(),
+            'failed_or_partial' => NotificationLog::whereIn('status', ['failed', 'partial'])->count(),
         ];
 
         return response()->json([
             'success' => true,
             'message' => 'Notification dispatches fetched successfully.',
-            'data'    => collect($logs->items())->map(fn (NotificationLog $log) => [
-                'uuid'            => $log->uuid,
-                'context'         => $log->context,
-                'channel'         => $log->channel,
-                'type'            => $log->type,
-                'title'           => $log->title,
-                'message'         => $log->message,
-                'action_url'      => $log->action_url,
+            'data' => collect($logs->items())->map(fn (NotificationLog $log) => [
+                'uuid' => $log->uuid,
+                'context' => $log->context,
+                'channel' => $log->channel,
+                'type' => $log->type,
+                'title' => $log->title,
+                'message' => $log->message,
+                'action_url' => $log->action_url,
                 'recipient_group' => $log->recipient_group,
-                'in_app_sent'     => $log->in_app_sent,
-                'email_sent'      => $log->email_sent,
-                'status'          => $log->status,
-                'error_message'   => $log->error_message,
-                'sent_at'         => $log->sent_at?->toISOString(),
-                'created_at'      => $log->created_at?->toISOString(),
-                'sender'          => $log->sender ? [
-                    'uuid'  => $log->sender->uuid,
-                    'name'  => $log->sender->name,
+                'in_app_sent' => $log->in_app_sent,
+                'email_sent' => $log->email_sent,
+                'status' => $log->status,
+                'error_message' => $log->error_message,
+                'sent_at' => $log->sent_at?->toISOString(),
+                'created_at' => $log->created_at?->toISOString(),
+                'sender' => $log->sender ? [
+                    'uuid' => $log->sender->uuid,
+                    'name' => $log->sender->name,
                     'email' => $log->sender->email,
                 ] : null,
-                'recipient'       => $log->recipient ? [
-                    'uuid'  => $log->recipient->uuid,
-                    'name'  => $log->recipient->name,
+                'recipient' => $log->recipient ? [
+                    'uuid' => $log->recipient->uuid,
+                    'name' => $log->recipient->name,
                     'email' => $log->recipient->email,
                     'phone' => $log->recipient->phone,
                 ] : null,
-                'product'         => $log->product ? [
+                'product' => $log->product ? [
                     'uuid' => $log->product->uuid,
                     'name' => $log->product->name,
                     'slug' => $log->product->slug,
-                    'sku'  => $log->product->sku,
+                    'sku' => $log->product->sku,
                 ] : null,
             ])->values(),
             'summary' => $summary,
-            'meta'    => [
+            'meta' => [
                 'current_page' => $logs->currentPage(),
-                'last_page'    => $logs->lastPage(),
-                'per_page'     => $logs->perPage(),
-                'total'        => $logs->total(),
+                'last_page' => $logs->lastPage(),
+                'per_page' => $logs->perPage(),
+                'total' => $logs->total(),
             ],
         ]);
     }
@@ -125,28 +126,28 @@ class AdminNotificationController extends Controller
     public function send(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'user_uuid'    => 'required|uuid|exists:users,uuid',
-            'channel'      => 'required|in:in_app,email,both',
-            'title'        => 'required|string|max:160',
-            'message'      => 'required|string|max:2000',
-            'type'         => 'nullable|string|in:system,promotion,wishlist,order,stock',
-            'context'      => 'nullable|string|in:general,wishlist_outreach',
-            'action_url'   => 'nullable|string|max:255',
+            'user_uuid' => 'required|uuid|exists:users,uuid',
+            'channel' => 'required|in:in_app,email,both',
+            'title' => 'required|string|max:160',
+            'message' => 'required|string|max:2000',
+            'type' => 'nullable|string|in:system,promotion,wishlist,order,stock',
+            'context' => 'nullable|string|in:general,wishlist_outreach',
+            'action_url' => 'nullable|string|max:255',
             'product_uuid' => 'nullable|uuid|exists:products,uuid',
         ]);
 
         $recipient = User::where('uuid', $validated['user_uuid'])->firstOrFail();
-        $product = !empty($validated['product_uuid'])
+        $product = ! empty($validated['product_uuid'])
             ? Product::where('uuid', $validated['product_uuid'])->first()
             : null;
 
         $log = $this->dispatchService->sendToCustomer(
             recipient: $recipient,
             payload: [
-                'channel'    => $validated['channel'],
-                'title'      => $validated['title'],
-                'message'    => $validated['message'],
-                'type'       => $validated['type'] ?? 'promotion',
+                'channel' => $validated['channel'],
+                'title' => $validated['title'],
+                'message' => $validated['message'],
+                'type' => $validated['type'] ?? 'promotion',
                 'action_url' => $validated['action_url'] ?? null,
             ],
             sender: $request->user(),
@@ -155,12 +156,12 @@ class AdminNotificationController extends Controller
         );
 
         return $this->successResponse([
-            'uuid'        => $log->uuid,
-            'channel'     => $log->channel,
-            'status'      => $log->status,
+            'uuid' => $log->uuid,
+            'channel' => $log->channel,
+            'status' => $log->status,
             'in_app_sent' => $log->in_app_sent,
-            'email_sent'  => $log->email_sent,
-            'sent_at'     => $log->sent_at?->toISOString(),
+            'email_sent' => $log->email_sent,
+            'sent_at' => $log->sent_at?->toISOString(),
         ], 'Notification dispatched successfully.', 201);
     }
 
@@ -171,7 +172,7 @@ class AdminNotificationController extends Controller
     {
         $log = NotificationLog::where('uuid', $uuid)->first();
 
-        if (!$log) {
+        if (! $log) {
             return $this->errorResponse('Notification dispatch log not found.', null, 404);
         }
 

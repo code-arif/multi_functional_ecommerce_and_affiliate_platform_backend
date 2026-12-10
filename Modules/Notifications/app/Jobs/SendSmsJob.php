@@ -31,8 +31,7 @@ class SendSmsJob implements ShouldQueue
         public string $to,
         public string $message,
         public ?int $userId = null,
-    ) {
-    }
+    ) {}
 
     public function handle(SmsSender $sender): void
     {
@@ -47,12 +46,12 @@ class SendSmsJob implements ShouldQueue
     public function failed(Throwable $e): void
     {
         NotificationFailure::create([
-            'user_id'   => $this->userId,
-            'channel'   => 'sms',
+            'user_id' => $this->userId,
+            'channel' => 'sms',
             'recipient' => $this->to,
-            'message'   => $this->message,
-            'error'     => mb_substr($e->getMessage(), 0, 2000),
-            'attempts'  => $this->attempts(),
+            'message' => $this->message,
+            'error' => mb_substr($e->getMessage(), 0, 2000),
+            'attempts' => $this->attempts(),
         ]);
     }
 }

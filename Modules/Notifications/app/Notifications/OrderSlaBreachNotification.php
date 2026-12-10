@@ -21,14 +21,14 @@ class OrderSlaBreachNotification extends Notification
     use Queueable;
 
     public const BREACH_CONFIRM = 'confirm';
+
     public const BREACH_SHIP = 'ship';
 
     public function __construct(
         public Order $order,
         public string $breach,
         public bool $escalation = false,
-    ) {
-    }
+    ) {}
 
     public function via($notifiable): array
     {
@@ -48,7 +48,7 @@ class OrderSlaBreachNotification extends Notification
             : "Order #{$order->order_number} is past its ship deadline";
 
         if ($this->escalation) {
-            $subject = '[Escalation] ' . $subject;
+            $subject = '[Escalation] '.$subject;
         }
 
         $message = (new MailMessage)
@@ -58,7 +58,7 @@ class OrderSlaBreachNotification extends Notification
                 : "Order #{$order->order_number} has not been shipped by the seller within the marketplace deadline.");
 
         if ($deadline) {
-            $message->line('Deadline: ' . $deadline->toDayDateTimeString() . ' (' . $deadline->diffForHumans() . ').');
+            $message->line('Deadline: '.$deadline->toDayDateTimeString().' ('.$deadline->diffForHumans().').');
         }
 
         $shop = $order->vendor?->shop_name;
@@ -66,9 +66,9 @@ class OrderSlaBreachNotification extends Notification
             $message->line("Shop: {$shop}");
         }
 
-        $message->line('Order total: ' . number_format((float) $order->total_amount, 2) . ' ' . config('ecommerce.currency', 'BDT'));
+        $message->line('Order total: '.number_format((float) $order->total_amount, 2).' '.config('ecommerce.currency', 'BDT'));
 
-        return $message->action('Open order', url('/orders/' . $order->order_number));
+        return $message->action('Open order', url('/orders/'.$order->order_number));
     }
 
     public function toArray($notifiable): array
@@ -76,12 +76,12 @@ class OrderSlaBreachNotification extends Notification
         $deadlineColumn = $this->breach === self::BREACH_CONFIRM ? 'confirm_deadline_at' : 'ship_deadline_at';
 
         return [
-            'order_id'     => $this->order->id,
+            'order_id' => $this->order->id,
             'order_number' => $this->order->order_number,
-            'vendor_id'    => $this->order->vendor_id,
-            'breach'       => $this->breach,
-            'deadline_at'  => $this->order->{$deadlineColumn}?->toIso8601String(),
-            'type'         => 'order_sla_breach',
+            'vendor_id' => $this->order->vendor_id,
+            'breach' => $this->breach,
+            'deadline_at' => $this->order->{$deadlineColumn}?->toIso8601String(),
+            'type' => 'order_sla_breach',
         ];
     }
 }

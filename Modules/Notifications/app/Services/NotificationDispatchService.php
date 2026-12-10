@@ -9,10 +9,10 @@ use Illuminate\Support\Facades\Notification;
 use Modules\Notifications\Emails\CustomerAlertMail;
 use Modules\Notifications\Models\NotificationLog;
 use Modules\Notifications\Notifications\CustomerAlertNotification;
-use Modules\Notifications\Notifications\ProductWishlistedAdminNotification;
-use Modules\Notifications\Notifications\ProductWishlistedVendorNotification;
 use Modules\Notifications\Notifications\ProductQuestionAnsweredNotification;
 use Modules\Notifications\Notifications\ProductQuestionAskedNotification;
+use Modules\Notifications\Notifications\ProductWishlistedAdminNotification;
+use Modules\Notifications\Notifications\ProductWishlistedVendorNotification;
 use Modules\Notifications\Notifications\VendorFollowedNotification;
 use Modules\Product\Models\Product;
 use Modules\Product\Models\ProductQuestion;
@@ -41,38 +41,38 @@ class NotificationDispatchService
                 Notification::send($admins, new ProductWishlistedAdminNotification($product, $customer));
 
                 NotificationLog::create([
-                    'sender_id'       => $customer->id,
-                    'recipient_id'    => $admins->first()?->id,
+                    'sender_id' => $customer->id,
+                    'recipient_id' => $admins->first()?->id,
                     'recipient_group' => 'admins',
-                    'product_id'      => $product->id,
-                    'context'         => 'wishlist_admin_alert',
-                    'channel'         => 'in_app',
-                    'type'            => 'wishlist',
-                    'title'           => 'New Customer Wishlist Activity',
-                    'message'         => sprintf(
+                    'product_id' => $product->id,
+                    'context' => 'wishlist_admin_alert',
+                    'channel' => 'in_app',
+                    'type' => 'wishlist',
+                    'title' => 'New Customer Wishlist Activity',
+                    'message' => sprintf(
                         '%s wishlisted "%s" (%s).',
                         $customer->name,
                         $product->name,
                         $product->vendor?->shop_name ? "Vendor: {$product->vendor->shop_name}" : 'Platform Catalog'
                     ),
-                    'action_url'      => '/wishlists?search=' . urlencode($product->name),
-                    'in_app_sent'     => true,
-                    'email_sent'      => false,
-                    'status'          => 'dispatched',
-                    'meta'            => [
-                        'admin_count'   => $admins->count(),
+                    'action_url' => '/wishlists?search='.urlencode($product->name),
+                    'in_app_sent' => true,
+                    'email_sent' => false,
+                    'status' => 'dispatched',
+                    'meta' => [
+                        'admin_count' => $admins->count(),
                         'customer_uuid' => $customer->uuid,
-                        'product_uuid'  => $product->uuid,
-                        'owner_type'    => $product->isPlatformProduct() ? 'platform' : 'vendor',
+                        'product_uuid' => $product->uuid,
+                        'owner_type' => $product->isPlatformProduct() ? 'platform' : 'vendor',
                     ],
-                    'sent_at'         => now(),
+                    'sent_at' => now(),
                 ]);
             }
         } catch (Throwable $e) {
             Log::warning('Failed to notify admins on wishlist addition', [
-                'product_id'  => $product->id,
+                'product_id' => $product->id,
                 'customer_id' => $customer->id,
-                'error'       => $e->getMessage(),
+                'error' => $e->getMessage(),
             ]);
         }
 
@@ -80,7 +80,7 @@ class NotificationDispatchService
         $vendor = $product->vendor;
         $vendorUser = $vendor?->user;
 
-        if ($product->isPlatformProduct() || !$vendor || !$vendorUser) {
+        if ($product->isPlatformProduct() || ! $vendor || ! $vendorUser) {
             return;
         }
 
@@ -92,33 +92,33 @@ class NotificationDispatchService
             $vendorUser->notify(new ProductWishlistedVendorNotification($product, $customer));
 
             NotificationLog::create([
-                'sender_id'       => $customer->id,
-                'recipient_id'    => $vendorUser->id,
+                'sender_id' => $customer->id,
+                'recipient_id' => $vendorUser->id,
                 'recipient_group' => 'vendor',
-                'product_id'      => $product->id,
-                'context'         => 'wishlist_vendor_alert',
-                'channel'         => 'in_app',
-                'type'            => 'wishlist',
-                'title'           => 'Product Added to Wishlist',
-                'message'         => "{$customer->name} added your product \"{$product->name}\" to their wishlist.",
-                'action_url'      => "/products/{$product->uuid}",
-                'in_app_sent'     => true,
-                'email_sent'      => false,
-                'status'          => 'dispatched',
-                'meta'            => [
-                    'vendor_uuid'   => $vendor->uuid,
-                    'vendor_name'   => $vendor->shop_name,
+                'product_id' => $product->id,
+                'context' => 'wishlist_vendor_alert',
+                'channel' => 'in_app',
+                'type' => 'wishlist',
+                'title' => 'Product Added to Wishlist',
+                'message' => "{$customer->name} added your product \"{$product->name}\" to their wishlist.",
+                'action_url' => "/products/{$product->uuid}",
+                'in_app_sent' => true,
+                'email_sent' => false,
+                'status' => 'dispatched',
+                'meta' => [
+                    'vendor_uuid' => $vendor->uuid,
+                    'vendor_name' => $vendor->shop_name,
                     'customer_uuid' => $customer->uuid,
-                    'product_uuid'  => $product->uuid,
+                    'product_uuid' => $product->uuid,
                 ],
-                'sent_at'         => now(),
+                'sent_at' => now(),
             ]);
         } catch (Throwable $e) {
             Log::warning('Failed to notify vendor on wishlist addition', [
-                'product_id'  => $product->id,
-                'vendor_id'   => $vendor->id,
+                'product_id' => $product->id,
+                'vendor_id' => $vendor->id,
                 'customer_id' => $customer->id,
-                'error'       => $e->getMessage(),
+                'error' => $e->getMessage(),
             ]);
         }
     }
@@ -168,10 +168,10 @@ class NotificationDispatchService
                 ));
                 $inAppSent = true;
             } catch (Throwable $e) {
-                $errors[] = 'In-app dispatch failed: ' . $e->getMessage();
+                $errors[] = 'In-app dispatch failed: '.$e->getMessage();
                 Log::warning('Customer in-app notification failed', [
                     'recipient_id' => $recipient->id,
-                    'error'        => $e->getMessage(),
+                    'error' => $e->getMessage(),
                 ]);
             }
         }
@@ -191,40 +191,40 @@ class NotificationDispatchService
                     ));
                     $emailSent = true;
                 } catch (Throwable $e) {
-                    $errors[] = 'Email dispatch failed: ' . $e->getMessage();
+                    $errors[] = 'Email dispatch failed: '.$e->getMessage();
                     Log::warning('Customer alert email failed', [
                         'recipient_id' => $recipient->id,
-                        'email'        => $recipient->email,
-                        'error'        => $e->getMessage(),
+                        'email' => $recipient->email,
+                        'error' => $e->getMessage(),
                     ]);
                 }
             }
         }
 
         $status = 'dispatched';
-        if ((!$wantsInApp || !$inAppSent) && (!$wantsEmail || !$emailSent)) {
+        if ((! $wantsInApp || ! $inAppSent) && (! $wantsEmail || ! $emailSent)) {
             $status = 'failed';
-        } elseif (($wantsInApp && !$inAppSent) || ($wantsEmail && !$emailSent)) {
+        } elseif (($wantsInApp && ! $inAppSent) || ($wantsEmail && ! $emailSent)) {
             $status = 'partial';
         }
 
         return NotificationLog::create([
-            'sender_id'       => $sender?->id,
-            'recipient_id'    => $recipient->id,
+            'sender_id' => $sender?->id,
+            'recipient_id' => $recipient->id,
             'recipient_group' => 'user',
-            'product_id'      => $product?->id,
-            'context'         => $context,
-            'channel'         => $channel,
-            'type'            => $type,
-            'title'           => $title,
-            'message'         => $message,
-            'action_url'      => $actionUrl,
-            'in_app_sent'     => $inAppSent,
-            'email_sent'      => $emailSent,
-            'status'          => $status,
-            'error_message'   => empty($errors) ? null : implode(' | ', $errors),
-            'meta'            => $payload['meta'] ?? null,
-            'sent_at'         => now(),
+            'product_id' => $product?->id,
+            'context' => $context,
+            'channel' => $channel,
+            'type' => $type,
+            'title' => $title,
+            'message' => $message,
+            'action_url' => $actionUrl,
+            'in_app_sent' => $inAppSent,
+            'email_sent' => $emailSent,
+            'status' => $status,
+            'error_message' => empty($errors) ? null : implode(' | ', $errors),
+            'meta' => $payload['meta'] ?? null,
+            'sent_at' => now(),
         ]);
     }
 
@@ -236,7 +236,7 @@ class NotificationDispatchService
         $vendor->loadMissing('user');
         $vendorUser = $vendor->user;
 
-        if (!$vendorUser || $vendorUser->status === 'banned' || (int) $vendorUser->id === (int) $customer->id) {
+        if (! $vendorUser || $vendorUser->status === 'banned' || (int) $vendorUser->id === (int) $customer->id) {
             return;
         }
 
@@ -244,32 +244,32 @@ class NotificationDispatchService
             $vendorUser->notify(new VendorFollowedNotification($vendor, $customer));
 
             NotificationLog::create([
-                'sender_id'       => $customer->id,
-                'recipient_id'    => $vendorUser->id,
+                'sender_id' => $customer->id,
+                'recipient_id' => $vendorUser->id,
                 'recipient_group' => 'vendor',
-                'product_id'      => null,
-                'context'         => 'vendor_follower_alert',
-                'channel'         => 'in_app',
-                'type'            => 'vendor',
-                'title'           => 'New Store Follower',
-                'message'         => "{$customer->name} started following your store \"{$vendor->shop_name}\". Total followers: " . (int) $vendor->followers_count . '.',
-                'action_url'      => '/followers',
-                'in_app_sent'     => true,
-                'email_sent'      => false,
-                'status'          => 'dispatched',
-                'meta'            => [
-                    'vendor_uuid'     => $vendor->uuid,
-                    'vendor_name'     => $vendor->shop_name,
-                    'customer_uuid'   => $customer->uuid,
+                'product_id' => null,
+                'context' => 'vendor_follower_alert',
+                'channel' => 'in_app',
+                'type' => 'vendor',
+                'title' => 'New Store Follower',
+                'message' => "{$customer->name} started following your store \"{$vendor->shop_name}\". Total followers: ".(int) $vendor->followers_count.'.',
+                'action_url' => '/followers',
+                'in_app_sent' => true,
+                'email_sent' => false,
+                'status' => 'dispatched',
+                'meta' => [
+                    'vendor_uuid' => $vendor->uuid,
+                    'vendor_name' => $vendor->shop_name,
+                    'customer_uuid' => $customer->uuid,
                     'followers_count' => (int) $vendor->followers_count,
                 ],
-                'sent_at'         => now(),
+                'sent_at' => now(),
             ]);
         } catch (Throwable $e) {
             Log::warning('Failed to notify vendor on new follower', [
-                'vendor_id'   => $vendor->id,
+                'vendor_id' => $vendor->id,
                 'customer_id' => $customer->id,
-                'error'       => $e->getMessage(),
+                'error' => $e->getMessage(),
             ]);
         }
     }
@@ -293,20 +293,20 @@ class NotificationDispatchService
         } catch (Throwable $e) {
             Log::warning('Failed to notify admins on product question', [
                 'question_id' => $question->id,
-                'error'       => $e->getMessage(),
+                'error' => $e->getMessage(),
             ]);
         }
 
         // 2. Notify vendor owner directly when product belongs to a vendor
         $vendorUser = $product->vendor?->user;
-        if (!$product->isPlatformProduct() && $vendorUser && $vendorUser->status !== 'banned' && (int) $vendorUser->id !== (int) $question->user_id) {
+        if (! $product->isPlatformProduct() && $vendorUser && $vendorUser->status !== 'banned' && (int) $vendorUser->id !== (int) $question->user_id) {
             try {
                 $vendorUser->notify(new ProductQuestionAskedNotification($question, $product, $askerName, 'vendor'));
             } catch (Throwable $e) {
                 Log::warning('Failed to notify vendor on product question', [
                     'question_id' => $question->id,
-                    'vendor_id'   => $product->vendor_id,
-                    'error'       => $e->getMessage(),
+                    'vendor_id' => $product->vendor_id,
+                    'error' => $e->getMessage(),
                 ]);
             }
         }
@@ -320,7 +320,7 @@ class NotificationDispatchService
         $question->loadMissing('user');
         $customer = $question->user;
 
-        if (!$customer || $customer->status === 'banned') {
+        if (! $customer || $customer->status === 'banned') {
             return;
         }
 
@@ -330,7 +330,7 @@ class NotificationDispatchService
             Log::warning('Failed to notify customer on question answer', [
                 'question_id' => $question->id,
                 'customer_id' => $customer->id,
-                'error'       => $e->getMessage(),
+                'error' => $e->getMessage(),
             ]);
         }
     }

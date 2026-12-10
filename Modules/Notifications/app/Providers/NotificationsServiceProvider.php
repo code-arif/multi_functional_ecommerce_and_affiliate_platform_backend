@@ -2,11 +2,18 @@
 
 namespace Modules\Notifications\Providers;
 
+use Modules\Notifications\Contracts\PushSender;
+use Modules\Notifications\Contracts\SmsSender;
+use Modules\Notifications\Services\Channels\HttpPushSender;
+use Modules\Notifications\Services\Channels\HttpSmsSender;
+use Modules\Notifications\Services\Channels\LogPushSender;
+use Modules\Notifications\Services\Channels\LogSmsSender;
 use Nwidart\Modules\Support\ModuleServiceProvider;
 
 class NotificationsServiceProvider extends ModuleServiceProvider
 {
     protected string $name = 'Notifications';
+
     protected string $nameLower = 'notifications';
 
     protected array $providers = [
@@ -18,12 +25,12 @@ class NotificationsServiceProvider extends ModuleServiceProvider
         parent::register();
 
         // P5: a real gateway when one is configured, otherwise log the message.
-        $this->app->bind(\Modules\Notifications\Contracts\SmsSender::class, fn () => config('services.sms.url')
-            ? new \Modules\Notifications\Services\Channels\HttpSmsSender()
-            : new \Modules\Notifications\Services\Channels\LogSmsSender());
+        $this->app->bind(SmsSender::class, fn () => config('services.sms.url')
+            ? new HttpSmsSender
+            : new LogSmsSender);
 
-        $this->app->bind(\Modules\Notifications\Contracts\PushSender::class, fn () => config('services.push.url')
-            ? new \Modules\Notifications\Services\Channels\HttpPushSender()
-            : new \Modules\Notifications\Services\Channels\LogPushSender());
+        $this->app->bind(PushSender::class, fn () => config('services.push.url')
+            ? new HttpPushSender
+            : new LogPushSender);
     }
 }

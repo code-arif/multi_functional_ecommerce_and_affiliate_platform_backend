@@ -29,18 +29,18 @@ class TicketSlaBreachNotification extends Notification
             ->subject("Support SLA breached: {$this->ticket->ticket_number}")
             ->line("Ticket {$this->ticket->ticket_number} ({$this->ticket->priority}) has not had a first reply.")
             ->line("Subject: {$this->ticket->subject}")
-            ->action('Open the ticket', config('app.url') . "/admin/support/tickets/{$this->ticket->uuid}");
+            ->action('Open the ticket', config('app.url')."/admin/support/tickets/{$this->ticket->uuid}");
     }
 
     public function toArray($notifiable): array
     {
         return [
-            'type'          => 'support.sla_breach',
-            'ticket_uuid'   => $this->ticket->uuid,
+            'type' => 'support.sla_breach',
+            'ticket_uuid' => $this->ticket->uuid,
             'ticket_number' => $this->ticket->ticket_number,
-            'priority'      => $this->ticket->priority,
-            'subject'       => $this->ticket->subject,
-            'due_at'        => optional($this->ticket->first_response_due_at)->toIso8601String(),
+            'priority' => $this->ticket->priority,
+            'subject' => $this->ticket->subject,
+            'due_at' => optional($this->ticket->first_response_due_at)->toIso8601String(),
         ];
     }
 }

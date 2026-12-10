@@ -23,14 +23,14 @@ class CategoryProposedNotification extends Notification
     public function toArray($notifiable): array
     {
         return [
-            'type'          => 'catalog',
-            'title'         => 'New Category Proposal',
-            'message'       => "{$this->submittedBy} proposed a new category: {$this->category->name}.",
-            'action_url'    => "/categories/{$this->category->uuid}",
-            'category_id'   => $this->category->id,
+            'type' => 'catalog',
+            'title' => 'New Category Proposal',
+            'message' => "{$this->submittedBy} proposed a new category: {$this->category->name}.",
+            'action_url' => "/categories/{$this->category->uuid}",
+            'category_id' => $this->category->id,
             'category_uuid' => $this->category->uuid,
             'category_name' => $this->category->name,
-            'submitted_by'  => $this->submittedBy,
+            'submitted_by' => $this->submittedBy,
         ];
     }
 }

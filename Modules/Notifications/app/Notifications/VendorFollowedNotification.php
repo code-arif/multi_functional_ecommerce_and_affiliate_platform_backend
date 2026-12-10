@@ -27,15 +27,15 @@ class VendorFollowedNotification extends Notification implements ShouldQueue
     public function toArray(object $notifiable): array
     {
         return [
-            'type'            => 'vendor',
-            'title'           => 'New Store Follower',
-            'message'         => "{$this->customer->name} started following your store \"{$this->vendor->shop_name}\". Total followers: " . (int) $this->vendor->followers_count . '.',
-            'action_url'      => '/followers',
-            'vendor_id'       => $this->vendor->id,
-            'vendor_uuid'     => $this->vendor->uuid,
-            'vendor_name'     => $this->vendor->shop_name,
-            'customer_uuid'   => $this->customer->uuid,
-            'customer_name'   => $this->customer->name,
+            'type' => 'vendor',
+            'title' => 'New Store Follower',
+            'message' => "{$this->customer->name} started following your store \"{$this->vendor->shop_name}\". Total followers: ".(int) $this->vendor->followers_count.'.',
+            'action_url' => '/followers',
+            'vendor_id' => $this->vendor->id,
+            'vendor_uuid' => $this->vendor->uuid,
+            'vendor_name' => $this->vendor->shop_name,
+            'customer_uuid' => $this->customer->uuid,
+            'customer_name' => $this->customer->name,
             'followers_count' => (int) $this->vendor->followers_count,
         ];
     }

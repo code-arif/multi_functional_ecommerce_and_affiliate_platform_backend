@@ -33,9 +33,9 @@ class NotificationLog extends Model
 
     protected $casts = [
         'in_app_sent' => 'boolean',
-        'email_sent'  => 'boolean',
-        'meta'        => 'array',
-        'sent_at'     => 'datetime',
+        'email_sent' => 'boolean',
+        'meta' => 'array',
+        'sent_at' => 'datetime',
     ];
 
     public function sender(): BelongsTo

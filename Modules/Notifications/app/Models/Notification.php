@@ -13,8 +13,11 @@ use Illuminate\Support\Str;
 class Notification extends Model
 {
     protected $table = 'notifications';
+
     public $timestamps = true;
+
     public $incrementing = false;
+
     protected $keyType = 'string';
 
     protected $fillable = [
@@ -27,7 +30,7 @@ class Notification extends Model
     ];
 
     protected $casts = [
-        'data'    => 'array',
+        'data' => 'array',
         'read_at' => 'datetime',
     ];
 

@@ -2,7 +2,6 @@
 
 namespace Modules\Notifications\Notifications;
 
-use App\Models\User;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Notification;
@@ -34,17 +33,17 @@ class ProductQuestionAskedNotification extends Notification implements ShouldQue
             : '/questions?status=pending';
 
         return [
-            'type'          => 'question',
-            'title'         => $this->recipientType === 'vendor'
+            'type' => 'question',
+            'title' => $this->recipientType === 'vendor'
                 ? 'New Customer Question on Your Product'
                 : 'New Product Question Submitted',
-            'message'       => "{$this->askerName} asked on \"{$this->product->name}\": \"" . str($this->question->question)->limit(110) . '"',
-            'action_url'    => $actionUrl,
+            'message' => "{$this->askerName} asked on \"{$this->product->name}\": \"".str($this->question->question)->limit(110).'"',
+            'action_url' => $actionUrl,
             'question_uuid' => $this->question->uuid,
-            'product_uuid'  => $this->product->uuid,
-            'product_name'  => $this->product->name,
-            'vendor_uuid'   => $this->product->vendor?->uuid,
-            'vendor_name'   => $this->product->vendor?->shop_name,
+            'product_uuid' => $this->product->uuid,
+            'product_name' => $this->product->name,
+            'vendor_uuid' => $this->product->vendor?->uuid,
+            'vendor_name' => $this->product->vendor?->shop_name,
         ];
     }
 }

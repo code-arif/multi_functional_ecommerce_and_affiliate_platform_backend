@@ -24,19 +24,19 @@ class ProductStatusNotification extends Notification
     public function toArray($notifiable): array
     {
         $title = match ($this->status) {
-            'active'   => 'Product Approved & Active',
+            'active' => 'Product Approved & Active',
             'inactive' => 'Product Set to Inactive',
-            'draft'    => 'Product Moved to Draft',
-            'pending'  => 'Product Pending Review',
-            default    => 'Product Status Updated',
+            'draft' => 'Product Moved to Draft',
+            'pending' => 'Product Pending Review',
+            default => 'Product Status Updated',
         };
 
         $message = match ($this->status) {
-            'active'   => "Your product \"{$this->product->name}\" is now active and visible on the storefront.",
+            'active' => "Your product \"{$this->product->name}\" is now active and visible on the storefront.",
             'inactive' => "Your product \"{$this->product->name}\" has been set to inactive.",
-            'draft'    => "Your product \"{$this->product->name}\" has been moved to draft.",
-            'pending'  => "Your product \"{$this->product->name}\" is pending review.",
-            default    => "Your product \"{$this->product->name}\" status was updated to {$this->status}.",
+            'draft' => "Your product \"{$this->product->name}\" has been moved to draft.",
+            'pending' => "Your product \"{$this->product->name}\" is pending review.",
+            default => "Your product \"{$this->product->name}\" status was updated to {$this->status}.",
         };
 
         if ($this->reason && $this->status !== 'active') {
@@ -44,13 +44,13 @@ class ProductStatusNotification extends Notification
         }
 
         return [
-            'type'         => 'catalog',
-            'title'        => $title,
-            'message'      => $message,
-            'action_url'   => "/products/{$this->product->uuid}",
-            'status'       => $this->status,
-            'reason'       => $this->reason,
-            'product_id'   => $this->product->id,
+            'type' => 'catalog',
+            'title' => $title,
+            'message' => $message,
+            'action_url' => "/products/{$this->product->uuid}",
+            'status' => $this->status,
+            'reason' => $this->reason,
+            'product_id' => $this->product->id,
             'product_uuid' => $this->product->uuid,
             'product_name' => $this->product->name,
         ];

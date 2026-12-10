@@ -2,10 +2,10 @@
 
 namespace Modules\Notifications\Notifications;
 
-use Modules\Orders\Models\Order;
 use Illuminate\Bus\Queueable;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use Modules\Orders\Models\Order;
 
 /**
  * P4.2 — the delivery code the customer shares with the rider so the parcel can
@@ -19,8 +19,7 @@ class DeliveryOtpNotification extends Notification
         public string $otp,
         public Order $order,
         public int $ttlMinutes = 30,
-    ) {
-    }
+    ) {}
 
     public function via($notifiable): array
     {
@@ -40,10 +39,10 @@ class DeliveryOtpNotification extends Notification
     public function toArray($notifiable): array
     {
         return [
-            'order_id'     => $this->order->id,
+            'order_id' => $this->order->id,
             'order_number' => $this->order->order_number,
             'delivery_otp' => $this->otp,
-            'type'         => 'delivery_otp',
+            'type' => 'delivery_otp',
         ];
     }
 }

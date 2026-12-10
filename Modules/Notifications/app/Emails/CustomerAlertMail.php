@@ -16,6 +16,7 @@ class CustomerAlertMail extends Mailable implements ShouldQueue
     use Queueable, SerializesModels;
 
     public int $tries = 3;
+
     public int $backoff = 3;
 
     public function __construct(
@@ -39,12 +40,12 @@ class CustomerAlertMail extends Mailable implements ShouldQueue
         return new Content(
             view: 'emails.customer.alert',
             with: [
-                'customer'    => $this->customer,
-                'title'       => $this->title,
+                'customer' => $this->customer,
+                'title' => $this->title,
                 'messageBody' => $this->messageBody,
-                'actionUrl'   => $this->resolvedActionUrl(),
-                'product'     => $this->product?->loadMissing(['vendor']),
-                'context'     => $this->context,
+                'actionUrl' => $this->resolvedActionUrl(),
+                'product' => $this->product?->loadMissing(['vendor']),
+                'context' => $this->context,
             ]
         );
     }
@@ -57,7 +58,8 @@ class CustomerAlertMail extends Mailable implements ShouldQueue
             if (str_starts_with($this->actionUrl, 'http')) {
                 return $this->actionUrl;
             }
-            return $frontendUrl ? $frontendUrl . '/' . ltrim($this->actionUrl, '/') : $this->actionUrl;
+
+            return $frontendUrl ? $frontendUrl.'/'.ltrim($this->actionUrl, '/') : $this->actionUrl;
         }
 
         if ($this->product && $frontendUrl) {
