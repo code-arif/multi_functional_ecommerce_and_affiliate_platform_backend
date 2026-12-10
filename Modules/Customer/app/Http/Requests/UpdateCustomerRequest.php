@@ -23,9 +23,9 @@ class UpdateCustomerRequest extends FormRequest
                 ->value('id');
 
         return [
-            'name'   => 'sometimes|required|string|max:100',
-            'email'  => ['sometimes', 'required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($userId)],
-            'phone'  => ['nullable', 'string', 'max:20', Rule::unique('users', 'phone')->ignore($userId)],
+            'name' => 'sometimes|required|string|max:100',
+            'email' => ['sometimes', 'required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($userId)],
+            'phone' => ['nullable', 'string', 'max:20', Rule::unique('users', 'phone')->ignore($userId)],
             'status' => 'sometimes|string|in:active,inactive,banned',
         ];
     }

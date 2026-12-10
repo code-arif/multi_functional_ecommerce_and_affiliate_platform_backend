@@ -27,16 +27,16 @@ class CustomerApiTest extends TestCase
     {
         $verifiedCustomer = User::factory()->create(['name' => 'Buyer One']);
         Order::factory()->create([
-            'user_id'      => $verifiedCustomer->id,
-            'status'       => 'delivered',
+            'user_id' => $verifiedCustomer->id,
+            'status' => 'delivered',
             'total_amount' => 1500,
         ]);
 
         $freeUser = User::factory()->create(['name' => 'Free Browser']);
         $cancelledOnlyUser = User::factory()->create(['name' => 'Cancelled Buyer']);
         Order::factory()->create([
-            'user_id'      => $cancelledOnlyUser->id,
-            'status'       => 'cancelled',
+            'user_id' => $cancelledOnlyUser->id,
+            'status' => 'cancelled',
             'total_amount' => 900,
         ]);
 
@@ -68,7 +68,7 @@ class CustomerApiTest extends TestCase
     {
         $create = $this->actingAs($this->admin, 'sanctum')
             ->postJson('/api/v1/admin/customers', [
-                'name'  => 'New Shopper',
+                'name' => 'New Shopper',
                 'email' => 'shopper@example.com',
                 'phone' => '+8801700000123',
             ]);

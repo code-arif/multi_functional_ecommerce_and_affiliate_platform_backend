@@ -10,6 +10,7 @@ use Nwidart\Modules\Support\ModuleServiceProvider;
 class CustomerServiceProvider extends ModuleServiceProvider
 {
     protected string $name = 'Customer';
+
     protected string $nameLower = 'customer';
 
     protected array $providers = [

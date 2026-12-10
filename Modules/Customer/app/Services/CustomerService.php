@@ -29,7 +29,7 @@ class CustomerService
 
         return User::query()
             ->with('roles')
-            ->when(!$includeStaff, function (Builder $q) {
+            ->when(! $includeStaff, function (Builder $q) {
                 $q->whereDoesntHave('roles', fn (Builder $rq) => $rq->whereIn('name', self::STAFF_ROLES));
             })
             ->withCount([
@@ -59,7 +59,7 @@ class CustomerService
         $customerType = $filters['customer_type'] ?? null;
 
         return $this->baseQuery()
-            ->when(!empty($filters['search']), function (Builder $q) use ($filters) {
+            ->when(! empty($filters['search']), function (Builder $q) use ($filters) {
                 $term = $filters['search'];
                 $q->where(function (Builder $sq) use ($term) {
                     $sq->where('name', 'like', "%{$term}%")
@@ -67,8 +67,8 @@ class CustomerService
                         ->orWhere('phone', 'like', "%{$term}%");
                 });
             })
-            ->when(!empty($filters['status']), fn (Builder $q) => $q->where('status', $filters['status']))
-            ->when(!empty($filters['role']), fn (Builder $q) => $q->whereHas('roles', fn (Builder $rq) => $rq->where('name', $filters['role'])))
+            ->when(! empty($filters['status']), fn (Builder $q) => $q->where('status', $filters['status']))
+            ->when(! empty($filters['role']), fn (Builder $q) => $q->whereHas('roles', fn (Builder $rq) => $rq->where('name', $filters['role'])))
             ->when($customerType === 'verified', function (Builder $q) use ($liveStatuses) {
                 $q->whereHas('orders', fn (Builder $oq) => $oq->whereIn('status', $liveStatuses));
             })
@@ -94,12 +94,12 @@ class CustomerService
             ->count();
 
         return [
-            'total'              => $total,
+            'total' => $total,
             'verified_customers' => $verified,
-            'free_users'         => max(0, $total - $verified),
-            'active'             => (clone $base)->where('status', 'active')->count(),
-            'inactive'           => (clone $base)->where('status', 'inactive')->count(),
-            'banned'             => (clone $base)->where('status', 'banned')->count(),
+            'free_users' => max(0, $total - $verified),
+            'active' => (clone $base)->where('status', 'active')->count(),
+            'inactive' => (clone $base)->where('status', 'inactive')->count(),
+            'banned' => (clone $base)->where('status', 'banned')->count(),
         ];
     }
 
@@ -121,7 +121,7 @@ class CustomerService
             )
             ->first();
 
-        if (!$customer) {
+        if (! $customer) {
             throw new ModelNotFoundException('Customer not found.');
         }
 
@@ -133,14 +133,14 @@ class CustomerService
      */
     public function create(array $data): User
     {
-        $password = !empty($data['password']) ? $data['password'] : Str::random(16);
+        $password = ! empty($data['password']) ? $data['password'] : Str::random(16);
 
         $customer = User::create([
-            'name'     => $data['name'],
-            'email'    => $data['email'],
-            'phone'    => $data['phone'] ?? null,
+            'name' => $data['name'],
+            'email' => $data['email'],
+            'phone' => $data['phone'] ?? null,
             'password' => Hash::make($password),
-            'status'   => $data['status'] ?? 'active',
+            'status' => $data['status'] ?? 'active',
         ]);
 
         if (Role::where('name', 'customer')->exists()) {

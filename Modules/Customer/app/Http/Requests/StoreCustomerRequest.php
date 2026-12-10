@@ -14,11 +14,11 @@ class StoreCustomerRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'name'     => 'required|string|max:100',
-            'email'    => 'required|email|max:255|unique:users,email',
-            'phone'    => 'nullable|string|max:20|unique:users,phone',
+            'name' => 'required|string|max:100',
+            'email' => 'required|email|max:255|unique:users,email',
+            'phone' => 'nullable|string|max:20|unique:users,phone',
             'password' => 'nullable|string|min:8',
-            'status'   => 'nullable|string|in:active,inactive,banned',
+            'status' => 'nullable|string|in:active,inactive,banned',
         ];
     }
 }
