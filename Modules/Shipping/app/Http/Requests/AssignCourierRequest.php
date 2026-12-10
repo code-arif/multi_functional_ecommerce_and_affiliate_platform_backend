@@ -15,9 +15,9 @@ class AssignCourierRequest extends FormRequest
     {
         return [
             'courier_uuid' => 'required|exists:couriers,uuid',
-            'tracking_number'   => 'nullable|string|max:100',
+            'tracking_number' => 'nullable|string|max:100',
             'carrier_tracking_code' => 'nullable|string|max:100',
-            'shipping_cost'     => 'nullable|numeric|min:0',
+            'shipping_cost' => 'nullable|numeric|min:0',
         ];
     }
 }

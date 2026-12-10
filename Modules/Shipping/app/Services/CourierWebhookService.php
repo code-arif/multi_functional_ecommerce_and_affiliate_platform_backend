@@ -24,9 +24,7 @@ use Throwable;
  */
 class CourierWebhookService
 {
-    public function __construct(private readonly ShippingService $shippingService)
-    {
-    }
+    public function __construct(private readonly ShippingService $shippingService) {}
 
     /**
      * Verify `X-Courier-Signature: sha256=<hex hmac of the raw body>`.
@@ -60,10 +58,10 @@ class CourierWebhookService
         $event = CourierWebhookEvent::firstOrCreate(
             ['courier_id' => $courier->id, 'event_id' => $this->eventId($payload)],
             [
-                'event_type'      => isset($payload['event_type']) ? (string) $payload['event_type'] : null,
+                'event_type' => isset($payload['event_type']) ? (string) $payload['event_type'] : null,
                 'signature_valid' => true,
-                'payload'         => $this->scrub($payload),
-                'status'          => CourierWebhookEvent::STATUS_RECEIVED,
+                'payload' => $this->scrub($payload),
+                'status' => CourierWebhookEvent::STATUS_RECEIVED,
             ]
         );
 
@@ -71,15 +69,15 @@ class CourierWebhookService
         // not finish, so this delivery retries it. Anything terminal is a replay.
         if (! $event->wasRecentlyCreated && $event->status !== CourierWebhookEvent::STATUS_RECEIVED) {
             Log::info('Duplicate courier webhook ignored', [
-                'courier'  => $courier->slug,
+                'courier' => $courier->slug,
                 'event_id' => $event->event_id,
-                'status'   => $event->status,
+                'status' => $event->status,
             ]);
 
             return [
                 'outcome' => CourierWebhookEvent::STATUS_DUPLICATE,
-                'event'   => $event,
-                'reason'  => null,
+                'event' => $event,
+                'reason' => null,
             ];
         }
 
@@ -134,10 +132,10 @@ class CourierWebhookService
             // A blocked delivery (P4.2 proof of delivery) or a concurrent update
             // must not turn into a 500 the provider retries forever.
             Log::warning('Courier webhook could not advance the shipment', [
-                'courier'     => $courier->slug,
-                'event_id'    => $event->event_id,
+                'courier' => $courier->slug,
+                'event_id' => $event->event_id,
                 'shipment_id' => $shipment->id,
-                'error'       => $e->getMessage(),
+                'error' => $e->getMessage(),
             ]);
 
             return $this->finish($event, CourierWebhookEvent::STATUS_FAILED, $shipment->id, $e->getMessage());
@@ -156,9 +154,9 @@ class CourierWebhookService
         ?string $error
     ): array {
         $event->update([
-            'status'       => $status,
-            'shipment_id'  => $shipmentId,
-            'error'        => $error,
+            'status' => $status,
+            'shipment_id' => $shipmentId,
+            'error' => $error,
             'processed_at' => now(),
         ]);
 
@@ -229,6 +227,7 @@ class CourierWebhookService
         foreach ($payload as $key => $value) {
             if (is_array($value)) {
                 $payload[$key] = $this->scrub($value);
+
                 continue;
             }
 

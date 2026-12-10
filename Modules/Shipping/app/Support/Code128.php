@@ -18,6 +18,7 @@ namespace Modules\Shipping\Support;
 class Code128
 {
     private const START_B = 104;
+
     private const STOP = 106;
 
     /** Bar/space widths per code, alternating bar-first. Index is the code value. */
@@ -106,9 +107,9 @@ class Code128
 
         $cells[] = self::cell($quiet * $moduleWidth, $barHeight, false);
 
-        return '<table cellpadding="0" cellspacing="0" title="' . htmlspecialchars($value, ENT_QUOTES, 'UTF-8') . '"'
-            . ' style="border-collapse:collapse;table-layout:fixed;width:' . $width . 'px;margin:0 auto;">'
-            . '<tr>' . implode('', $cells) . '</tr></table>';
+        return '<table cellpadding="0" cellspacing="0" title="'.htmlspecialchars($value, ENT_QUOTES, 'UTF-8').'"'
+            .' style="border-collapse:collapse;table-layout:fixed;width:'.$width.'px;margin:0 auto;">'
+            .'<tr>'.implode('', $cells).'</tr></table>';
     }
 
     private static function cell(float $width, int $height, bool $isBar): string

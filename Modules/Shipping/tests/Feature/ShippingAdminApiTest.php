@@ -7,9 +7,6 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Orders\Models\Order;
 use Modules\Shipping\Models\Courier;
 use Modules\Shipping\Models\PickupRequest;
-use Modules\Shipping\Models\Shipment;
-use Modules\Shipping\Models\ShippingRate;
-use Modules\Shipping\Models\ShippingZone;
 use Modules\Vendor\Models\Vendor;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -20,7 +17,9 @@ class ShippingAdminApiTest extends TestCase
     use RefreshDatabase;
 
     private User $admin;
+
     private User $customer;
+
     private Vendor $vendor;
 
     protected function setUp(): void
@@ -38,9 +37,9 @@ class ShippingAdminApiTest extends TestCase
         $this->customer = User::factory()->create(['status' => 'active']);
         $vendorUser = User::factory()->create(['status' => 'active']);
         $this->vendor = Vendor::factory()->create([
-            'user_id'   => $vendorUser->id,
+            'user_id' => $vendorUser->id,
             'shop_name' => 'FastShip Electronics',
-            'status'    => 'active',
+            'status' => 'active',
         ]);
     }
 
@@ -48,10 +47,10 @@ class ShippingAdminApiTest extends TestCase
     {
         $courierRes = $this->actingAs($this->admin, 'sanctum')
             ->postJson('/api/v1/admin/shipping/couriers', [
-                'name'                  => 'Pathao Courier',
-                'display_name'          => 'Pathao Express BD',
+                'name' => 'Pathao Courier',
+                'display_name' => 'Pathao Express BD',
                 'tracking_url_template' => 'https://track.example.com/{tracking_number}',
-                'is_active'             => true,
+                'is_active' => true,
             ]);
 
         $courierRes->assertCreated();
@@ -59,9 +58,9 @@ class ShippingAdminApiTest extends TestCase
 
         $zoneRes = $this->actingAs($this->admin, 'sanctum')
             ->postJson('/api/v1/admin/shipping/zones', [
-                'name'      => 'Dhaka Metro',
+                'name' => 'Dhaka Metro',
                 'countries' => ['BD'],
-                'cities'    => ['Dhaka'],
+                'cities' => ['Dhaka'],
                 'is_active' => true,
             ]);
 
@@ -71,16 +70,16 @@ class ShippingAdminApiTest extends TestCase
         $rateRes = $this->actingAs($this->admin, 'sanctum')
             ->postJson('/api/v1/admin/shipping/rates', [
                 'shipping_zone_uuid' => $zoneUuid,
-                'courier_uuid'       => $courierUuid,
-                'name'               => 'Dhaka Same-Day Standard',
-                'method'             => 'standard',
-                'base_rate'          => 60,
-                'rate_per_kg'        => 15,
-                'rate_per_item'      => 0,
-                'free_shipping_min'  => 1500,
+                'courier_uuid' => $courierUuid,
+                'name' => 'Dhaka Same-Day Standard',
+                'method' => 'standard',
+                'base_rate' => 60,
+                'rate_per_kg' => 15,
+                'rate_per_item' => 0,
+                'free_shipping_min' => 1500,
                 'estimated_days_min' => 1,
                 'estimated_days_max' => 2,
-                'is_active'          => true,
+                'is_active' => true,
             ]);
 
         $rateRes->assertCreated();
@@ -90,10 +89,10 @@ class ShippingAdminApiTest extends TestCase
         $this->actingAs($this->admin, 'sanctum')
             ->postJson('/api/v1/admin/shipping/rates', [
                 'shipping_zone_uuid' => $zoneUuid,
-                'courier_uuid'       => $courierUuid,
-                'name'               => 'Duplicate Rate',
-                'method'             => 'standard',
-                'base_rate'          => 70,
+                'courier_uuid' => $courierUuid,
+                'name' => 'Duplicate Rate',
+                'method' => 'standard',
+                'base_rate' => 70,
             ])
             ->assertStatus(422);
 
@@ -108,27 +107,27 @@ class ShippingAdminApiTest extends TestCase
     public function test_admin_shipment_lifecycle_state_machine_bulk_update_and_summary(): void
     {
         $courier = Courier::create([
-            'name'                  => 'Steadfast',
-            'display_name'          => 'Steadfast BD',
+            'name' => 'Steadfast',
+            'display_name' => 'Steadfast BD',
             'tracking_url_template' => 'https://steadfast.example/{tracking_number}',
-            'is_active'             => true,
+            'is_active' => true,
         ]);
 
         $order = Order::create([
-            'order_number'           => 'ORD-2026-88001',
-            'user_id'                => $this->customer->id,
-            'vendor_id'              => $this->vendor->id,
-            'status'                 => 'confirmed',
-            'subtotal'               => 1200,
-            'shipping_charge'        => 80,
-            'total_amount'           => 1280,
-            'payment_method'         => 'cod',
-            'payment_status'         => 'pending',
-            'shipping_name'          => 'Karim Uddin',
-            'shipping_phone'         => '01700000001',
+            'order_number' => 'ORD-2026-88001',
+            'user_id' => $this->customer->id,
+            'vendor_id' => $this->vendor->id,
+            'status' => 'confirmed',
+            'subtotal' => 1200,
+            'shipping_charge' => 80,
+            'total_amount' => 1280,
+            'payment_method' => 'cod',
+            'payment_status' => 'pending',
+            'shipping_name' => 'Karim Uddin',
+            'shipping_phone' => '01700000001',
             'shipping_address_line1' => 'House 10, Road 4, Dhanmondi',
-            'shipping_city'          => 'Dhaka',
-            'shipping_country'       => 'BD',
+            'shipping_city' => 'Dhaka',
+            'shipping_country' => 'BD',
         ]);
 
         $createRes = $this->actingAs($this->admin, 'sanctum')
@@ -144,7 +143,7 @@ class ShippingAdminApiTest extends TestCase
 
         $assignRes = $this->actingAs($this->admin, 'sanctum')
             ->postJson("/api/v1/admin/shipping/shipments/{$shipmentUuid}/assign-courier", [
-                'courier_uuid'    => $courier->uuid,
+                'courier_uuid' => $courier->uuid,
                 'tracking_number' => 'STF-998877',
             ]);
 
@@ -155,8 +154,8 @@ class ShippingAdminApiTest extends TestCase
 
         $this->actingAs($this->admin, 'sanctum')
             ->postJson("/api/v1/admin/shipping/shipments/{$shipmentUuid}/status", [
-                'status'      => 'delivered',
-                'location'    => 'Dhaka Hub',
+                'status' => 'delivered',
+                'location' => 'Dhaka Hub',
                 'description' => 'Handed over to recipient.',
             ])
             ->assertOk()
@@ -183,15 +182,15 @@ class ShippingAdminApiTest extends TestCase
         $courier = Courier::create(['name' => 'RedX', 'is_active' => true]);
 
         $pickup = PickupRequest::create([
-            'vendor_id'        => $this->vendor->id,
-            'courier_id'       => $courier->id,
-            'status'           => PickupRequest::STATUS_PENDING,
-            'pickup_date'      => now()->addDay()->toDateString(),
+            'vendor_id' => $this->vendor->id,
+            'courier_id' => $courier->id,
+            'status' => PickupRequest::STATUS_PENDING,
+            'pickup_date' => now()->addDay()->toDateString(),
             'pickup_time_from' => '10:00',
-            'pickup_time_to'   => '13:00',
-            'address'          => 'Banani, Dhaka',
-            'contact_name'     => 'Store Manager',
-            'contact_phone'    => '01811223344',
+            'pickup_time_to' => '13:00',
+            'address' => 'Banani, Dhaka',
+            'contact_name' => 'Store Manager',
+            'contact_phone' => '01811223344',
         ]);
 
         $this->actingAs($this->admin, 'sanctum')
@@ -221,28 +220,28 @@ class ShippingAdminApiTest extends TestCase
         $otherVendorUser = User::factory()->create(['status' => 'active']);
         $otherVendorUser->assignRole($vendorRole);
         $otherVendor = Vendor::factory()->create([
-            'user_id'   => $otherVendorUser->id,
+            'user_id' => $otherVendorUser->id,
             'shop_name' => 'Other Store',
-            'status'    => 'active',
+            'status' => 'active',
         ]);
 
         $courier = Courier::create(['name' => 'Steadfast Vendor', 'is_active' => true]);
 
         $order = Order::create([
-            'order_number'           => 'ORD-2026-99001',
-            'user_id'                => $this->customer->id,
-            'vendor_id'              => $this->vendor->id,
-            'status'                 => 'confirmed',
-            'subtotal'               => 500,
-            'shipping_charge'        => 60,
-            'total_amount'           => 560,
-            'payment_method'         => 'cod',
-            'payment_status'         => 'pending',
-            'shipping_name'          => 'Rahim Mia',
-            'shipping_phone'         => '01722334455',
+            'order_number' => 'ORD-2026-99001',
+            'user_id' => $this->customer->id,
+            'vendor_id' => $this->vendor->id,
+            'status' => 'confirmed',
+            'subtotal' => 500,
+            'shipping_charge' => 60,
+            'total_amount' => 560,
+            'payment_method' => 'cod',
+            'payment_status' => 'pending',
+            'shipping_name' => 'Rahim Mia',
+            'shipping_phone' => '01722334455',
             'shipping_address_line1' => 'Mirpur 10, Dhaka',
-            'shipping_city'          => 'Dhaka',
-            'shipping_country'       => 'BD',
+            'shipping_city' => 'Dhaka',
+            'shipping_country' => 'BD',
         ]);
 
         $this->actingAs($vendorUser, 'sanctum')
@@ -252,7 +251,7 @@ class ShippingAdminApiTest extends TestCase
 
         $shipRes = $this->actingAs($vendorUser, 'sanctum')
             ->postJson('/api/v1/vendor/shipping/shipments', [
-                'order_uuid'   => $order->uuid,
+                'order_uuid' => $order->uuid,
                 'courier_uuid' => $courier->uuid,
             ]);
 
@@ -273,13 +272,13 @@ class ShippingAdminApiTest extends TestCase
 
         $pickupRes = $this->actingAs($vendorUser, 'sanctum')
             ->postJson('/api/v1/vendor/shipping/pickups', [
-                'courier_uuid'     => $courier->uuid,
-                'pickup_date'      => now()->addDay()->toDateString(),
+                'courier_uuid' => $courier->uuid,
+                'pickup_date' => now()->addDay()->toDateString(),
                 'pickup_time_from' => '10:00',
-                'pickup_time_to'   => '14:00',
-                'address'          => 'Banani Road 11, Dhaka',
-                'contact_name'     => 'Store Lead',
-                'contact_phone'    => '01711223344',
+                'pickup_time_to' => '14:00',
+                'address' => 'Banani Road 11, Dhaka',
+                'contact_name' => 'Store Lead',
+                'contact_phone' => '01711223344',
             ]);
 
         $pickupRes->assertCreated()

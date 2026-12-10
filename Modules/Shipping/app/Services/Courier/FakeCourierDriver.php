@@ -27,15 +27,15 @@ class FakeCourierDriver implements CourierDriverInterface
 
     public function createShipment(Shipment $shipment): array
     {
-        $trackingCode = 'FAKE-' . $shipment->tracking_number;
+        $trackingCode = 'FAKE-'.$shipment->tracking_number;
         self::$calls[] = ['action' => 'create', 'shipment_id' => $shipment->id];
         self::$lastTrackingCode = $trackingCode;
 
         return [
             'consignment_id' => (string) $shipment->id,
-            'tracking_code'  => $trackingCode,
-            'label_url'      => "https://courier.test/labels/{$trackingCode}.pdf",
-            'raw'            => ['driver' => 'fake'],
+            'tracking_code' => $trackingCode,
+            'label_url' => "https://courier.test/labels/{$trackingCode}.pdf",
+            'raw' => ['driver' => 'fake'],
         ];
     }
 

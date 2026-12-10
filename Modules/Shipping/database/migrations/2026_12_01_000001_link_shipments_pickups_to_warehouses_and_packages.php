@@ -9,21 +9,21 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('shipments', function (Blueprint $table) {
-            if (!Schema::hasColumn('shipments', 'warehouse_id')) {
+            if (! Schema::hasColumn('shipments', 'warehouse_id')) {
                 $table->unsignedBigInteger('warehouse_id')->nullable()->after('vendor_id')->index();
             }
-            if (!Schema::hasColumn('shipments', 'order_package_id')) {
+            if (! Schema::hasColumn('shipments', 'order_package_id')) {
                 $table->unsignedBigInteger('order_package_id')->nullable()->after('order_id')->index();
             }
         });
 
         Schema::table('pickup_requests', function (Blueprint $table) {
-            if (!Schema::hasColumn('pickup_requests', 'warehouse_id')) {
+            if (! Schema::hasColumn('pickup_requests', 'warehouse_id')) {
                 $table->unsignedBigInteger('warehouse_id')->nullable()->after('vendor_id')->index();
             }
         });
 
-        if (!Schema::hasTable('pickup_request_orders')) {
+        if (! Schema::hasTable('pickup_request_orders')) {
             Schema::create('pickup_request_orders', function (Blueprint $table) {
                 $table->id();
                 $table->foreignId('pickup_request_id')->constrained('pickup_requests')->cascadeOnDelete();

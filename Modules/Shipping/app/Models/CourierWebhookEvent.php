@@ -16,11 +16,15 @@ class CourierWebhookEvent extends Model
 {
     use HasUuid;
 
-    public const STATUS_RECEIVED  = 'received';
+    public const STATUS_RECEIVED = 'received';
+
     public const STATUS_PROCESSED = 'processed';
-    public const STATUS_IGNORED   = 'ignored';
+
+    public const STATUS_IGNORED = 'ignored';
+
     public const STATUS_DUPLICATE = 'duplicate';
-    public const STATUS_FAILED    = 'failed';
+
+    public const STATUS_FAILED = 'failed';
 
     protected $fillable = [
         'courier_id',
@@ -36,8 +40,8 @@ class CourierWebhookEvent extends Model
 
     protected $casts = [
         'signature_valid' => 'boolean',
-        'payload'         => 'array',
-        'processed_at'    => 'datetime',
+        'payload' => 'array',
+        'processed_at' => 'datetime',
     ];
 
     public function courier(): BelongsTo

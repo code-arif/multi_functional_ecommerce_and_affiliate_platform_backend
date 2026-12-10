@@ -11,14 +11,14 @@ use Modules\Shipping\Http\Requests\ConfirmDeliveryRequest;
 use Modules\Shipping\Http\Requests\OverrideDeliveryRequest;
 use Modules\Shipping\Http\Requests\StoreShipmentRequest;
 use Modules\Shipping\Http\Requests\UpdateShipmentStatusRequest;
-use Modules\Shipping\Transformers\ShipmentResource;
-use Modules\Shipping\Transformers\TrackingHistoryResource;
 use Modules\Shipping\Models\Courier;
 use Modules\Shipping\Models\Shipment;
 use Modules\Shipping\Models\ShippingRate;
 use Modules\Shipping\Services\DeliveryProofService;
 use Modules\Shipping\Services\ShipmentDocumentService;
 use Modules\Shipping\Services\ShippingService;
+use Modules\Shipping\Transformers\ShipmentResource;
+use Modules\Shipping\Transformers\TrackingHistoryResource;
 use Modules\Vendor\Models\Vendor;
 
 class ShipmentController
@@ -57,18 +57,14 @@ class ShipmentController
                 'shippingRate:id,uuid,name,method',
             ])
             ->when($request->status && $request->status !== 'all', fn ($q) => $q->byStatus($request->status))
-            ->when($request->boolean('overdue_48h'), fn ($q) =>
-                $q->whereIn('status', [Shipment::STATUS_PENDING, Shipment::STATUS_PROCESSING])
-                    ->where('created_at', '<', now()->subHours(48))
+            ->when($request->boolean('overdue_48h'), fn ($q) => $q->whereIn('status', [Shipment::STATUS_PENDING, Shipment::STATUS_PROCESSING])
+                ->where('created_at', '<', now()->subHours(48))
             )
-            ->when($request->order_uuid, fn ($q, $v) =>
-                $q->where('order_id', Order::findByUuid($v)?->id ?? 0)
+            ->when($request->order_uuid, fn ($q, $v) => $q->where('order_id', Order::findByUuid($v)?->id ?? 0)
             )
-            ->when($request->vendor_uuid, fn ($q, $v) =>
-                $q->where('vendor_id', Vendor::findByUuid($v)?->id ?? 0)
+            ->when($request->vendor_uuid, fn ($q, $v) => $q->where('vendor_id', Vendor::findByUuid($v)?->id ?? 0)
             )
-            ->when($request->courier_uuid, fn ($q, $v) =>
-                $q->where('courier_id', Courier::findByUuid($v)?->id ?? 0)
+            ->when($request->courier_uuid, fn ($q, $v) => $q->where('courier_id', Courier::findByUuid($v)?->id ?? 0)
             )
             ->when($search !== '', function ($q) use ($search) {
                 $prefix = "{$search}%";
@@ -96,26 +92,26 @@ class ShipmentController
         $order = Order::findByUuidOrFail($validated['order_uuid']);
 
         $payload = [
-            'vendor_id'             => !empty($validated['vendor_uuid'])
+            'vendor_id' => ! empty($validated['vendor_uuid'])
                 ? Vendor::findByUuidOrFail($validated['vendor_uuid'])->id
                 : $order->vendor_id,
-            'warehouse_uuid'        => $validated['warehouse_uuid'] ?? null,
-            'order_package_uuid'    => $validated['order_package_uuid'] ?? null,
-            'courier_id'            => !empty($validated['courier_uuid'])
+            'warehouse_uuid' => $validated['warehouse_uuid'] ?? null,
+            'order_package_uuid' => $validated['order_package_uuid'] ?? null,
+            'courier_id' => ! empty($validated['courier_uuid'])
                 ? Courier::findByUuidOrFail($validated['courier_uuid'])->id
                 : null,
-            'shipping_rate_id'      => !empty($validated['shipping_rate_uuid'])
+            'shipping_rate_id' => ! empty($validated['shipping_rate_uuid'])
                 ? ShippingRate::findByUuidOrFail($validated['shipping_rate_uuid'])->id
                 : null,
-            'tracking_number'       => $validated['tracking_number'] ?? null,
+            'tracking_number' => $validated['tracking_number'] ?? null,
             'carrier_tracking_code' => $validated['carrier_tracking_code'] ?? null,
-            'method'                => $validated['method'] ?? $order->shipping_method ?? 'standard',
-            'weight'                => $validated['weight'] ?? null,
-            'shipping_cost'         => $validated['shipping_cost'] ?? $order->shipping_charge ?? 0,
-            'sender_name'           => $validated['sender_name'] ?? null,
-            'sender_phone'          => $validated['sender_phone'] ?? null,
-            'sender_address'        => $validated['sender_address'] ?? null,
-            'notes'                 => $validated['notes'] ?? null,
+            'method' => $validated['method'] ?? $order->shipping_method ?? 'standard',
+            'weight' => $validated['weight'] ?? null,
+            'shipping_cost' => $validated['shipping_cost'] ?? $order->shipping_charge ?? 0,
+            'sender_name' => $validated['sender_name'] ?? null,
+            'sender_phone' => $validated['sender_phone'] ?? null,
+            'sender_address' => $validated['sender_address'] ?? null,
+            'notes' => $validated['notes'] ?? null,
         ];
 
         $shipment = $this->shippingService->createShipmentFromOrder($order, $payload);
@@ -129,11 +125,11 @@ class ShipmentController
     public function bulkStatus(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'shipment_uuids'   => 'required|array|min:1|max:100',
+            'shipment_uuids' => 'required|array|min:1|max:100',
             'shipment_uuids.*' => 'required|uuid|exists:shipments,uuid',
-            'status'           => 'required|string|max:50|in:pending,processing,picked_up,in_transit,out_for_delivery,delivered,failed,returned,cancelled',
-            'location'         => 'nullable|string|max:255',
-            'description'      => 'nullable|string|max:1000',
+            'status' => 'required|string|max:50|in:pending,processing,picked_up,in_transit,out_for_delivery,delivered,failed,returned,cancelled',
+            'location' => 'nullable|string|max:255',
+            'description' => 'nullable|string|max:1000',
         ]);
 
         $report = $this->shippingService->bulkUpdateStatus(
@@ -152,7 +148,7 @@ class ShipmentController
     public function vendorSummary(Request $request): JsonResponse
     {
         $vendor = $request->user()->vendor;
-        if (!$vendor) {
+        if (! $vendor) {
             return $this->forbiddenResponse('You are not a vendor.');
         }
 
@@ -166,7 +162,7 @@ class ShipmentController
     {
         $vendor = $request->user()->vendor;
 
-        if (!$vendor) {
+        if (! $vendor) {
             return $this->forbiddenResponse('You are not a vendor.');
         }
 
@@ -174,13 +170,13 @@ class ShipmentController
         $search = trim((string) ($request->input('search') ?: $request->input('tracking', '')));
 
         $shipments = Shipment::with([
-                'courier:id,uuid,name,display_name,slug,tracking_url_template',
-                'vendor:id,uuid,shop_name,slug',
-                'warehouse:id,uuid,name,code,city,fulfillment_type',
-                'orderPackage:id,uuid,package_number,status',
-                'order:id,uuid,order_number,status,total_amount',
-                'shippingRate:id,uuid,name,method',
-            ])
+            'courier:id,uuid,name,display_name,slug,tracking_url_template',
+            'vendor:id,uuid,shop_name,slug',
+            'warehouse:id,uuid,name,code,city,fulfillment_type',
+            'orderPackage:id,uuid,package_number,status',
+            'order:id,uuid,order_number,status,total_amount',
+            'shippingRate:id,uuid,name,method',
+        ])
             ->where('vendor_id', $vendor->id)
             ->when($request->status && $request->status !== 'all', fn ($q) => $q->byStatus($request->status))
             ->when($request->order_uuid, fn ($q, $v) => $q->where('order_id', Order::findByUuid($v)?->id ?? 0))
@@ -208,7 +204,7 @@ class ShipmentController
     public function vendorStore(StoreShipmentRequest $request): JsonResponse
     {
         $vendor = $request->user()->vendor;
-        if (!$vendor) {
+        if (! $vendor) {
             return $this->forbiddenResponse('You are not a vendor.');
         }
 
@@ -220,24 +216,24 @@ class ShipmentController
         }
 
         $payload = [
-            'vendor_id'             => $vendor->id,
-            'warehouse_uuid'        => $validated['warehouse_uuid'] ?? null,
-            'order_package_uuid'    => $validated['order_package_uuid'] ?? null,
-            'courier_id'            => !empty($validated['courier_uuid'])
+            'vendor_id' => $vendor->id,
+            'warehouse_uuid' => $validated['warehouse_uuid'] ?? null,
+            'order_package_uuid' => $validated['order_package_uuid'] ?? null,
+            'courier_id' => ! empty($validated['courier_uuid'])
                 ? Courier::findByUuidOrFail($validated['courier_uuid'])->id
                 : null,
-            'shipping_rate_id'      => !empty($validated['shipping_rate_uuid'])
+            'shipping_rate_id' => ! empty($validated['shipping_rate_uuid'])
                 ? ShippingRate::findByUuidOrFail($validated['shipping_rate_uuid'])->id
                 : null,
-            'tracking_number'       => $validated['tracking_number'] ?? null,
+            'tracking_number' => $validated['tracking_number'] ?? null,
             'carrier_tracking_code' => $validated['carrier_tracking_code'] ?? null,
-            'method'                => $validated['method'] ?? $order->shipping_method ?? 'standard',
-            'weight'                => $validated['weight'] ?? null,
-            'shipping_cost'         => $validated['shipping_cost'] ?? $order->shipping_charge ?? 0,
-            'sender_name'           => $validated['sender_name'] ?? null,
-            'sender_phone'          => $validated['sender_phone'] ?? null,
-            'sender_address'        => $validated['sender_address'] ?? null,
-            'notes'                 => $validated['notes'] ?? null,
+            'method' => $validated['method'] ?? $order->shipping_method ?? 'standard',
+            'weight' => $validated['weight'] ?? null,
+            'shipping_cost' => $validated['shipping_cost'] ?? $order->shipping_charge ?? 0,
+            'sender_name' => $validated['sender_name'] ?? null,
+            'sender_phone' => $validated['sender_phone'] ?? null,
+            'sender_address' => $validated['sender_address'] ?? null,
+            'notes' => $validated['notes'] ?? null,
         ];
 
         $shipment = $this->shippingService->createShipmentFromOrder($order, $payload);
@@ -251,7 +247,7 @@ class ShipmentController
     public function vendorAssignCourier(AssignCourierRequest $request, Shipment $shipment): JsonResponse
     {
         $vendor = $request->user()->vendor;
-        if (!$vendor || (int) $shipment->vendor_id !== (int) $vendor->id) {
+        if (! $vendor || (int) $shipment->vendor_id !== (int) $vendor->id) {
             return $this->forbiddenResponse();
         }
 
@@ -272,7 +268,7 @@ class ShipmentController
     {
         $vendor = $request->user()->vendor;
 
-        if (!$vendor || (int) $shipment->vendor_id !== (int) $vendor->id) {
+        if (! $vendor || (int) $shipment->vendor_id !== (int) $vendor->id) {
             return $this->forbiddenResponse();
         }
 
@@ -293,7 +289,7 @@ class ShipmentController
     {
         $vendor = $request->user()->vendor;
 
-        if (!$vendor || $shipment->vendor_id !== $vendor->id) {
+        if (! $vendor || $shipment->vendor_id !== $vendor->id) {
             return $this->forbiddenResponse();
         }
 
@@ -313,11 +309,12 @@ class ShipmentController
     {
         $vendor = $request->user()->vendor;
 
-        if (!$vendor || $shipment->vendor_id !== $vendor->id) {
+        if (! $vendor || $shipment->vendor_id !== $vendor->id) {
             return $this->forbiddenResponse();
         }
 
         $history = $this->shippingService->getTrackingHistory($shipment->id);
+
         return $this->successResponse(TrackingHistoryResource::collection($history));
     }
 
@@ -438,7 +435,7 @@ class ShipmentController
     {
         $vendor = $request->user()->vendor;
 
-        if (!$vendor || (int) $shipment->vendor_id !== (int) $vendor->id) {
+        if (! $vendor || (int) $shipment->vendor_id !== (int) $vendor->id) {
             return $this->forbiddenResponse();
         }
 
@@ -452,7 +449,7 @@ class ShipmentController
     {
         $vendor = $request->user()->vendor;
 
-        if (!$vendor || (int) $shipment->vendor_id !== (int) $vendor->id) {
+        if (! $vendor || (int) $shipment->vendor_id !== (int) $vendor->id) {
             return $this->forbiddenResponse();
         }
 
@@ -462,6 +459,7 @@ class ShipmentController
     public function tracking(Shipment $shipment): JsonResponse
     {
         $history = $this->shippingService->getTrackingHistory($shipment->id);
+
         return $this->successResponse(TrackingHistoryResource::collection($history));
     }
 
@@ -469,7 +467,7 @@ class ShipmentController
     {
         $shipment = $this->shippingService->findByTrackingNumber($trackingNumber);
 
-        if (!$shipment) {
+        if (! $shipment) {
             return $this->errorResponse('Shipment not found with this tracking number.', null, 404);
         }
 

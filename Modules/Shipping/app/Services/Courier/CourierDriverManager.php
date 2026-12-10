@@ -49,16 +49,16 @@ class CourierDriverManager
         $key = strtolower(trim($providerStatus));
 
         return match ($key) {
-            'pending', 'in_review', 'hold', 'on_hold'      => 'pending',
-            'processing', 'approved'                        => 'processing',
-            'picked_up', 'picked', 'received'               => 'picked_up',
+            'pending', 'in_review', 'hold', 'on_hold' => 'pending',
+            'processing', 'approved' => 'processing',
+            'picked_up', 'picked', 'received' => 'picked_up',
             'in_transit', 'transit', 'dispatched', 'shipped' => 'in_transit',
-            'out_for_delivery', 'out-for-delivery'          => 'out_for_delivery',
-            'delivered', 'completed', 'success'             => 'delivered',
+            'out_for_delivery', 'out-for-delivery' => 'out_for_delivery',
+            'delivered', 'completed', 'success' => 'delivered',
             'failed', 'failed_delivery', 'cancelled_by_customer' => 'failed',
-            'returned', 'return', 'returned_to_merchant'    => 'returned',
-            'cancelled', 'canceled'                         => 'cancelled',
-            default                                         => null,
+            'returned', 'return', 'returned_to_merchant' => 'returned',
+            'cancelled', 'canceled' => 'cancelled',
+            default => null,
         };
     }
 }

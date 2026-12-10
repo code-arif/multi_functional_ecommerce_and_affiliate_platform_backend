@@ -88,6 +88,7 @@ class ShippingService
             ->filter(function (array $entry) use ($safeWeight) {
                 /** @var ShippingRate $rate */
                 $rate = $entry['rate'];
+
                 return $rate->max_weight === null || $safeWeight <= (float) $rate->max_weight;
             })
             ->map(function (array $entry) use ($safeWeight, $safeCount, $subtotal) {
@@ -98,24 +99,24 @@ class ShippingService
                 $cost = $rate->calculateCost($safeWeight, $safeCount, $subtotal);
 
                 return [
-                    'uuid'               => $rate->uuid,
-                    'name'               => $rate->name,
-                    'method'             => $rate->method,
-                    'cost'               => $cost,
-                    'base_rate'          => (float) $rate->base_rate,
-                    'free_shipping_min'  => $rate->free_shipping_min !== null ? (float) $rate->free_shipping_min : null,
-                    'is_free_shipping'   => $subtotal !== null && $rate->isFreeShipping($subtotal),
-                    'max_weight'         => $rate->max_weight !== null ? (float) $rate->max_weight : null,
-                    'estimated_days'     => $rate->getEstimatedDeliveryText(),
-                    'zone'               => [
+                    'uuid' => $rate->uuid,
+                    'name' => $rate->name,
+                    'method' => $rate->method,
+                    'cost' => $cost,
+                    'base_rate' => (float) $rate->base_rate,
+                    'free_shipping_min' => $rate->free_shipping_min !== null ? (float) $rate->free_shipping_min : null,
+                    'is_free_shipping' => $subtotal !== null && $rate->isFreeShipping($subtotal),
+                    'max_weight' => $rate->max_weight !== null ? (float) $rate->max_weight : null,
+                    'estimated_days' => $rate->getEstimatedDeliveryText(),
+                    'zone' => [
                         'uuid' => $zone->uuid,
                         'name' => $zone->name,
                     ],
-                    'courier'            => $rate->courier ? [
-                        'uuid'         => $rate->courier->uuid,
-                        'name'         => $rate->courier->name,
+                    'courier' => $rate->courier ? [
+                        'uuid' => $rate->courier->uuid,
+                        'name' => $rate->courier->name,
                         'display_name' => $rate->courier->display_name,
-                        'slug'         => $rate->courier->slug,
+                        'slug' => $rate->courier->slug,
                     ] : null,
                 ];
             })
@@ -160,7 +161,7 @@ class ShippingService
         return DB::transaction(function () use ($order, $data, $recipientName, $recipientPhone, $recipientAddress) {
             $courierId = $data['courier_id'] ?? null;
             $status = $courierId ? Shipment::STATUS_PROCESSING : Shipment::STATUS_PENDING;
-            $trackingNumber = !empty($data['tracking_number'])
+            $trackingNumber = ! empty($data['tracking_number'])
                 ? trim((string) $data['tracking_number'])
                 : ($order->tracking_number ?: $this->generateTrackingNumber());
 
@@ -179,25 +180,25 @@ class ShippingService
                 ?? $this->formatWarehouseAddress($warehouse);
 
             $shipment = Shipment::create([
-                'order_id'              => $order->id,
-                'order_package_id'      => $orderPackage?->id,
-                'vendor_id'             => $data['vendor_id'] ?? $order->vendor_id ?? null,
-                'warehouse_id'          => $warehouse?->id,
-                'courier_id'            => $courierId,
-                'shipping_rate_id'      => $data['shipping_rate_id'] ?? null,
-                'tracking_number'       => $trackingNumber,
+                'order_id' => $order->id,
+                'order_package_id' => $orderPackage?->id,
+                'vendor_id' => $data['vendor_id'] ?? $order->vendor_id ?? null,
+                'warehouse_id' => $warehouse?->id,
+                'courier_id' => $courierId,
+                'shipping_rate_id' => $data['shipping_rate_id'] ?? null,
+                'tracking_number' => $trackingNumber,
                 'carrier_tracking_code' => $data['carrier_tracking_code'] ?? null,
-                'status'                => $status,
-                'method'                => $data['method'] ?? ($order->shipping_method ?? 'standard'),
-                'weight'                => $data['weight'] ?? $orderPackage?->weight ?? null,
-                'shipping_cost'         => $data['shipping_cost'] ?? $order->shipping_charge ?? 0,
-                'sender_name'           => $senderName,
-                'sender_phone'          => $senderPhone,
-                'sender_address'        => $senderAddress,
-                'recipient_name'        => $recipientName,
-                'recipient_phone'       => $recipientPhone,
-                'recipient_address'     => $recipientAddress,
-                'notes'                 => $data['notes'] ?? null,
+                'status' => $status,
+                'method' => $data['method'] ?? ($order->shipping_method ?? 'standard'),
+                'weight' => $data['weight'] ?? $orderPackage?->weight ?? null,
+                'shipping_cost' => $data['shipping_cost'] ?? $order->shipping_charge ?? 0,
+                'sender_name' => $senderName,
+                'sender_phone' => $senderPhone,
+                'sender_address' => $senderAddress,
+                'recipient_name' => $recipientName,
+                'recipient_phone' => $recipientPhone,
+                'recipient_address' => $recipientAddress,
+                'notes' => $data['notes'] ?? null,
             ]);
 
             $shipment->addTrackingEntry(
@@ -249,7 +250,7 @@ class ShippingService
                 abort(422, "Cannot reassign courier when shipment is '{$shipment->status}'.");
             }
 
-            $resolvedTracking = !empty($trackingNumber)
+            $resolvedTracking = ! empty($trackingNumber)
                 ? trim($trackingNumber)
                 : ($shipment->tracking_number ?: $this->generateTrackingNumber());
 
@@ -258,10 +259,10 @@ class ShippingService
                 : $shipment->status;
 
             $updates = [
-                'courier_id'            => $courier->id,
-                'tracking_number'       => $resolvedTracking,
+                'courier_id' => $courier->id,
+                'tracking_number' => $resolvedTracking,
                 'carrier_tracking_code' => $carrierTrackingCode ?? $shipment->carrier_tracking_code,
-                'status'                => $nextStatus,
+                'status' => $nextStatus,
             ];
 
             if ($shippingCost !== null) {
@@ -275,7 +276,7 @@ class ShippingService
 
             if ($shipment->order_id && ($order = Order::find($shipment->order_id))) {
                 $order->update([
-                    'tracking_number'  => $resolvedTracking,
+                    'tracking_number' => $resolvedTracking,
                     'shipping_carrier' => $label,
                 ]);
             }
@@ -283,7 +284,7 @@ class ShippingService
             if ($shipment->order_package_id && ($package = OrderPackage::find($shipment->order_package_id))) {
                 $package->update([
                     'tracking_number' => $resolvedTracking,
-                    'courier_name'    => $label,
+                    'courier_name' => $label,
                 ]);
             }
 
@@ -305,7 +306,7 @@ class ShippingService
         return DB::transaction(function () use ($shipmentId, $status, $description, $location, $trackingNumber, $notes) {
             $shipment = Shipment::whereKey($shipmentId)->lockForUpdate()->firstOrFail();
 
-            if (!$shipment->canTransitionTo($status)) {
+            if (! $shipment->canTransitionTo($status)) {
                 abort(422, "Invalid shipment transition from '{$shipment->status}' to '{$status}'.");
             }
 
@@ -324,16 +325,16 @@ class ShippingService
 
             $updateData = ['status' => $status];
 
-            if (!empty($trackingNumber)) {
+            if (! empty($trackingNumber)) {
                 $updateData['tracking_number'] = trim($trackingNumber);
             }
             if ($notes !== null) {
                 $updateData['notes'] = $notes;
             }
-            if (in_array($status, [Shipment::STATUS_PICKED_UP, Shipment::STATUS_IN_TRANSIT, Shipment::STATUS_OUT_FOR_DELIVERY], true) && !$shipment->shipped_at) {
+            if (in_array($status, [Shipment::STATUS_PICKED_UP, Shipment::STATUS_IN_TRANSIT, Shipment::STATUS_OUT_FOR_DELIVERY], true) && ! $shipment->shipped_at) {
                 $updateData['shipped_at'] = now();
             }
-            if ($status === Shipment::STATUS_DELIVERED && !$shipment->delivered_at) {
+            if ($status === Shipment::STATUS_DELIVERED && ! $shipment->delivered_at) {
                 $updateData['delivered_at'] = now();
             }
 
@@ -373,12 +374,13 @@ class ShippingService
         $errors = [];
 
         foreach ($shipments as $shipment) {
-            if (!$shipment->canTransitionTo($status)) {
+            if (! $shipment->canTransitionTo($status)) {
                 $skipped++;
                 $errors[] = [
-                    'uuid'   => $shipment->uuid,
+                    'uuid' => $shipment->uuid,
                     'reason' => "Cannot transition from '{$shipment->status}' to '{$status}'.",
                 ];
+
                 continue;
             }
 
@@ -389,7 +391,7 @@ class ShippingService
         return [
             'updated_count' => $updated,
             'skipped_count' => $skipped,
-            'errors'        => $errors,
+            'errors' => $errors,
         ];
     }
 
@@ -397,7 +399,7 @@ class ShippingService
     {
         $shipment = Shipment::findOrFail($shipmentId);
         $shipment->update([
-            'tracking_number'       => $trackingNumber,
+            'tracking_number' => $trackingNumber,
             'carrier_tracking_code' => $carrierCode ?? $trackingNumber,
         ]);
 
@@ -465,22 +467,22 @@ class ShippingService
         $deliveredCount = (int) ($shipmentAgg->delivered_count ?? 0);
 
         return [
-            'total_shipments'        => $totalShipments,
-            'pending_count'          => (int) ($shipmentAgg->pending_count ?? 0),
-            'processing_count'       => (int) ($shipmentAgg->processing_count ?? 0),
-            'in_transit_count'       => (int) ($shipmentAgg->in_transit_count ?? 0),
-            'delivered_count'        => $deliveredCount,
-            'exception_count'        => (int) ($shipmentAgg->exception_count ?? 0),
-            'overdue_48h_count'      => (int) ($shipmentAgg->overdue_48h_count ?? 0),
-            'delivery_success_pct'   => $totalShipments > 0 ? round(($deliveredCount / $totalShipments) * 100, 1) : 0.0,
+            'total_shipments' => $totalShipments,
+            'pending_count' => (int) ($shipmentAgg->pending_count ?? 0),
+            'processing_count' => (int) ($shipmentAgg->processing_count ?? 0),
+            'in_transit_count' => (int) ($shipmentAgg->in_transit_count ?? 0),
+            'delivered_count' => $deliveredCount,
+            'exception_count' => (int) ($shipmentAgg->exception_count ?? 0),
+            'overdue_48h_count' => (int) ($shipmentAgg->overdue_48h_count ?? 0),
+            'delivery_success_pct' => $totalShipments > 0 ? round(($deliveredCount / $totalShipments) * 100, 1) : 0.0,
             'total_shipping_revenue' => round((float) ($shipmentAgg->total_shipping_revenue ?? 0), 2),
-            'total_pickups'          => (int) ($pickupAgg->total_pickups ?? 0),
-            'pending_pickups'        => (int) ($pickupAgg->pending_pickups ?? 0),
-            'scheduled_pickups'      => (int) ($pickupAgg->scheduled_pickups ?? 0),
-            'completed_pickups'      => (int) ($pickupAgg->completed_pickups ?? 0),
-            'active_couriers'        => Courier::active()->count(),
-            'active_zones'           => ShippingZone::active()->count(),
-            'active_rates'           => ShippingRate::active()->count(),
+            'total_pickups' => (int) ($pickupAgg->total_pickups ?? 0),
+            'pending_pickups' => (int) ($pickupAgg->pending_pickups ?? 0),
+            'scheduled_pickups' => (int) ($pickupAgg->scheduled_pickups ?? 0),
+            'completed_pickups' => (int) ($pickupAgg->completed_pickups ?? 0),
+            'active_couriers' => Courier::active()->count(),
+            'active_zones' => ShippingZone::active()->count(),
+            'active_rates' => ShippingRate::active()->count(),
         ];
     }
 
@@ -535,28 +537,28 @@ class ShippingService
                 if (in_array($lockedOrder->status, [OrderStatus::Confirmed->value, OrderStatus::Processing->value], true)) {
                     $packPayload = [
                         'mark_ready_to_ship' => true,
-                        'shipping_carrier'   => $carrierName,
-                        'tracking_number'    => $trackingNumber,
-                        'weight'             => $data['weight'] ?? null,
-                        'note'               => $data['notes'] ?? $data['note'] ?? null,
+                        'shipping_carrier' => $carrierName,
+                        'tracking_number' => $trackingNumber,
+                        'weight' => $data['weight'] ?? null,
+                        'note' => $data['notes'] ?? $data['note'] ?? null,
                     ];
 
                     if ($warehouse && $lockedOrder->packages()->count() === 0) {
                         $packPayload['packages'] = [[
-                            'warehouse_uuid'  => $warehouse->uuid,
-                            'courier_name'    => $carrierName,
+                            'warehouse_uuid' => $warehouse->uuid,
+                            'courier_name' => $carrierName,
                             'tracking_number' => $trackingNumber,
-                            'weight'          => $data['weight'] ?? null,
-                            'notes'           => $data['notes'] ?? null,
+                            'weight' => $data['weight'] ?? null,
+                            'notes' => $data['notes'] ?? null,
                         ]];
                     }
 
                     $lockedOrder = $orderService->packOrder($lockedOrder, $packPayload, $actor, $actorType);
                 } elseif ($lockedOrder->status === OrderStatus::ReadyToShip->value) {
                     $lockedOrder->update([
-                        'tracking_number'  => $trackingNumber,
+                        'tracking_number' => $trackingNumber,
                         'shipping_carrier' => $carrierName ?: $lockedOrder->shipping_carrier,
-                        'warehouse_id'     => $warehouse?->id ?? $lockedOrder->warehouse_id,
+                        'warehouse_id' => $warehouse?->id ?? $lockedOrder->warehouse_id,
                     ]);
                 } else {
                     abort(422, "Order #{$lockedOrder->order_number} cannot be dispatched from status '{$lockedOrder->status}'.");
@@ -581,15 +583,15 @@ class ShippingService
                     );
                 } else {
                     $createdShipments->push($existing ?: $this->createShipmentFromOrder($lockedOrder, [
-                        'vendor_id'             => $lockedOrder->vendor_id,
-                        'warehouse_id'          => $warehouse?->id,
-                        'courier_id'            => $courier?->id,
-                        'tracking_number'       => $trackingNumber,
+                        'vendor_id' => $lockedOrder->vendor_id,
+                        'warehouse_id' => $warehouse?->id,
+                        'courier_id' => $courier?->id,
+                        'tracking_number' => $trackingNumber,
                         'carrier_tracking_code' => $data['carrier_tracking_code'] ?? null,
-                        'method'                => $data['method'] ?? ($lockedOrder->shipping_method ?? 'standard'),
-                        'weight'                => $data['weight'] ?? null,
-                        'shipping_cost'         => $data['shipping_cost'] ?? $lockedOrder->shipping_charge ?? 0,
-                        'notes'                 => $data['notes'] ?? null,
+                        'method' => $data['method'] ?? ($lockedOrder->shipping_method ?? 'standard'),
+                        'weight' => $data['weight'] ?? null,
+                        'shipping_cost' => $data['shipping_cost'] ?? $lockedOrder->shipping_charge ?? 0,
+                        'notes' => $data['notes'] ?? null,
                     ]));
                 }
             } else {
@@ -611,16 +613,16 @@ class ShippingService
                         }
                     } else {
                         $createdShipments->push($this->createShipmentFromOrder($lockedOrder, [
-                            'order_package_id'      => $pkg->id,
-                            'vendor_id'             => $lockedOrder->vendor_id,
-                            'warehouse_id'          => $warehouse?->id ?? $pkg->warehouse_id,
-                            'courier_id'            => $courier?->id,
-                            'tracking_number'       => $pkgTracking,
+                            'order_package_id' => $pkg->id,
+                            'vendor_id' => $lockedOrder->vendor_id,
+                            'warehouse_id' => $warehouse?->id ?? $pkg->warehouse_id,
+                            'courier_id' => $courier?->id,
+                            'tracking_number' => $pkgTracking,
                             'carrier_tracking_code' => $data['carrier_tracking_code'] ?? null,
-                            'method'                => $data['method'] ?? ($lockedOrder->shipping_method ?? 'standard'),
-                            'weight'                => $data['weight'] ?? $pkg->weight,
-                            'shipping_cost'         => $index === 0 ? ($data['shipping_cost'] ?? $lockedOrder->shipping_charge ?? 0) : 0,
-                            'notes'                 => $data['notes'] ?? null,
+                            'method' => $data['method'] ?? ($lockedOrder->shipping_method ?? 'standard'),
+                            'weight' => $data['weight'] ?? $pkg->weight,
+                            'shipping_cost' => $index === 0 ? ($data['shipping_cost'] ?? $lockedOrder->shipping_charge ?? 0) : 0,
+                            'notes' => $data['notes'] ?? null,
                         ]));
                     }
                 }
@@ -629,16 +631,16 @@ class ShippingService
             $pickup = null;
             if (! empty($data['schedule_pickup']) && $courier && $lockedOrder->vendor_id) {
                 $pickup = $this->createPickupRequest((int) $lockedOrder->vendor_id, [
-                    'courier_uuid'     => $courier->uuid,
-                    'warehouse_uuid'   => $warehouse?->uuid,
-                    'pickup_date'      => $data['pickup_date'] ?? now()->toDateString(),
+                    'courier_uuid' => $courier->uuid,
+                    'warehouse_uuid' => $warehouse?->uuid,
+                    'pickup_date' => $data['pickup_date'] ?? now()->toDateString(),
                     'pickup_time_from' => $data['pickup_time_from'] ?? '10:00',
-                    'pickup_time_to'   => $data['pickup_time_to'] ?? '17:00',
-                    'address'          => $data['pickup_address'] ?? null,
-                    'contact_name'     => $data['pickup_contact_name'] ?? null,
-                    'contact_phone'    => $data['pickup_contact_phone'] ?? null,
-                    'notes'            => $data['pickup_notes'] ?? "Pickup for Order #{$lockedOrder->order_number}",
-                    'order_uuids'      => [$lockedOrder->uuid],
+                    'pickup_time_to' => $data['pickup_time_to'] ?? '17:00',
+                    'address' => $data['pickup_address'] ?? null,
+                    'contact_name' => $data['pickup_contact_name'] ?? null,
+                    'contact_phone' => $data['pickup_contact_phone'] ?? null,
+                    'notes' => $data['pickup_notes'] ?? "Pickup for Order #{$lockedOrder->order_number}",
+                    'order_uuids' => [$lockedOrder->uuid],
                 ]);
             }
 
@@ -659,10 +661,10 @@ class ShippingService
             ]);
 
             return [
-                'order'     => $freshOrder,
-                'shipment'  => $createdShipments->first(),
+                'order' => $freshOrder,
+                'shipment' => $createdShipments->first(),
                 'shipments' => $createdShipments,
-                'pickup'    => $pickup,
+                'pickup' => $pickup,
             ];
         });
     }
@@ -691,26 +693,26 @@ class ShippingService
             $parcels = $data['parcels'] ?? null;
             if (empty($parcels) && $orders->isNotEmpty()) {
                 $parcels = $orders->map(fn (Order $o) => [
-                    'order_uuid'   => $o->uuid,
+                    'order_uuid' => $o->uuid,
                     'order_number' => $o->order_number,
-                    'quantity'     => (int) $o->items->sum('quantity'),
-                    'weight'       => (float) ($o->packages->sum('weight') ?: 0),
+                    'quantity' => (int) $o->items->sum('quantity'),
+                    'weight' => (float) ($o->packages->sum('weight') ?: 0),
                 ])->values()->all();
             }
 
             $pickup = PickupRequest::create([
-                'vendor_id'        => $vendorId,
-                'warehouse_id'     => $warehouse?->id,
-                'courier_id'       => Courier::findByUuidOrFail($data['courier_uuid'])->id,
-                'status'           => PickupRequest::STATUS_PENDING,
-                'pickup_date'      => $data['pickup_date'],
+                'vendor_id' => $vendorId,
+                'warehouse_id' => $warehouse?->id,
+                'courier_id' => Courier::findByUuidOrFail($data['courier_uuid'])->id,
+                'status' => PickupRequest::STATUS_PENDING,
+                'pickup_date' => $data['pickup_date'],
                 'pickup_time_from' => $data['pickup_time_from'],
-                'pickup_time_to'   => $data['pickup_time_to'],
-                'address'          => $address ?: 'Vendor Storefront Address',
-                'contact_name'     => $contactName,
-                'contact_phone'    => $contactPhone,
-                'notes'            => $data['notes'] ?? null,
-                'parcels'          => $parcels,
+                'pickup_time_to' => $data['pickup_time_to'],
+                'address' => $address ?: 'Vendor Storefront Address',
+                'contact_name' => $contactName,
+                'contact_phone' => $contactPhone,
+                'notes' => $data['notes'] ?? null,
+                'parcels' => $parcels,
             ]);
 
             if ($orders->isNotEmpty()) {
@@ -734,7 +736,7 @@ class ShippingService
     {
         return DB::transaction(function () use ($pickup) {
             $pickup->update([
-                'status'       => PickupRequest::STATUS_PICKED_UP,
+                'status' => PickupRequest::STATUS_PICKED_UP,
                 'scheduled_at' => $pickup->scheduled_at ?? now(),
                 'picked_up_at' => now(),
             ]);
@@ -790,13 +792,13 @@ class ShippingService
 
         $targetOrderStatus = match ($shipmentStatus) {
             Shipment::STATUS_PICKED_UP,
-            Shipment::STATUS_IN_TRANSIT       => OrderStatus::Shipped,
+            Shipment::STATUS_IN_TRANSIT => OrderStatus::Shipped,
             Shipment::STATUS_OUT_FOR_DELIVERY => OrderStatus::OutForDelivery,
-            Shipment::STATUS_DELIVERED        => OrderStatus::Delivered,
-            Shipment::STATUS_FAILED           => OrderStatus::FailedDelivery,
-            Shipment::STATUS_RETURNED         => OrderStatus::Returned,
-            Shipment::STATUS_CANCELLED        => OrderStatus::fromValue($order->status)?->isCancelable() ? OrderStatus::Cancelled : null,
-            default                           => null,
+            Shipment::STATUS_DELIVERED => OrderStatus::Delivered,
+            Shipment::STATUS_FAILED => OrderStatus::FailedDelivery,
+            Shipment::STATUS_RETURNED => OrderStatus::Returned,
+            Shipment::STATUS_CANCELLED => OrderStatus::fromValue($order->status)?->isCancelable() ? OrderStatus::Cancelled : null,
+            default => null,
         };
 
         if (! $targetOrderStatus || $order->status === $targetOrderStatus->value) {
@@ -838,10 +840,10 @@ class ShippingService
             });
         } catch (\Throwable $e) {
             Log::channel('orders')->warning('Failed to sync order status from shipment', [
-                'shipment_id'     => $shipment->id,
-                'order_id'        => $order->id,
+                'shipment_id' => $shipment->id,
+                'order_id' => $order->id,
                 'shipment_status' => $shipmentStatus,
-                'error'           => $e->getMessage(),
+                'error' => $e->getMessage(),
             ]);
         }
     }
@@ -894,7 +896,7 @@ class ShippingService
 
     private function generateTrackingNumber(): string
     {
-        return 'TRK-' . now()->format('Ymd') . '-' . strtoupper(Str::random(6));
+        return 'TRK-'.now()->format('Ymd').'-'.strtoupper(Str::random(6));
     }
 
     private function formatOrderAddress(Order $order, array $shippingAddress): string
@@ -908,7 +910,7 @@ class ShippingService
             $order->shipping_country ?? ($shippingAddress['country'] ?? null),
         ]);
 
-        return !empty($parts)
+        return ! empty($parts)
             ? implode(', ', $parts)
             : (is_string($order->shipping_address) ? $order->shipping_address : '');
     }
@@ -916,16 +918,16 @@ class ShippingService
     private function getDefaultStatusDescription(string $status): string
     {
         return match ($status) {
-            Shipment::STATUS_PENDING          => 'Shipment created and pending processing.',
-            Shipment::STATUS_PROCESSING       => 'Shipment is being prepared.',
-            Shipment::STATUS_PICKED_UP        => 'Package has been picked up by the courier.',
-            Shipment::STATUS_IN_TRANSIT       => 'Shipment is in transit to destination.',
+            Shipment::STATUS_PENDING => 'Shipment created and pending processing.',
+            Shipment::STATUS_PROCESSING => 'Shipment is being prepared.',
+            Shipment::STATUS_PICKED_UP => 'Package has been picked up by the courier.',
+            Shipment::STATUS_IN_TRANSIT => 'Shipment is in transit to destination.',
             Shipment::STATUS_OUT_FOR_DELIVERY => 'Package is out for delivery.',
-            Shipment::STATUS_DELIVERED        => 'Package has been delivered successfully.',
-            Shipment::STATUS_FAILED           => 'Delivery attempt failed.',
-            Shipment::STATUS_RETURNED         => 'Package has been returned to sender.',
-            Shipment::STATUS_CANCELLED        => 'Shipment has been cancelled.',
-            default                           => "Status updated to: {$status}",
+            Shipment::STATUS_DELIVERED => 'Package has been delivered successfully.',
+            Shipment::STATUS_FAILED => 'Delivery attempt failed.',
+            Shipment::STATUS_RETURNED => 'Package has been returned to sender.',
+            Shipment::STATUS_CANCELLED => 'Shipment has been cancelled.',
+            default => "Status updated to: {$status}",
         };
     }
 }

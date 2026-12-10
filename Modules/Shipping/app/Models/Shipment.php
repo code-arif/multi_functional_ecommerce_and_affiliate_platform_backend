@@ -2,18 +2,15 @@
 
 namespace Modules\Shipping\Models;
 
-use Modules\Inventory\Models\Warehouse;
-use Modules\Orders\Models\Order;
-use Modules\Orders\Models\OrderPackage;
-use Modules\Vendor\Models\Vendor;
-use Modules\Shipping\Models\Courier;
-use Modules\Shipping\Models\ShippingRate;
-use Modules\Shipping\Models\TrackingHistory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Modules\Core\Traits\HasUuid;
+use Modules\Inventory\Models\Warehouse;
+use Modules\Orders\Models\Order;
+use Modules\Orders\Models\OrderPackage;
+use Modules\Vendor\Models\Vendor;
 
 class Shipment extends Model
 {
@@ -54,27 +51,35 @@ class Shipment extends Model
     ];
 
     protected $casts = [
-        'weight'        => 'decimal:2',
+        'weight' => 'decimal:2',
         'shipping_cost' => 'decimal:2',
-        'meta'          => 'array',
-        'shipped_at'             => 'datetime',
-        'delivered_at'           => 'datetime',
-        'delivery_otp_sent_at'   => 'datetime',
-        'delivery_otp_expires_at'=> 'datetime',
-        'delivery_otp_attempts'  => 'integer',
+        'meta' => 'array',
+        'shipped_at' => 'datetime',
+        'delivered_at' => 'datetime',
+        'delivery_otp_sent_at' => 'datetime',
+        'delivery_otp_expires_at' => 'datetime',
+        'delivery_otp_attempts' => 'integer',
     ];
 
     // ─── Status Constants ─────────────────────────────────────────
 
-    const STATUS_PENDING       = 'pending';
-    const STATUS_PROCESSING    = 'processing';
-    const STATUS_PICKED_UP     = 'picked_up';
-    const STATUS_IN_TRANSIT    = 'in_transit';
+    const STATUS_PENDING = 'pending';
+
+    const STATUS_PROCESSING = 'processing';
+
+    const STATUS_PICKED_UP = 'picked_up';
+
+    const STATUS_IN_TRANSIT = 'in_transit';
+
     const STATUS_OUT_FOR_DELIVERY = 'out_for_delivery';
-    const STATUS_DELIVERED     = 'delivered';
-    const STATUS_FAILED        = 'failed';
-    const STATUS_RETURNED      = 'returned';
-    const STATUS_CANCELLED     = 'cancelled';
+
+    const STATUS_DELIVERED = 'delivered';
+
+    const STATUS_FAILED = 'failed';
+
+    const STATUS_RETURNED = 'returned';
+
+    const STATUS_CANCELLED = 'cancelled';
 
     const STATUSES = [
         self::STATUS_PENDING,
@@ -227,9 +232,9 @@ class Shipment extends Model
     public function markAsShipped(?string $trackingNumber = null): void
     {
         $this->update([
-            'status'             => self::STATUS_IN_TRANSIT,
-            'tracking_number'    => $trackingNumber ?? $this->tracking_number,
-            'shipped_at'         => now(),
+            'status' => self::STATUS_IN_TRANSIT,
+            'tracking_number' => $trackingNumber ?? $this->tracking_number,
+            'shipped_at' => now(),
         ]);
 
         $this->addTrackingEntry(self::STATUS_IN_TRANSIT, 'Shipment is in transit.');
@@ -238,7 +243,7 @@ class Shipment extends Model
     public function markAsDelivered(): void
     {
         $this->update([
-            'status'       => self::STATUS_DELIVERED,
+            'status' => self::STATUS_DELIVERED,
             'delivered_at' => now(),
         ]);
 
@@ -249,7 +254,7 @@ class Shipment extends Model
     {
         $this->update([
             'status' => self::STATUS_FAILED,
-            'notes'  => $reason,
+            'notes' => $reason,
         ]);
 
         $this->addTrackingEntry(self::STATUS_FAILED, $reason);
@@ -258,10 +263,10 @@ class Shipment extends Model
     public function addTrackingEntry(string $status, string $description, ?string $location = null): TrackingHistory
     {
         return $this->trackingHistories()->create([
-            'status'      => $status,
+            'status' => $status,
             'description' => $description,
-            'location'    => $location,
-            'tracked_at'  => now(),
+            'location' => $location,
+            'tracked_at' => now(),
         ]);
     }
 }

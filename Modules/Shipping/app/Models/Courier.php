@@ -30,8 +30,8 @@ class Courier extends Model
 
     protected $casts = [
         'supported_services' => 'array',
-        'is_active'          => 'boolean',
-        'sort_order'         => 'integer',
+        'is_active' => 'boolean',
+        'sort_order' => 'integer',
     ];
 
     public function scopeActive($query)
@@ -70,7 +70,7 @@ class Courier extends Model
 
     public function buildTrackingUrl(?string $trackingCode): ?string
     {
-        if (!$this->tracking_url_template || !$trackingCode) {
+        if (! $this->tracking_url_template || ! $trackingCode) {
             return null;
         }
 

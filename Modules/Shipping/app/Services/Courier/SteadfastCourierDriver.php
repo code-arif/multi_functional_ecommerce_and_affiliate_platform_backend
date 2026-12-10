@@ -35,12 +35,12 @@ class SteadfastCourierDriver implements CourierDriverInterface
         $this->assertConfigured();
 
         $payload = [
-            'invoice'            => (string) ($shipment->order?->order_number ?? $shipment->tracking_number),
-            'recipient_name'     => (string) $shipment->recipient_name,
-            'recipient_phone'    => (string) $shipment->recipient_phone,
-            'recipient_address'  => (string) $shipment->recipient_address,
-            'cod_amount'         => $this->codAmount($shipment),
-            'note'               => (string) ($shipment->notes ?? ''),
+            'invoice' => (string) ($shipment->order?->order_number ?? $shipment->tracking_number),
+            'recipient_name' => (string) $shipment->recipient_name,
+            'recipient_phone' => (string) $shipment->recipient_phone,
+            'recipient_address' => (string) $shipment->recipient_address,
+            'cod_amount' => $this->codAmount($shipment),
+            'note' => (string) ($shipment->notes ?? ''),
         ];
 
         try {
@@ -61,9 +61,9 @@ class SteadfastCourierDriver implements CourierDriverInterface
 
         return [
             'consignment_id' => isset($consignment['consignment_id']) ? (string) $consignment['consignment_id'] : null,
-            'tracking_code'  => isset($consignment['tracking_code']) ? (string) $consignment['tracking_code'] : null,
-            'label_url'      => null,
-            'raw'            => $body,
+            'tracking_code' => isset($consignment['tracking_code']) ? (string) $consignment['tracking_code'] : null,
+            'label_url' => null,
+            'raw' => $body,
         ];
     }
 
@@ -81,7 +81,7 @@ class SteadfastCourierDriver implements CourierDriverInterface
         $this->assertConfigured();
 
         try {
-            $response = $this->client()->get('/status_by_trackingcode/' . rawurlencode($trackingCode));
+            $response = $this->client()->get('/status_by_trackingcode/'.rawurlencode($trackingCode));
         } catch (\Throwable $e) {
             throw CourierDriverException::fromProvider($this->slug(), $e);
         }
@@ -106,9 +106,9 @@ class SteadfastCourierDriver implements CourierDriverInterface
 
         return Http::baseUrl(rtrim((string) ($cfg['base_url'] ?? 'https://portal.packzy.com/api/v1'), '/'))
             ->withHeaders([
-                'Api-Key'    => (string) $cfg['api_key'],
+                'Api-Key' => (string) $cfg['api_key'],
                 'Secret-Key' => (string) $cfg['secret_key'],
-                'Accept'     => 'application/json',
+                'Accept' => 'application/json',
             ])
             ->timeout((int) ($cfg['timeout'] ?? 15));
     }

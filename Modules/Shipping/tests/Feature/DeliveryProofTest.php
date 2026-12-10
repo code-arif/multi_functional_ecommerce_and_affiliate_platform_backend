@@ -33,11 +33,17 @@ class DeliveryProofTest extends TestCase
     use RefreshDatabase;
 
     private User $vendorUser;
+
     private Vendor $vendor;
+
     private User $admin;
+
     private User $customer;
+
     private Warehouse $warehouse;
+
     private Courier $courier;
+
     private Product $product;
 
     protected function setUp(): void
@@ -53,8 +59,8 @@ class DeliveryProofTest extends TestCase
         $this->vendorUser->assignRole($vendorRole);
 
         $this->vendor = Vendor::factory()->create([
-            'user_id'         => $this->vendorUser->id,
-            'status'          => 'active',
+            'user_id' => $this->vendorUser->id,
+            'status' => 'active',
             'commission_rate' => 10.00,
             'commission_type' => 'percentage',
         ]);
@@ -70,45 +76,45 @@ class DeliveryProofTest extends TestCase
         $this->customer = User::factory()->create(['status' => 'active', 'email' => 'buyer@example.com']);
 
         $this->warehouse = Warehouse::create([
-            'vendor_id'      => $this->vendor->id,
-            'name'           => 'Demra Fulfillment Hub',
-            'slug'           => 'demra-hub-' . $this->vendor->id,
-            'code'           => 'HUB-DEM-' . $this->vendor->id,
+            'vendor_id' => $this->vendor->id,
+            'name' => 'Demra Fulfillment Hub',
+            'slug' => 'demra-hub-'.$this->vendor->id,
+            'code' => 'HUB-DEM-'.$this->vendor->id,
             'address_line_1' => 'House 7, Road 2, Demra',
-            'city'           => 'Dhaka',
-            'country'        => 'Bangladesh',
-            'contact_name'   => 'Nadia Dispatch',
-            'contact_phone'  => '01711000011',
-            'is_default'     => true,
-            'is_active'      => true,
+            'city' => 'Dhaka',
+            'country' => 'Bangladesh',
+            'contact_name' => 'Nadia Dispatch',
+            'contact_phone' => '01711000011',
+            'is_default' => true,
+            'is_active' => true,
         ]);
 
         $this->courier = Courier::create([
-            'name'                  => 'Steadfast Courier',
-            'slug'                  => 'steadfast-' . uniqid(),
-            'display_name'          => 'Steadfast',
+            'name' => 'Steadfast Courier',
+            'slug' => 'steadfast-'.uniqid(),
+            'display_name' => 'Steadfast',
             'tracking_url_template' => 'https://steadfast.com.bd/track/{tracking_number}',
-            'is_active'             => true,
+            'is_active' => true,
         ]);
 
         $this->product = Product::create([
-            'vendor_id'      => $this->vendor->id,
-            'name'           => 'Proof Of Delivery Item',
-            'slug'           => 'pod-item-' . uniqid(),
-            'sku'            => 'POD-001',
-            'type'           => 'simple',
-            'price'          => 500.00,
+            'vendor_id' => $this->vendor->id,
+            'name' => 'Proof Of Delivery Item',
+            'slug' => 'pod-item-'.uniqid(),
+            'sku' => 'POD-001',
+            'type' => 'simple',
+            'price' => 500.00,
             'stock_quantity' => 20,
-            'manage_stock'   => true,
-            'stock_status'   => 'in_stock',
-            'status'         => 'active',
+            'manage_stock' => true,
+            'stock_status' => 'in_stock',
+            'status' => 'active',
         ]);
 
         WarehouseStock::create([
             'warehouse_id' => $this->warehouse->id,
-            'product_id'   => $this->product->id,
-            'quantity'     => 20,
-            'reserved'     => 0,
+            'product_id' => $this->product->id,
+            'quantity' => 20,
+            'reserved' => 0,
         ]);
 
     }
@@ -116,31 +122,31 @@ class DeliveryProofTest extends TestCase
     private function createOrder(string $status = 'confirmed'): Order
     {
         $order = Order::create([
-            'user_id'                => $this->customer->id,
-            'vendor_id'              => $this->vendor->id,
-            'warehouse_id'           => $this->warehouse->id,
-            'status'                 => $status,
-            'payment_method'         => 'cod',
-            'payment_status'         => 'unpaid',
-            'subtotal'               => 500.00,
-            'shipping_charge'        => 60.00,
-            'total_amount'           => 560.00,
-            'shipping_name'          => 'Karim Customer',
-            'shipping_phone'         => '01811000022',
+            'user_id' => $this->customer->id,
+            'vendor_id' => $this->vendor->id,
+            'warehouse_id' => $this->warehouse->id,
+            'status' => $status,
+            'payment_method' => 'cod',
+            'payment_status' => 'unpaid',
+            'subtotal' => 500.00,
+            'shipping_charge' => 60.00,
+            'total_amount' => 560.00,
+            'shipping_name' => 'Karim Customer',
+            'shipping_phone' => '01811000022',
             'shipping_address_line1' => '12 Dhanmondi',
-            'shipping_city'          => 'Dhaka',
-            'shipping_country'       => 'Bangladesh',
+            'shipping_city' => 'Dhaka',
+            'shipping_country' => 'Bangladesh',
         ]);
 
         OrderItem::create([
-            'order_id'     => $order->id,
+            'order_id' => $order->id,
             'warehouse_id' => $this->warehouse->id,
-            'product_id'   => $this->product->id,
+            'product_id' => $this->product->id,
             'product_name' => $this->product->name,
-            'product_sku'  => $this->product->sku,
-            'unit_price'   => 500.00,
-            'quantity'     => 1,
-            'subtotal'     => 500.00,
+            'product_sku' => $this->product->sku,
+            'unit_price' => 500.00,
+            'quantity' => 1,
+            'subtotal' => 500.00,
         ]);
 
         return $order;
@@ -154,7 +160,7 @@ class DeliveryProofTest extends TestCase
         $order = $this->createOrder();
 
         $dispatch = app(ShippingService::class)->dispatchOrder($order, [
-            'courier_uuid'   => $this->courier->uuid,
+            'courier_uuid' => $this->courier->uuid,
             'warehouse_uuid' => $this->warehouse->uuid,
         ], $this->vendorUser, 'vendor');
 
@@ -170,10 +176,10 @@ class DeliveryProofTest extends TestCase
     private function useKnownCode(Shipment $shipment, string $code = '123456'): void
     {
         $shipment->forceFill([
-            'delivery_otp_hash'       => Hash::make($code),
-            'delivery_otp_sent_at'    => now(),
+            'delivery_otp_hash' => Hash::make($code),
+            'delivery_otp_sent_at' => now(),
             'delivery_otp_expires_at' => now()->addMinutes(30),
-            'delivery_otp_attempts'   => 0,
+            'delivery_otp_attempts' => 0,
         ])->save();
     }
 
@@ -201,7 +207,7 @@ class DeliveryProofTest extends TestCase
 
         $response = $this->actingAs($this->vendorUser)
             ->postJson("/api/v1/vendor/shipping/shipments/{$shipment->uuid}/status", [
-                'status'      => 'delivered',
+                'status' => 'delivered',
                 'description' => 'Rider says it is delivered',
             ]);
 
@@ -221,7 +227,7 @@ class DeliveryProofTest extends TestCase
 
         $response = $this->actingAs($this->vendorUser)
             ->postJson("/api/v1/vendor/shipping/shipments/{$shipment->uuid}/status", [
-                'status'      => 'delivered',
+                'status' => 'delivered',
                 'description' => 'Delivered to customer',
             ]);
 
@@ -367,10 +373,10 @@ class DeliveryProofTest extends TestCase
 
         $expiredHash = Hash::make('123456');
         $shipment->forceFill([
-            'delivery_otp_hash'       => $expiredHash,
-            'delivery_otp_sent_at'    => now()->subHours(2),
+            'delivery_otp_hash' => $expiredHash,
+            'delivery_otp_sent_at' => now()->subHours(2),
             'delivery_otp_expires_at' => now()->subMinutes(5),
-            'delivery_otp_attempts'   => 4,
+            'delivery_otp_attempts' => 4,
         ])->save();
 
         // The stale code is rejected, even though it is the right number.
@@ -396,6 +402,7 @@ class DeliveryProofTest extends TestCase
         $codes = [];
         Notification::assertSentTo($this->customer, DeliveryOtpNotification::class, function (DeliveryOtpNotification $notification) use (&$codes) {
             $codes[] = $notification->otp;
+
             return true;
         });
 

@@ -6,10 +6,10 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Modules\Core\Traits\ApiResponse;
 use Modules\Shipping\Http\Requests\StorePickupRequest;
-use Modules\Shipping\Transformers\PickupResource;
 use Modules\Shipping\Models\Courier;
 use Modules\Shipping\Models\PickupRequest;
 use Modules\Shipping\Services\ShippingService;
+use Modules\Shipping\Transformers\PickupResource;
 use Modules\Vendor\Models\Vendor;
 
 class PickupController
@@ -21,7 +21,7 @@ class PickupController
     public function index(Request $request): JsonResponse
     {
         $vendor = $request->user()->vendor;
-        if (!$vendor) {
+        if (! $vendor) {
             return $this->forbiddenResponse('You are not a vendor.');
         }
 
@@ -29,11 +29,11 @@ class PickupController
         $search = trim((string) $request->input('search', ''));
 
         $pickups = PickupRequest::with([
-                'courier:id,uuid,name,display_name,slug',
-                'vendor:id,uuid,shop_name,slug',
-                'warehouse:id,uuid,name,code,city,contact_name,contact_phone',
-                'orders:id,uuid,order_number,status,total_amount',
-            ])
+            'courier:id,uuid,name,display_name,slug',
+            'vendor:id,uuid,shop_name,slug',
+            'warehouse:id,uuid,name,code,city,contact_name,contact_phone',
+            'orders:id,uuid,order_number,status,total_amount',
+        ])
             ->where('vendor_id', $vendor->id)
             ->when($request->status && $request->status !== 'all', fn ($q) => $q->where('status', $request->status))
             ->when($request->courier_uuid, fn ($q, $v) => $q->where('courier_id', Courier::findByUuid($v)?->id ?? 0))
@@ -54,18 +54,19 @@ class PickupController
     public function store(StorePickupRequest $request): JsonResponse
     {
         $vendor = $request->user()->vendor;
-        if (!$vendor) {
+        if (! $vendor) {
             return $this->forbiddenResponse('You are not a vendor.');
         }
 
         $pickup = $this->shippingService->createPickupRequest($vendor->id, $request->validated());
+
         return $this->createdResponse(new PickupResource($pickup), 'Pickup request created.');
     }
 
     public function cancel(PickupRequest $pickup, Request $request): JsonResponse
     {
         $vendor = $request->user()->vendor;
-        if (!$vendor || $pickup->vendor_id !== $vendor->id) {
+        if (! $vendor || $pickup->vendor_id !== $vendor->id) {
             return $this->forbiddenResponse();
         }
 
@@ -74,7 +75,7 @@ class PickupController
         }
 
         $pickup->update([
-            'status'       => PickupRequest::STATUS_CANCELLED,
+            'status' => PickupRequest::STATUS_CANCELLED,
             'cancelled_at' => now(),
         ]);
 
@@ -90,11 +91,11 @@ class PickupController
         $search = trim((string) $request->input('search', ''));
 
         $pickups = PickupRequest::with([
-                'vendor:id,uuid,shop_name,slug',
-                'courier:id,uuid,name,display_name,slug',
-                'warehouse:id,uuid,name,code,city,contact_name,contact_phone',
-                'orders:id,uuid,order_number,status,total_amount',
-            ])
+            'vendor:id,uuid,shop_name,slug',
+            'courier:id,uuid,name,display_name,slug',
+            'warehouse:id,uuid,name,code,city,contact_name,contact_phone',
+            'orders:id,uuid,order_number,status,total_amount',
+        ])
             ->when($request->status && $request->status !== 'all', fn ($q) => $q->where('status', $request->status))
             ->when($request->vendor_uuid, fn ($q, $v) => $q->where('vendor_id', Vendor::findByUuid($v)?->id ?? 0))
             ->when($request->vendor_id, fn ($q, $v) => $q->where('vendor_id', $v))
@@ -124,7 +125,7 @@ class PickupController
         }
 
         $pickup->update([
-            'status'       => PickupRequest::STATUS_SCHEDULED,
+            'status' => PickupRequest::STATUS_SCHEDULED,
             'scheduled_at' => now(),
         ]);
 
@@ -139,7 +140,7 @@ class PickupController
      */
     public function markPickedUp(PickupRequest $pickup): JsonResponse
     {
-        if (!in_array($pickup->status, [PickupRequest::STATUS_PENDING, PickupRequest::STATUS_SCHEDULED], true)) {
+        if (! in_array($pickup->status, [PickupRequest::STATUS_PENDING, PickupRequest::STATUS_SCHEDULED], true)) {
             return $this->errorResponse("Cannot mark pickup as collected from '{$pickup->status}'.", null, 422);
         }
 

@@ -31,11 +31,17 @@ class ShipmentDocumentTest extends TestCase
     use RefreshDatabase;
 
     private User $vendorUser;
+
     private Vendor $vendor;
+
     private User $customer;
+
     private Warehouse $warehouse;
+
     private Courier $courier;
+
     private Product $product;
+
     private User $admin;
 
     protected function setUp(): void
@@ -51,8 +57,8 @@ class ShipmentDocumentTest extends TestCase
         $this->vendorUser->assignRole($vendorRole);
 
         $this->vendor = Vendor::factory()->create([
-            'user_id'         => $this->vendorUser->id,
-            'status'          => 'active',
+            'user_id' => $this->vendorUser->id,
+            'status' => 'active',
             'commission_rate' => 10.00,
             'commission_type' => 'percentage',
         ]);
@@ -66,45 +72,45 @@ class ShipmentDocumentTest extends TestCase
         $this->customer = User::factory()->create(['status' => 'active', 'email' => 'docs-buyer@example.com']);
 
         $this->warehouse = Warehouse::create([
-            'vendor_id'      => $this->vendor->id,
-            'name'           => 'Documents Hub',
-            'slug'           => 'documents-hub-' . $this->vendor->id,
-            'code'           => 'HUB-DOC-' . $this->vendor->id,
+            'vendor_id' => $this->vendor->id,
+            'name' => 'Documents Hub',
+            'slug' => 'documents-hub-'.$this->vendor->id,
+            'code' => 'HUB-DOC-'.$this->vendor->id,
             'address_line_1' => 'House 11, Road 4, Uttara',
-            'city'           => 'Dhaka',
-            'country'        => 'Bangladesh',
-            'contact_name'   => 'Packing Desk',
-            'contact_phone'  => '01711000055',
-            'is_default'     => true,
-            'is_active'      => true,
+            'city' => 'Dhaka',
+            'country' => 'Bangladesh',
+            'contact_name' => 'Packing Desk',
+            'contact_phone' => '01711000055',
+            'is_default' => true,
+            'is_active' => true,
         ]);
 
         $this->courier = Courier::create([
-            'name'                  => 'Doc Test Courier',
-            'slug'                  => 'doc-test-courier',
-            'display_name'          => 'DocTest Express',
+            'name' => 'Doc Test Courier',
+            'slug' => 'doc-test-courier',
+            'display_name' => 'DocTest Express',
             'tracking_url_template' => 'https://courier.test/track/{tracking_number}',
-            'is_active'             => true,
+            'is_active' => true,
         ]);
 
         $this->product = Product::create([
-            'vendor_id'      => $this->vendor->id,
-            'name'           => 'Document Test Item',
-            'slug'           => 'document-test-item-' . uniqid(),
-            'sku'            => 'DOC-ITEM',
-            'type'           => 'simple',
-            'price'          => 300.00,
+            'vendor_id' => $this->vendor->id,
+            'name' => 'Document Test Item',
+            'slug' => 'document-test-item-'.uniqid(),
+            'sku' => 'DOC-ITEM',
+            'type' => 'simple',
+            'price' => 300.00,
             'stock_quantity' => 20,
-            'manage_stock'   => true,
-            'stock_status'   => 'in_stock',
-            'status'         => 'active',
+            'manage_stock' => true,
+            'stock_status' => 'in_stock',
+            'status' => 'active',
         ]);
 
         WarehouseStock::create([
             'warehouse_id' => $this->warehouse->id,
-            'product_id'   => $this->product->id,
-            'quantity'     => 20,
-            'reserved'     => 0,
+            'product_id' => $this->product->id,
+            'quantity' => 20,
+            'reserved' => 0,
         ]);
     }
 
@@ -112,42 +118,42 @@ class ShipmentDocumentTest extends TestCase
     private function createOrderWithTwoItems(): array
     {
         $order = Order::create([
-            'user_id'                => $this->customer->id,
-            'vendor_id'              => $this->vendor->id,
-            'warehouse_id'           => $this->warehouse->id,
-            'status'                 => 'confirmed',
-            'payment_method'         => 'cod',
-            'payment_status'         => 'unpaid',
-            'subtotal'               => 600.00,
-            'shipping_charge'        => 60.00,
-            'total_amount'           => 660.00,
-            'shipping_name'          => 'Nusrat Buyer',
-            'shipping_phone'         => '01811000066',
+            'user_id' => $this->customer->id,
+            'vendor_id' => $this->vendor->id,
+            'warehouse_id' => $this->warehouse->id,
+            'status' => 'confirmed',
+            'payment_method' => 'cod',
+            'payment_status' => 'unpaid',
+            'subtotal' => 600.00,
+            'shipping_charge' => 60.00,
+            'total_amount' => 660.00,
+            'shipping_name' => 'Nusrat Buyer',
+            'shipping_phone' => '01811000066',
             'shipping_address_line1' => '5 Bashundhara',
-            'shipping_city'          => 'Dhaka',
-            'shipping_country'       => 'Bangladesh',
+            'shipping_city' => 'Dhaka',
+            'shipping_country' => 'Bangladesh',
         ]);
 
         $first = OrderItem::create([
-            'order_id'     => $order->id,
+            'order_id' => $order->id,
             'warehouse_id' => $this->warehouse->id,
-            'product_id'   => $this->product->id,
+            'product_id' => $this->product->id,
             'product_name' => 'Document Test Item A',
-            'product_sku'  => 'DOC-A',
-            'unit_price'   => 300.00,
-            'quantity'     => 1,
-            'subtotal'     => 300.00,
+            'product_sku' => 'DOC-A',
+            'unit_price' => 300.00,
+            'quantity' => 1,
+            'subtotal' => 300.00,
         ]);
 
         $second = OrderItem::create([
-            'order_id'     => $order->id,
+            'order_id' => $order->id,
             'warehouse_id' => $this->warehouse->id,
-            'product_id'   => $this->product->id,
+            'product_id' => $this->product->id,
             'product_name' => 'Document Test Item B',
-            'product_sku'  => 'DOC-B',
-            'unit_price'   => 300.00,
-            'quantity'     => 2,
-            'subtotal'     => 600.00,
+            'product_sku' => 'DOC-B',
+            'unit_price' => 300.00,
+            'quantity' => 2,
+            'subtotal' => 600.00,
         ]);
 
         return [$order, $first, $second];
@@ -158,7 +164,7 @@ class ShipmentDocumentTest extends TestCase
         [$order] = $this->createOrderWithTwoItems();
 
         $dispatch = app(ShippingService::class)->dispatchOrder($order, [
-            'courier_uuid'   => $this->courier->uuid,
+            'courier_uuid' => $this->courier->uuid,
             'warehouse_uuid' => $this->warehouse->uuid,
         ], $this->vendorUser, 'vendor');
 
@@ -171,38 +177,38 @@ class ShipmentDocumentTest extends TestCase
         [$order, $first, $second] = $this->createOrderWithTwoItems();
 
         $boxA = OrderPackage::create([
-            'order_id'       => $order->id,
-            'vendor_id'      => $this->vendor->id,
-            'warehouse_id'   => $this->warehouse->id,
-            'package_number' => 'PKG-DOC-A-' . $order->id,
-            'status'         => 'ready_to_ship',
-            'weight'         => 1.25,
+            'order_id' => $order->id,
+            'vendor_id' => $this->vendor->id,
+            'warehouse_id' => $this->warehouse->id,
+            'package_number' => 'PKG-DOC-A-'.$order->id,
+            'status' => 'ready_to_ship',
+            'weight' => 1.25,
         ]);
 
         $boxB = OrderPackage::create([
-            'order_id'       => $order->id,
-            'vendor_id'      => $this->vendor->id,
-            'warehouse_id'   => $this->warehouse->id,
-            'package_number' => 'PKG-DOC-B-' . $order->id,
-            'status'         => 'ready_to_ship',
-            'weight'         => 2.50,
+            'order_id' => $order->id,
+            'vendor_id' => $this->vendor->id,
+            'warehouse_id' => $this->warehouse->id,
+            'package_number' => 'PKG-DOC-B-'.$order->id,
+            'status' => 'ready_to_ship',
+            'weight' => 2.50,
         ]);
 
         $first->update(['package_id' => $boxA->id]);
         $second->update(['package_id' => $boxB->id]);
 
         $makeShipment = fn (OrderPackage $package, string $tracking) => Shipment::create([
-            'order_id'              => $order->id,
-            'order_package_id'      => $package->id,
-            'vendor_id'             => $this->vendor->id,
-            'warehouse_id'          => $this->warehouse->id,
-            'courier_id'            => $this->courier->id,
-            'tracking_number'       => $tracking,
+            'order_id' => $order->id,
+            'order_package_id' => $package->id,
+            'vendor_id' => $this->vendor->id,
+            'warehouse_id' => $this->warehouse->id,
+            'courier_id' => $this->courier->id,
+            'tracking_number' => $tracking,
             'carrier_tracking_code' => $tracking,
-            'status'                => 'processing',
-            'recipient_name'        => $order->shipping_name,
-            'recipient_phone'       => $order->shipping_phone,
-            'recipient_address'     => '5 Bashundhara, Dhaka',
+            'status' => 'processing',
+            'recipient_name' => $order->shipping_name,
+            'recipient_phone' => $order->shipping_phone,
+            'recipient_address' => '5 Bashundhara, Dhaka',
         ]);
 
         return [$order, $boxA, $boxB, $makeShipment($boxA, 'TRK-DOC-A'), $makeShipment($boxB, 'TRK-DOC-B')];
@@ -255,9 +261,9 @@ class ShipmentDocumentTest extends TestCase
         $this->assertNull($boxA->fresh()->label_printed_at, 'Box A must not be marked printed by box B\'s label.');
         $this->assertNotNull($boxB->fresh()->label_printed_at);
 
-        $this->assertSame('AWB-' . $boxB->package_number . '.pdf', $documents->awbFileName($shipmentB->fresh()));
+        $this->assertSame('AWB-'.$boxB->package_number.'.pdf', $documents->awbFileName($shipmentB->fresh()));
         $this->assertSame(
-            'PACKING-SLIP-' . $boxB->package_number . '.pdf',
+            'PACKING-SLIP-'.$boxB->package_number.'.pdf',
             $documents->packingSlipFileName($shipmentB->fresh())
         );
         $this->assertSame('TRK-DOC-B', $documents->documentData($shipmentB->fresh())['tracking']);

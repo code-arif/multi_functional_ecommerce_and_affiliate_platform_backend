@@ -19,9 +19,7 @@ class CourierWebhookController
 {
     use ApiResponse;
 
-    public function __construct(private readonly CourierWebhookService $webhooks)
-    {
-    }
+    public function __construct(private readonly CourierWebhookService $webhooks) {}
 
     public function handle(Request $request, string $courier): JsonResponse
     {
@@ -38,9 +36,9 @@ class CourierWebhookController
         $result = $this->webhooks->apply($record, $request->all());
 
         return $this->successResponse([
-            'outcome'    => $result['outcome'],
+            'outcome' => $result['outcome'],
             'event_uuid' => $result['event']->uuid,
-            'reason'     => $result['reason'],
+            'reason' => $result['reason'],
         ], 'ok');
     }
 }

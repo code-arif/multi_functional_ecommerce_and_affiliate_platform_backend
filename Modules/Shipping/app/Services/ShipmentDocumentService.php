@@ -2,9 +2,10 @@
 
 namespace Modules\Shipping\Services;
 
-use Barryvdh\DomPDF\PDF;
 use Barryvdh\DomPDF\Facade\Pdf as PdfFacade;
+use Barryvdh\DomPDF\PDF;
 use Illuminate\Support\Collection;
+use Modules\Orders\Models\OrderItem;
 use Modules\Orders\Models\OrderPackage;
 use Modules\Shipping\Models\Shipment;
 use Modules\Shipping\Support\Code128;
@@ -50,12 +51,12 @@ class ShipmentDocumentService
 
     public function awbFileName(Shipment $shipment): string
     {
-        return 'AWB-' . $this->fileReference($shipment) . '.pdf';
+        return 'AWB-'.$this->fileReference($shipment).'.pdf';
     }
 
     public function packingSlipFileName(Shipment $shipment): string
     {
-        return 'PACKING-SLIP-' . $this->fileReference($shipment) . '.pdf';
+        return 'PACKING-SLIP-'.$this->fileReference($shipment).'.pdf';
     }
 
     /**
@@ -98,35 +99,35 @@ class ShipmentDocumentService
         }
 
         return [
-            'shipment'       => $shipment,
-            'order'          => $order,
-            'package'        => $package,
+            'shipment' => $shipment,
+            'order' => $order,
+            'package' => $package,
             'package_number' => $package?->package_number,
-            'package_index'  => $index === false ? 1 : $index + 1,
-            'package_total'  => max(1, $packages->count()),
-            'tracking'       => $shipment->carrier_tracking_code ?: ($shipment->tracking_number ?: $package?->tracking_number),
-            'courier_name'   => $shipment->courier?->display_name
+            'package_index' => $index === false ? 1 : $index + 1,
+            'package_total' => max(1, $packages->count()),
+            'tracking' => $shipment->carrier_tracking_code ?: ($shipment->tracking_number ?: $package?->tracking_number),
+            'courier_name' => $shipment->courier?->display_name
                 ?: ($shipment->courier?->name ?: ($order?->shipping_carrier ?: 'Courier')),
-            'sender'         => [
+            'sender' => [
                 'shop_name' => $shipment->vendor?->shop_name ?? config('ecommerce.store_name'),
-                'name'      => $shipment->sender_name ?: ($shipment->warehouse?->contact_name ?? $shipment->warehouse?->name),
-                'phone'     => $shipment->sender_phone ?: $shipment->warehouse?->contact_phone,
-                'address'   => $shipment->sender_address ?: $shipment->warehouse?->full_address,
+                'name' => $shipment->sender_name ?: ($shipment->warehouse?->contact_name ?? $shipment->warehouse?->name),
+                'phone' => $shipment->sender_phone ?: $shipment->warehouse?->contact_phone,
+                'address' => $shipment->sender_address ?: $shipment->warehouse?->full_address,
             ],
-            'recipient'      => [
-                'name'    => $shipment->recipient_name ?: $order?->shipping_name,
-                'phone'   => $shipment->recipient_phone ?: $order?->shipping_phone,
-                'email'   => $order?->shipping_email,
+            'recipient' => [
+                'name' => $shipment->recipient_name ?: $order?->shipping_name,
+                'phone' => $shipment->recipient_phone ?: $order?->shipping_phone,
+                'email' => $order?->shipping_email,
                 'address' => $shipment->recipient_address ?: $this->formatOrderAddress($order),
             ],
-            'items'          => $this->mapItems($items),
-            'pieces'         => (int) $items->sum(fn ($item) => (int) $item->quantity),
-            'weight'         => $package?->weight !== null ? (float) $package->weight : ($shipment->weight !== null ? (float) $shipment->weight : null),
-            'dimensions'     => $package?->dimensions,
-            'cod_amount'     => $this->codAmount($order),
-            'notes'          => $shipment->notes ?: $package?->notes,
-            'order_number'   => $order?->order_number,
-            'generated_at'   => now(),
+            'items' => $this->mapItems($items),
+            'pieces' => (int) $items->sum(fn ($item) => (int) $item->quantity),
+            'weight' => $package?->weight !== null ? (float) $package->weight : ($shipment->weight !== null ? (float) $shipment->weight : null),
+            'dimensions' => $package?->dimensions,
+            'cod_amount' => $this->codAmount($order),
+            'notes' => $shipment->notes ?: $package?->notes,
+            'order_number' => $order?->order_number,
+            'generated_at' => now(),
         ];
     }
 
@@ -146,15 +147,15 @@ class ShipmentDocumentService
     }
 
     /**
-     * @param  Collection<int, \Modules\Orders\Models\OrderItem>  $items
+     * @param  Collection<int, OrderItem>  $items
      * @return array<int, array{sku: ?string, name: string, variant: ?string, quantity: int}>
      */
     private function mapItems(Collection $items): array
     {
         return $items->map(fn ($item) => [
-            'sku'      => $item->product_sku,
-            'name'     => (string) $item->product_name,
-            'variant'  => $this->formatVariant($item->variant_attributes),
+            'sku' => $item->product_sku,
+            'name' => (string) $item->product_name,
+            'variant' => $this->formatVariant($item->variant_attributes),
             'quantity' => (int) $item->quantity,
         ])->values()->all();
     }

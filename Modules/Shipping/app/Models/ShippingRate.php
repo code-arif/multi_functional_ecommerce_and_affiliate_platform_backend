@@ -30,15 +30,15 @@ class ShippingRate extends Model
     ];
 
     protected $casts = [
-        'base_rate'          => 'decimal:2',
-        'rate_per_kg'        => 'decimal:2',
-        'rate_per_item'      => 'decimal:2',
-        'free_shipping_min'  => 'decimal:2',
-        'max_weight'         => 'decimal:2',
+        'base_rate' => 'decimal:2',
+        'rate_per_kg' => 'decimal:2',
+        'rate_per_item' => 'decimal:2',
+        'free_shipping_min' => 'decimal:2',
+        'max_weight' => 'decimal:2',
         'estimated_days_min' => 'integer',
         'estimated_days_max' => 'integer',
-        'conditions'         => 'array',
-        'is_active'          => 'boolean',
+        'conditions' => 'array',
+        'is_active' => 'boolean',
     ];
 
     public function scopeActive($query)
@@ -92,12 +92,13 @@ class ShippingRate extends Model
 
     public function getEstimatedDeliveryText(): string
     {
-        if (!$this->estimated_days_min) {
+        if (! $this->estimated_days_min) {
             return 'N/A';
         }
-        if (!$this->estimated_days_max || $this->estimated_days_min === $this->estimated_days_max) {
+        if (! $this->estimated_days_max || $this->estimated_days_min === $this->estimated_days_max) {
             return "{$this->estimated_days_min} day(s)";
         }
+
         return "{$this->estimated_days_min}-{$this->estimated_days_max} day(s)";
     }
 }

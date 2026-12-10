@@ -2,16 +2,15 @@
 
 namespace Modules\Shipping\Models;
 
-use Modules\Inventory\Models\Warehouse;
-use Modules\Orders\Models\Order;
-use Modules\Vendor\Models\Vendor;
-use Modules\Shipping\Models\Courier;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 use Modules\Core\Traits\HasUuid;
+use Modules\Inventory\Models\Warehouse;
+use Modules\Orders\Models\Order;
+use Modules\Vendor\Models\Vendor;
 
 class PickupRequest extends Model
 {
@@ -38,22 +37,26 @@ class PickupRequest extends Model
     ];
 
     protected $casts = [
-        'parcels'         => 'array',
-        'pickup_date'     => 'date',
+        'parcels' => 'array',
+        'pickup_date' => 'date',
         'pickup_time_from' => 'datetime:H:i',
-        'pickup_time_to'  => 'datetime:H:i',
-        'scheduled_at'    => 'datetime',
-        'picked_up_at'    => 'datetime',
-        'cancelled_at'    => 'datetime',
+        'pickup_time_to' => 'datetime:H:i',
+        'scheduled_at' => 'datetime',
+        'picked_up_at' => 'datetime',
+        'cancelled_at' => 'datetime',
     ];
 
     // ─── Status Constants ─────────────────────────────────────────
 
-    const STATUS_PENDING    = 'pending';
-    const STATUS_SCHEDULED  = 'scheduled';
-    const STATUS_PICKED_UP  = 'picked_up';
-    const STATUS_CANCELLED  = 'cancelled';
-    const STATUS_FAILED     = 'failed';
+    const STATUS_PENDING = 'pending';
+
+    const STATUS_SCHEDULED = 'scheduled';
+
+    const STATUS_PICKED_UP = 'picked_up';
+
+    const STATUS_CANCELLED = 'cancelled';
+
+    const STATUS_FAILED = 'failed';
 
     // ─── Relationships ────────────────────────────────────────────
 
@@ -90,7 +93,7 @@ class PickupRequest extends Model
 
         static::creating(function (self $request) {
             if (empty($request->reference_code)) {
-                $request->reference_code = 'PICK-' . strtoupper(Str::random(8));
+                $request->reference_code = 'PICK-'.strtoupper(Str::random(8));
             }
         });
     }

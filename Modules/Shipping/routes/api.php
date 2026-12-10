@@ -1,13 +1,12 @@
 <?php
 
 use Illuminate\Support\Facades\Route;
-
 use Modules\Shipping\Http\Controllers\CourierController;
 use Modules\Shipping\Http\Controllers\CourierWebhookController;
-use Modules\Shipping\Http\Controllers\ZoneController;
+use Modules\Shipping\Http\Controllers\PickupController;
 use Modules\Shipping\Http\Controllers\RateController;
 use Modules\Shipping\Http\Controllers\ShipmentController;
-use Modules\Shipping\Http\Controllers\PickupController;
+use Modules\Shipping\Http\Controllers\ZoneController;
 
 /*
 |--------------------------------------------------------------------------

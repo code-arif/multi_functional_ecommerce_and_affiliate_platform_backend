@@ -11,10 +11,10 @@ class TrackingHistoryResource extends JsonResource
         return [
             'uuid' => $this->uuid,
             'shipment_id' => $this->shipment_id,
-            'status'      => $this->status,
-            'location'    => $this->location,
+            'status' => $this->status,
+            'location' => $this->location,
             'description' => $this->description,
-            'tracked_at'  => $this->tracked_at,
+            'tracked_at' => $this->tracked_at,
         ];
     }
 }

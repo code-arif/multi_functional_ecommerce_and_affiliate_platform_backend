@@ -24,10 +24,13 @@ use Throwable;
 class DeliveryProofService
 {
     public const PROOF_CUSTOMER_OTP = 'customer_otp';
+
     public const PROOF_ADMIN_OVERRIDE = 'admin_override';
 
     public const OTP_DIGITS = 6;
+
     public const MAX_ATTEMPTS = 5;
+
     public const DEFAULT_TTL_MINUTES = 30;
 
     public const BLOCKED_MESSAGE = 'Delivery must be confirmed by the customer delivery code or an authorised admin override.';
@@ -51,10 +54,10 @@ class DeliveryProofService
         $ttl = max(1, (int) config('ecommerce.features.delivery_otp_ttl_minutes', self::DEFAULT_TTL_MINUTES));
 
         $shipment->forceFill([
-            'delivery_otp_hash'         => Hash::make($code),
-            'delivery_otp_sent_at'      => now(),
-            'delivery_otp_expires_at'   => now()->addMinutes($ttl),
-            'delivery_otp_attempts'     => 0,
+            'delivery_otp_hash' => Hash::make($code),
+            'delivery_otp_sent_at' => now(),
+            'delivery_otp_expires_at' => now()->addMinutes($ttl),
+            'delivery_otp_attempts' => 0,
         ])->save();
 
         $order = $shipment->order;
@@ -66,7 +69,7 @@ class DeliveryProofService
                 // Never block a shipment status update because the code email failed.
                 Log::channel('orders')->warning('Delivery code notification failed', [
                     'shipment_id' => $shipment->id,
-                    'error'       => $e->getMessage(),
+                    'error' => $e->getMessage(),
                 ]);
             }
         }
@@ -153,7 +156,7 @@ class DeliveryProofService
             self::PROOF_ADMIN_OVERRIDE,
             $admin,
             $reason,
-            'Marked delivered by admin override: ' . $reason
+            'Marked delivered by admin override: '.$reason
         );
     }
 
@@ -175,9 +178,9 @@ class DeliveryProofService
             $previousStatus = $order->status;
 
             $order->forceFill([
-                'delivery_proof'      => $proof,
-                'delivery_proof_at'   => now(),
-                'delivery_proof_by'   => $actor->id,
+                'delivery_proof' => $proof,
+                'delivery_proof_at' => now(),
+                'delivery_proof_by' => $actor->id,
                 'delivery_proof_note' => $note,
             ])->save();
 
@@ -203,24 +206,24 @@ class DeliveryProofService
     {
         try {
             ActivityLog::create([
-                'user_id'      => $admin->id,
-                'module'       => 'shipping',
-                'action'       => 'delivery_override',
+                'user_id' => $admin->id,
+                'module' => 'shipping',
+                'action' => 'delivery_override',
                 'subject_type' => Shipment::class,
-                'subject_id'   => $shipment->id,
-                'old_values'   => ['order_status' => $previousStatus, 'delivery_proof' => null],
-                'new_values'   => [
-                    'order_number'   => $order->order_number,
+                'subject_id' => $shipment->id,
+                'old_values' => ['order_status' => $previousStatus, 'delivery_proof' => null],
+                'new_values' => [
+                    'order_number' => $order->order_number,
                     'delivery_proof' => self::PROOF_ADMIN_OVERRIDE,
-                    'reason'         => $note,
+                    'reason' => $note,
                 ],
-                'ip'           => request()->ip(),
-                'user_agent'   => request()->userAgent(),
+                'ip' => request()->ip(),
+                'user_agent' => request()->userAgent(),
             ]);
         } catch (Throwable $e) {
             Log::channel('orders')->warning('Failed to write delivery override audit log', [
                 'shipment_id' => $shipment->id,
-                'error'       => $e->getMessage(),
+                'error' => $e->getMessage(),
             ]);
         }
     }

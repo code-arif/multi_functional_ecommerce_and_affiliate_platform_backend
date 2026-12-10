@@ -31,10 +31,15 @@ class CourierWebhookTest extends TestCase
     private const SECRET = 'whsec_test_courier';
 
     private User $vendorUser;
+
     private Vendor $vendor;
+
     private User $customer;
+
     private Warehouse $warehouse;
+
     private Courier $courier;
+
     private Product $product;
 
     protected function setUp(): void
@@ -43,89 +48,89 @@ class CourierWebhookTest extends TestCase
 
         config([
             'ecommerce.couriers.drivers.steadfast.webhook_secret' => self::SECRET,
-            'ecommerce.features.delivery_require_proof'           => false,
+            'ecommerce.features.delivery_require_proof' => false,
         ]);
 
         $this->vendorUser = User::factory()->create(['status' => 'active']);
         $this->vendor = Vendor::factory()->create([
             'user_id' => $this->vendorUser->id,
-            'status'  => 'active',
+            'status' => 'active',
         ]);
 
         $this->customer = User::factory()->create(['status' => 'active', 'email' => 'courier-buyer@example.com']);
 
         $this->warehouse = Warehouse::create([
-            'vendor_id'      => $this->vendor->id,
-            'name'           => 'Courier Callback Hub',
-            'slug'           => 'courier-callback-hub-' . $this->vendor->id,
-            'code'           => 'HUB-CB-' . $this->vendor->id,
+            'vendor_id' => $this->vendor->id,
+            'name' => 'Courier Callback Hub',
+            'slug' => 'courier-callback-hub-'.$this->vendor->id,
+            'code' => 'HUB-CB-'.$this->vendor->id,
             'address_line_1' => 'House 3, Road 9, Tejgaon',
-            'city'           => 'Dhaka',
-            'country'        => 'Bangladesh',
-            'contact_name'   => 'Dispatch Desk',
-            'contact_phone'  => '01711000033',
-            'is_default'     => true,
-            'is_active'      => true,
+            'city' => 'Dhaka',
+            'country' => 'Bangladesh',
+            'contact_name' => 'Dispatch Desk',
+            'contact_phone' => '01711000033',
+            'is_default' => true,
+            'is_active' => true,
         ]);
 
         // The slug must match the configured driver key for the secret to resolve.
         $this->courier = Courier::create([
-            'name'                  => 'Steadfast Courier',
-            'slug'                  => 'steadfast',
-            'display_name'          => 'Steadfast',
+            'name' => 'Steadfast Courier',
+            'slug' => 'steadfast',
+            'display_name' => 'Steadfast',
             'tracking_url_template' => 'https://steadfast.com.bd/track/{tracking_number}',
-            'is_active'             => true,
+            'is_active' => true,
         ]);
 
         $this->product = Product::create([
-            'vendor_id'      => $this->vendor->id,
-            'name'           => 'Courier Callback Item',
-            'slug'           => 'courier-callback-item-' . uniqid(),
-            'sku'            => 'CB-001',
-            'type'           => 'simple',
-            'price'          => 400.00,
+            'vendor_id' => $this->vendor->id,
+            'name' => 'Courier Callback Item',
+            'slug' => 'courier-callback-item-'.uniqid(),
+            'sku' => 'CB-001',
+            'type' => 'simple',
+            'price' => 400.00,
             'stock_quantity' => 10,
-            'manage_stock'   => true,
-            'stock_status'   => 'in_stock',
-            'status'         => 'active',
+            'manage_stock' => true,
+            'stock_status' => 'in_stock',
+            'status' => 'active',
         ]);
 
         WarehouseStock::create([
             'warehouse_id' => $this->warehouse->id,
-            'product_id'   => $this->product->id,
-            'quantity'     => 10,
-            'reserved'     => 0,
+            'product_id' => $this->product->id,
+            'quantity' => 10,
+            'reserved' => 0,
         ]);
     }
 
     private function createOrder(): Order
     {
         $order = Order::create([
-            'user_id'                => $this->customer->id,
-            'vendor_id'              => $this->vendor->id,
-            'warehouse_id'           => $this->warehouse->id,
-            'status'                 => 'confirmed',
-            'payment_method'         => 'cod',
-            'payment_status'         => 'unpaid',
-            'subtotal'               => 400.00,
-            'shipping_charge'        => 60.00,
-            'total_amount'           => 460.00,
-            'shipping_name'          => 'Rakib Buyer',
-            'shipping_phone'         => '01811000044',
+            'user_id' => $this->customer->id,
+            'vendor_id' => $this->vendor->id,
+            'warehouse_id' => $this->warehouse->id,
+            'status' => 'confirmed',
+            'payment_method' => 'cod',
+            'payment_status' => 'unpaid',
+            'subtotal' => 400.00,
+            'shipping_charge' => 60.00,
+            'total_amount' => 460.00,
+            'shipping_name' => 'Rakib Buyer',
+            'shipping_phone' => '01811000044',
             'shipping_address_line1' => '22 Mirpur',
-            'shipping_city'          => 'Dhaka',
-            'shipping_country'       => 'Bangladesh',
+            'shipping_city' => 'Dhaka',
+            'shipping_country' => 'Bangladesh',
         ]);
 
         OrderItem::create([
-            'order_id'     => $order->id,
+            'order_id' => $order->id,
             'warehouse_id' => $this->warehouse->id,
-            'product_id'   => $this->product->id,
+            'product_id' => $this->product->id,
             'product_name' => $this->product->name,
-            'product_sku'  => $this->product->sku,
-            'unit_price'   => 400.00,
-            'quantity'     => 1,
-            'subtotal'     => 400.00,
+            'product_sku' => $this->product->sku,
+            'unit_price' => 400.00,
+            'quantity' => 1,
+            'subtotal' => 400.00,
         ]);
 
         return $order;
@@ -137,7 +142,7 @@ class CourierWebhookTest extends TestCase
         $order = $this->createOrder();
 
         $dispatch = app(ShippingService::class)->dispatchOrder($order, [
-            'courier_uuid'   => $this->courier->uuid,
+            'courier_uuid' => $this->courier->uuid,
             'warehouse_uuid' => $this->warehouse->uuid,
         ], $this->vendorUser, 'vendor');
 
@@ -154,7 +159,7 @@ class CourierWebhookTest extends TestCase
         $server = ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'];
 
         if ($secret !== null) {
-            $server['HTTP_X_COURIER_SIGNATURE'] = 'sha256=' . hash_hmac('sha256', $body, $secret);
+            $server['HTTP_X_COURIER_SIGNATURE'] = 'sha256='.hash_hmac('sha256', $body, $secret);
         }
 
         return $this->call('POST', "/api/v1/shipping/webhook/{$courier}", [], [], [], $server, $body);
@@ -166,11 +171,11 @@ class CourierWebhookTest extends TestCase
         $this->assertSame('processing', $shipment->status);
 
         $response = $this->postCallback([
-            'event_id'      => 'evt-1001',
+            'event_id' => 'evt-1001',
             'tracking_code' => $shipment->tracking_number,
-            'status'        => 'in_transit',
-            'message'       => 'Departed Tejgaon sorting hub',
-            'location'      => 'Dhaka',
+            'status' => 'in_transit',
+            'message' => 'Departed Tejgaon sorting hub',
+            'location' => 'Dhaka',
         ]);
 
         $response->assertOk()->assertJsonPath('data.outcome', 'processed');
@@ -194,10 +199,10 @@ class CourierWebhookTest extends TestCase
         $shipment = $this->dispatchedShipment();
 
         $payload = [
-            'event_id'      => 'evt-1002',
+            'event_id' => 'evt-1002',
             'tracking_code' => $shipment->tracking_number,
-            'status'        => 'in_transit',
-            'message'       => 'Departed hub',
+            'status' => 'in_transit',
+            'message' => 'Departed hub',
         ];
 
         $this->postCallback($payload)->assertOk()->assertJsonPath('data.outcome', 'processed');
@@ -215,9 +220,9 @@ class CourierWebhookTest extends TestCase
         $shipment = $this->dispatchedShipment();
 
         $this->postCallback([
-            'event_id'      => 'evt-1003',
+            'event_id' => 'evt-1003',
             'tracking_code' => $shipment->tracking_number,
-            'status'        => 'delivered',
+            'status' => 'delivered',
         ], 'whsec_wrong')->assertStatus(400);
 
         $this->assertSame('processing', $shipment->fresh()->status);
@@ -232,9 +237,9 @@ class CourierWebhookTest extends TestCase
         config(['ecommerce.couriers.drivers.pathao' => []]);
 
         $this->postCallback([
-            'event_id'      => 'evt-1004',
+            'event_id' => 'evt-1004',
             'tracking_code' => $shipment->tracking_number,
-            'status'        => 'delivered',
+            'status' => 'delivered',
         ], null, 'pathao')->assertStatus(400);
 
         $this->assertSame('processing', $shipment->fresh()->status);
@@ -245,17 +250,17 @@ class CourierWebhookTest extends TestCase
         $shipment = $this->dispatchedShipment();
 
         $this->postCallback([
-            'event_id'      => 'evt-1005',
+            'event_id' => 'evt-1005',
             'tracking_code' => $shipment->tracking_number,
-            'status'        => 'delivered',
+            'status' => 'delivered',
         ])->assertOk()->assertJsonPath('data.outcome', 'processed');
 
         $this->assertSame('delivered', $shipment->fresh()->status);
 
         $late = $this->postCallback([
-            'event_id'      => 'evt-1006',
+            'event_id' => 'evt-1006',
             'tracking_code' => $shipment->tracking_number,
-            'status'        => 'in_transit',
+            'status' => 'in_transit',
         ])->assertOk()->assertJsonPath('data.outcome', 'ignored');
 
         $this->assertStringContainsString('Out-of-order', (string) $late->json('data.reason'));
@@ -266,9 +271,9 @@ class CourierWebhookTest extends TestCase
     public function test_unknown_tracking_code_is_ignored(): void
     {
         $this->postCallback([
-            'event_id'      => 'evt-1007',
+            'event_id' => 'evt-1007',
             'tracking_code' => 'NO-SUCH-PARCEL',
-            'status'        => 'in_transit',
+            'status' => 'in_transit',
         ])->assertOk()->assertJsonPath('data.outcome', 'ignored');
 
         $this->assertSame(CourierWebhookEvent::STATUS_IGNORED, CourierWebhookEvent::sole()->status);
@@ -281,9 +286,9 @@ class CourierWebhookTest extends TestCase
         $shipment = $this->dispatchedShipment();
 
         $response = $this->postCallback([
-            'event_id'      => 'evt-1008',
+            'event_id' => 'evt-1008',
             'tracking_code' => $shipment->tracking_number,
-            'status'        => 'delivered',
+            'status' => 'delivered',
         ]);
 
         $response->assertOk()->assertJsonPath('data.outcome', 'failed');

@@ -26,11 +26,11 @@ class ShippingZone extends Model
     ];
 
     protected $casts = [
-        'countries'    => 'array',
-        'states'       => 'array',
-        'cities'       => 'array',
+        'countries' => 'array',
+        'states' => 'array',
+        'cities' => 'array',
         'postal_codes' => 'array',
-        'is_active'    => 'boolean',
+        'is_active' => 'boolean',
     ];
 
     public function scopeActive($query)
@@ -66,37 +66,37 @@ class ShippingZone extends Model
         ?string $city = null,
         ?string $postalCode = null
     ): bool {
-        if (!empty($this->countries)) {
-            if (!$country) {
+        if (! empty($this->countries)) {
+            if (! $country) {
                 return false;
             }
             $normalizedCountries = array_map(fn ($v) => mb_strtolower(trim((string) $v)), $this->countries);
-            if (!in_array(mb_strtolower(trim($country)), $normalizedCountries, true)) {
+            if (! in_array(mb_strtolower(trim($country)), $normalizedCountries, true)) {
                 return false;
             }
         }
 
-        if (!empty($this->states)) {
-            if (!$state) {
+        if (! empty($this->states)) {
+            if (! $state) {
                 return false;
             }
             $normalizedStates = array_map(fn ($v) => mb_strtolower(trim((string) $v)), $this->states);
-            if (!in_array(mb_strtolower(trim($state)), $normalizedStates, true)) {
+            if (! in_array(mb_strtolower(trim($state)), $normalizedStates, true)) {
                 return false;
             }
         }
 
-        if (!empty($this->cities)) {
-            if (!$city) {
+        if (! empty($this->cities)) {
+            if (! $city) {
                 return false;
             }
             $normalizedCities = array_map(fn ($v) => mb_strtolower(trim((string) $v)), $this->cities);
-            if (!in_array(mb_strtolower(trim($city)), $normalizedCities, true)) {
+            if (! in_array(mb_strtolower(trim($city)), $normalizedCities, true)) {
                 return false;
             }
         }
 
-        if (!empty($this->postal_codes) && $postalCode) {
+        if (! empty($this->postal_codes) && $postalCode) {
             $needle = mb_strtolower(trim($postalCode));
             $matchedPostal = false;
             foreach ($this->postal_codes as $pattern) {
@@ -106,7 +106,7 @@ class ShippingZone extends Model
                     break;
                 }
             }
-            if (!$matchedPostal) {
+            if (! $matchedPostal) {
                 return false;
             }
         }

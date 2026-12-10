@@ -18,18 +18,18 @@ class UpdateZoneRequest extends FormRequest
         $zoneId = is_object($zone) ? $zone->getKey() : $zone;
 
         return [
-            'name'        => 'sometimes|string|max:100',
-            'slug'        => ['nullable', 'string', 'max:120', Rule::unique('shipping_zones', 'slug')->ignore($zoneId)],
+            'name' => 'sometimes|string|max:100',
+            'slug' => ['nullable', 'string', 'max:120', Rule::unique('shipping_zones', 'slug')->ignore($zoneId)],
             'description' => 'nullable|string|max:1000',
-            'countries'   => 'nullable|array',
+            'countries' => 'nullable|array',
             'countries.*' => 'string|max:5',
-            'states'      => 'nullable|array',
-            'states.*'    => 'string|max:100',
-            'cities'      => 'nullable|array',
-            'cities.*'    => 'string|max:100',
+            'states' => 'nullable|array',
+            'states.*' => 'string|max:100',
+            'cities' => 'nullable|array',
+            'cities.*' => 'string|max:100',
             'postal_codes' => 'nullable|array',
             'postal_codes.*' => 'string|max:20',
-            'is_active'   => 'boolean',
+            'is_active' => 'boolean',
         ];
     }
 }
