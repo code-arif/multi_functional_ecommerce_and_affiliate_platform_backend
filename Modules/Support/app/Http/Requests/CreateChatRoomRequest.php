@@ -15,7 +15,7 @@ class CreateChatRoomRequest extends FormRequest
     {
         return [
             'order_uuid' => 'nullable|exists:orders,uuid',
-            'subject'  => 'required|string|max:255',
+            'subject' => 'required|string|max:255',
         ];
     }
 }

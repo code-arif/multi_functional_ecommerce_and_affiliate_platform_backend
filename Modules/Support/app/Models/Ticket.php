@@ -35,10 +35,10 @@ class Ticket extends Model
     ];
 
     protected $casts = [
-        'resolved_at'           => 'datetime',
+        'resolved_at' => 'datetime',
         'first_response_due_at' => 'datetime',
-        'first_responded_at'    => 'datetime',
-        'sla_breached_at'       => 'datetime',
+        'first_responded_at' => 'datetime',
+        'sla_breached_at' => 'datetime',
     ];
 
     public function scopeBreached($query)
@@ -123,6 +123,6 @@ class Ticket extends Model
 
     public static function generateTicketNumber(): string
     {
-        return 'TKT-' . now()->format('Ymd') . '-' . strtoupper(Str::random(6));
+        return 'TKT-'.now()->format('Ymd').'-'.strtoupper(Str::random(6));
     }
 }

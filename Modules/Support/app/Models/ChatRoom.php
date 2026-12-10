@@ -1,8 +1,10 @@
 <?php
+
 namespace Modules\Support\Models;
 
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Modules\Core\Traits\HasUuid;
 
@@ -39,7 +41,7 @@ class ChatRoom extends Model
         return $query->where('status', 'open');
     }
 
-    public function latestMessage(): \Illuminate\Database\Eloquent\Relations\HasOne
+    public function latestMessage(): HasOne
     {
         return $this->hasOne(ChatMessage::class)->latestOfMany();
     }

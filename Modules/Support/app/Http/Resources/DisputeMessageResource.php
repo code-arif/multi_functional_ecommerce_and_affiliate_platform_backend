@@ -10,13 +10,13 @@ class DisputeMessageResource extends JsonResource
     {
         return [
             'uuid' => $this->uuid,
-            'user' => $this->whenLoaded('user', fn() => [
+            'user' => $this->whenLoaded('user', fn () => [
                 'uuid' => $this->user?->uuid,
                 'name' => $this->user->name,
             ]),
-            'message'     => $this->message,
+            'message' => $this->message,
             'attachments' => $this->attachments,
-            'created_at'  => $this->created_at,
+            'created_at' => $this->created_at,
         ];
     }
 }

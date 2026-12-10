@@ -15,10 +15,10 @@ class StoreFaqRequest extends FormRequest
     {
         return [
             'category_uuid' => 'nullable|exists:faq_categories,uuid',
-            'question'    => 'required|string|max:500',
-            'answer'      => 'required|string',
-            'sort_order'  => 'nullable|integer|min:0',
-            'is_active'   => 'boolean',
+            'question' => 'required|string|max:500',
+            'answer' => 'required|string',
+            'sort_order' => 'nullable|integer|min:0',
+            'is_active' => 'boolean',
         ];
     }
 }

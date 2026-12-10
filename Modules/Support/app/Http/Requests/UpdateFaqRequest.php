@@ -15,10 +15,10 @@ class UpdateFaqRequest extends FormRequest
     {
         return [
             'category_uuid' => 'nullable|exists:faq_categories,uuid',
-            'question'    => 'sometimes|string|max:500',
-            'answer'      => 'sometimes|string',
-            'sort_order'  => 'nullable|integer|min:0',
-            'is_active'   => 'boolean',
+            'question' => 'sometimes|string|max:500',
+            'answer' => 'sometimes|string',
+            'sort_order' => 'nullable|integer|min:0',
+            'is_active' => 'boolean',
         ];
     }
 }

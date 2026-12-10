@@ -14,7 +14,7 @@ class AddTicketMessageRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'message'     => 'required|string|max:5000',
+            'message' => 'required|string|max:5000',
             'attachments' => 'nullable|array',
             'attachments.*' => 'string|max:500',
         ];

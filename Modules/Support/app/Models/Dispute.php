@@ -13,6 +13,7 @@ use Modules\Vendor\Models\Vendor;
 class Dispute extends Model
 {
     use HasUuid;
+
     protected $fillable = [
         'order_id',
         'customer_id',

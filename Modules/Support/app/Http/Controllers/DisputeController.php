@@ -16,8 +16,8 @@ class DisputeController
     public function index(Request $request): JsonResponse
     {
         $disputes = Dispute::with(['order', 'customer', 'vendor'])
-            ->when($request->status, fn($q) => $q->byStatus($request->status))
-            ->when($request->search, fn($q) => $q->where('subject', 'like', "%{$request->search}%"))
+            ->when($request->status, fn ($q) => $q->byStatus($request->status))
+            ->when($request->search, fn ($q) => $q->where('subject', 'like', "%{$request->search}%"))
             ->latest()
             ->paginate($request->per_page ?? 20);
 
@@ -27,13 +27,14 @@ class DisputeController
     public function show(Dispute $dispute): JsonResponse
     {
         $dispute->load(['order.items', 'customer', 'vendor', 'messages.user', 'resolvedBy']);
+
         return $this->successResponse(new DisputeResource($dispute));
     }
 
     public function updateStatus(Request $request, Dispute $dispute): JsonResponse
     {
         $validated = $request->validate([
-            'status'           => 'required|in:open,under_review,resolved,closed',
+            'status' => 'required|in:open,under_review,resolved,closed',
             'resolution_notes' => 'nullable|string|max:2000',
         ]);
 
@@ -61,14 +62,14 @@ class DisputeController
     public function addMessage(Request $request, Dispute $dispute): JsonResponse
     {
         $validated = $request->validate([
-            'message'       => 'required|string|max:5000',
-            'attachments'   => 'nullable|array',
+            'message' => 'required|string|max:5000',
+            'attachments' => 'nullable|array',
             'attachments.*' => 'string|max:500',
         ]);
 
         $message = $dispute->messages()->create([
-            'user_id'     => auth()->id(),
-            'message'     => $validated['message'],
+            'user_id' => auth()->id(),
+            'message' => $validated['message'],
             'attachments' => $validated['attachments'] ?? null,
         ]);
 

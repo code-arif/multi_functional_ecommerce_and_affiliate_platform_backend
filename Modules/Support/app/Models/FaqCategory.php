@@ -9,6 +9,7 @@ use Modules\Core\Traits\HasUuid;
 class FaqCategory extends Model
 {
     use HasUuid;
+
     protected $fillable = [
         'name',
         'slug',

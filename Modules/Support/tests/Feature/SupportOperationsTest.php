@@ -38,11 +38,11 @@ class SupportOperationsTest extends TestCase
     private function user(string $name, string $email, string $role): User
     {
         $user = User::create([
-            'name'     => $name,
-            'email'    => $email,
-            'phone'    => '+88017' . mt_rand(10000000, 99999999),
+            'name' => $name,
+            'email' => $email,
+            'phone' => '+88017'.mt_rand(10000000, 99999999),
             'password' => Hash::make('password'),
-            'status'   => 'active',
+            'status' => 'active',
         ]);
 
         $user->assignRole($role);
@@ -54,12 +54,12 @@ class SupportOperationsTest extends TestCase
     {
         return Ticket::create(array_merge([
             'ticket_number' => Ticket::generateTicketNumber(),
-            'user_id'       => $this->customer->id,
-            'category'      => 'order',
-            'subject'       => 'Where is my order?',
-            'description'   => 'Still waiting.',
-            'priority'      => 'medium',
-            'status'        => 'open',
+            'user_id' => $this->customer->id,
+            'category' => 'order',
+            'subject' => 'Where is my order?',
+            'description' => 'Still waiting.',
+            'priority' => 'medium',
+            'status' => 'open',
         ], $overrides));
     }
 
@@ -67,10 +67,10 @@ class SupportOperationsTest extends TestCase
     {
         $this->actingAs($this->customer, 'sanctum')
             ->postJson('/api/v1/support/tickets', [
-                'category'    => 'order',
-                'subject'     => 'Urgent problem',
+                'category' => 'order',
+                'subject' => 'Urgent problem',
                 'description' => 'Broken item',
-                'priority'    => 'urgent',
+                'priority' => 'urgent',
             ])
             ->assertCreated();
 
@@ -148,13 +148,13 @@ class SupportOperationsTest extends TestCase
     public function test_the_sla_sweep_flags_overdue_tickets_once_and_notifies_the_assignee(): void
     {
         $overdue = $this->ticket([
-            'assigned_to'           => $this->agent->id,
+            'assigned_to' => $this->agent->id,
             'first_response_due_at' => now()->subHour(),
         ]);
         $healthy = $this->ticket(['first_response_due_at' => now()->addHour()]);
         $answered = $this->ticket([
             'first_response_due_at' => now()->subHour(),
-            'first_responded_at'    => now()->subMinutes(30),
+            'first_responded_at' => now()->subMinutes(30),
         ]);
 
         $this->artisan('support:check-sla')->assertExitCode(0);
@@ -177,8 +177,8 @@ class SupportOperationsTest extends TestCase
     {
         $this->actingAs($this->admin, 'sanctum')
             ->postJson('/api/v1/admin/support/canned-responses', [
-                'title'    => 'Refund started',
-                'body'     => 'Your refund is on its way.',
+                'title' => 'Refund started',
+                'body' => 'Your refund is on its way.',
                 'category' => 'refund',
             ])
             ->assertCreated()
@@ -190,7 +190,7 @@ class SupportOperationsTest extends TestCase
         $this->actingAs($this->admin, 'sanctum')
             ->postJson('/api/v1/admin/support/canned-responses', [
                 'title' => 'Shipping delay',
-                'body'  => 'Courier is delayed.',
+                'body' => 'Courier is delayed.',
             ])
             ->assertCreated();
 

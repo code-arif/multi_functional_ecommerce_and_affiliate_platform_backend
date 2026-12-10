@@ -1,11 +1,11 @@
 <?php
+
 namespace Modules\Support\Models;
 
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
-use Modules\Core\Traits\HasUuid;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-
+use Modules\Core\Traits\HasUuid;
 
 class ChatMessage extends Model
 {
@@ -36,14 +36,17 @@ class ChatMessage extends Model
         return $this->belongsTo(User::class, 'sender_id');
     }
 
-     public function sender(): BelongsTo
+    public function sender(): BelongsTo
     {
         return $this->belongsTo(User::class, 'sender_id');
     }
 
     public function getAttachmentUrlAttribute(): ?string
     {
-        if (!$this->attachment) return null;
-        return asset('storage/' . $this->attachment);
+        if (! $this->attachment) {
+            return null;
+        }
+
+        return asset('storage/'.$this->attachment);
     }
 }

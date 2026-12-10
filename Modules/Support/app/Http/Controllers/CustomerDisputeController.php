@@ -2,13 +2,13 @@
 
 namespace Modules\Support\Http\Controllers;
 
-use Modules\Support\Models\Dispute;
-use Modules\Support\Http\Resources\DisputeResource;
-use Modules\Support\Http\Requests\StoreDisputeRequest;
-use Modules\Orders\Models\Order;
-use Modules\Core\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Modules\Core\Traits\ApiResponse;
+use Modules\Orders\Models\Order;
+use Modules\Support\Http\Requests\StoreDisputeRequest;
+use Modules\Support\Http\Resources\DisputeResource;
+use Modules\Support\Models\Dispute;
 
 class CustomerDisputeController
 {
@@ -33,12 +33,12 @@ class CustomerDisputeController
         }
 
         $dispute = Dispute::create([
-            'order_id'    => $order->id,
+            'order_id' => $order->id,
             'customer_id' => $request->user()->id,
-            'vendor_id'   => $order->vendor_id,
-            'subject'     => $request->subject,
+            'vendor_id' => $order->vendor_id,
+            'subject' => $request->subject,
             'description' => $request->description,
-            'status'      => 'open',
+            'status' => 'open',
         ]);
 
         return $this->createdResponse(
@@ -49,11 +49,12 @@ class CustomerDisputeController
 
     public function show(Dispute $dispute, Request $request): JsonResponse
     {
-        if ($dispute->customer_id !== $request->user()->id && !$request->user()->isAdmin()) {
+        if ($dispute->customer_id !== $request->user()->id && ! $request->user()->isAdmin()) {
             return $this->errorResponse('Forbidden.', null, 403);
         }
 
         $dispute->load(['order.items', 'vendor', 'messages.user']);
+
         return $this->successResponse(new DisputeResource($dispute));
     }
 }

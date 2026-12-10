@@ -15,10 +15,10 @@ class StoreTicketRequest extends FormRequest
     {
         return [
             'order_uuid' => 'nullable|exists:orders,uuid',
-            'category'   => 'required|string|in:general,order,payment,shipping,refund,technical,other',
-            'subject'    => 'required|string|max:255',
+            'category' => 'required|string|in:general,order,payment,shipping,refund,technical,other',
+            'subject' => 'required|string|max:255',
             'description' => 'required|string|max:5000',
-            'priority'   => 'nullable|string|in:low,medium,high,urgent',
+            'priority' => 'nullable|string|in:low,medium,high,urgent',
         ];
     }
 

@@ -10,6 +10,7 @@ use Modules\Core\Traits\HasUuid;
 class TicketMessage extends Model
 {
     use HasUuid;
+
     protected $fillable = [
         'ticket_id',
         'user_id',
@@ -19,7 +20,7 @@ class TicketMessage extends Model
     ];
 
     protected $casts = [
-        'attachments'   => 'array',
+        'attachments' => 'array',
         'is_staff_reply' => 'boolean',
     ];
 

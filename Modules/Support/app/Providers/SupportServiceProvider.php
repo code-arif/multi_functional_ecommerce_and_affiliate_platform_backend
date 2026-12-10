@@ -2,8 +2,9 @@
 
 namespace Modules\Support\Providers;
 
-use Nwidart\Modules\Support\ModuleServiceProvider;
 use Illuminate\Console\Scheduling\Schedule;
+use Modules\Support\Console\CheckSupportSlaCommand;
+use Nwidart\Modules\Support\ModuleServiceProvider;
 
 class SupportServiceProvider extends ModuleServiceProvider
 {
@@ -23,7 +24,7 @@ class SupportServiceProvider extends ModuleServiceProvider
      * @var string[]
      */
     protected array $commands = [
-        \Modules\Support\Console\CheckSupportSlaCommand::class,
+        CheckSupportSlaCommand::class,
     ];
 
     /**
@@ -38,8 +39,6 @@ class SupportServiceProvider extends ModuleServiceProvider
 
     /**
      * Define module schedules.
-     * 
-     * @param $schedule
      */
     protected function configureSchedules(Schedule $schedule): void
     {

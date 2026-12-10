@@ -10,6 +10,7 @@ use Modules\Core\Traits\HasUuid;
 class DisputeMessage extends Model
 {
     use HasUuid;
+
     protected $fillable = [
         'dispute_id',
         'user_id',
@@ -31,4 +32,3 @@ class DisputeMessage extends Model
         return $this->belongsTo(User::class);
     }
 }
-

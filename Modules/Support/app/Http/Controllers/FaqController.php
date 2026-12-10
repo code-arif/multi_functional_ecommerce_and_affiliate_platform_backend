@@ -2,17 +2,16 @@
 
 namespace Modules\Support\Http\Controllers;
 
+use Illuminate\Http\JsonResponse;
+use Modules\Core\Traits\ApiResponse;
+use Modules\Support\Http\Requests\StoreFaqCategoryRequest;
+use Modules\Support\Http\Requests\StoreFaqRequest;
+use Modules\Support\Http\Requests\UpdateFaqCategoryRequest;
+use Modules\Support\Http\Requests\UpdateFaqRequest;
 use Modules\Support\Models\Faq;
 use Modules\Support\Models\FaqCategory;
-use Modules\Support\Transformers\FaqResource;
 use Modules\Support\Transformers\FaqCategoryResource;
-use Modules\Support\Http\Requests\StoreFaqRequest;
-use Modules\Support\Http\Requests\UpdateFaqRequest;
-use Modules\Support\Http\Requests\StoreFaqCategoryRequest;
-use Modules\Support\Http\Requests\UpdateFaqCategoryRequest;
-use Modules\Core\Traits\ApiResponse;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
+use Modules\Support\Transformers\FaqResource;
 
 class FaqController
 {
@@ -22,7 +21,7 @@ class FaqController
 
     public function publicCategories(): JsonResponse
     {
-        $categories = FaqCategory::with(['faqs' => fn($q) => $q->active()->ordered()])
+        $categories = FaqCategory::with(['faqs' => fn ($q) => $q->active()->ordered()])
             ->active()
             ->ordered()
             ->get();
@@ -54,17 +53,19 @@ class FaqController
     public function storeCategory(StoreFaqCategoryRequest $request): JsonResponse
     {
         $data = $request->validated();
-        if (!isset($data['slug'])) {
+        if (! isset($data['slug'])) {
             $data['slug'] = \Str::slug($data['name']);
         }
 
         $category = FaqCategory::create($data);
+
         return $this->createdResponse(new FaqCategoryResource($category), 'Category created.');
     }
 
     public function updateCategory(FaqCategory $faqCategory, UpdateFaqCategoryRequest $request): JsonResponse
     {
         $faqCategory->update($request->validated());
+
         return $this->successResponse(new FaqCategoryResource($faqCategory->fresh()), 'Category updated.');
     }
 
@@ -72,6 +73,7 @@ class FaqController
     {
         $faqCategory->faqs()->update(['category_id' => null]);
         $faqCategory->delete();
+
         return $this->noContentResponse('Category deleted.');
     }
 
@@ -89,12 +91,13 @@ class FaqController
     public function store(StoreFaqRequest $request): JsonResponse
     {
         $data = $request->validated();
-        if (!empty($data['category_uuid'])) {
+        if (! empty($data['category_uuid'])) {
             $data['category_id'] = FaqCategory::findByUuidOrFail($data['category_uuid'])->id;
         }
         unset($data['category_uuid']);
 
         $faq = Faq::create($data);
+
         return $this->createdResponse(new FaqResource($faq->load('category')), 'FAQ created.');
     }
 
@@ -107,19 +110,21 @@ class FaqController
     {
         $data = $request->validated();
         if (array_key_exists('category_uuid', $data)) {
-            $data['category_id'] = !empty($data['category_uuid'])
+            $data['category_id'] = ! empty($data['category_uuid'])
                 ? FaqCategory::findByUuidOrFail($data['category_uuid'])->id
                 : null;
         }
         unset($data['category_uuid']);
 
         $faq->update($data);
+
         return $this->successResponse(new FaqResource($faq->fresh()->load('category')), 'FAQ updated.');
     }
 
     public function destroy(Faq $faq): JsonResponse
     {
         $faq->delete();
+
         return $this->noContentResponse('FAQ deleted.');
     }
 }

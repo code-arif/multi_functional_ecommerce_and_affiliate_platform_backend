@@ -2,6 +2,9 @@
 
 namespace Modules\Support\Services;
 
+use Carbon\CarbonInterface;
+use Illuminate\Support\Carbon;
+use Modules\Notifications\Notifications\TicketSlaBreachNotification;
 use Modules\Support\Models\Ticket;
 
 /**
@@ -15,10 +18,10 @@ class SupportSlaService
     /** Hours allowed before the first agent reply, per priority. */
     public const HOURS = [
         'urgent' => 1,
-        'high'   => 4,
+        'high' => 4,
         'normal' => 24,
         'medium' => 24,
-        'low'    => 48,
+        'low' => 48,
     ];
 
     public function hoursFor(string $priority): int
@@ -26,9 +29,9 @@ class SupportSlaService
         return self::HOURS[$priority] ?? self::HOURS['normal'];
     }
 
-    public function dueAtFor(string $priority, ?\DateTimeInterface $openedAt = null): \Carbon\CarbonInterface
+    public function dueAtFor(string $priority, ?\DateTimeInterface $openedAt = null): CarbonInterface
     {
-        return \Illuminate\Support\Carbon::instance($openedAt ?? now())
+        return Carbon::instance($openedAt ?? now())
             ->addHours($this->hoursFor($priority));
     }
 
@@ -61,7 +64,7 @@ class SupportSlaService
             // The assignee owns the escalation; unassigned tickets wait in the
             // breached filter until someone picks them up.
             $ticket->assignedTo?->notify(
-                new \Modules\Notifications\Notifications\TicketSlaBreachNotification($ticket)
+                new TicketSlaBreachNotification($ticket)
             );
         }
 

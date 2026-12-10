@@ -10,13 +10,13 @@ class ChatMessageResource extends JsonResource
     {
         return [
             'uuid' => $this->uuid,
-            'user'       => $this->whenLoaded('user', fn() => [
+            'user' => $this->whenLoaded('user', fn () => [
                 'uuid' => $this->user?->uuid,
                 'name' => $this->user->name,
             ]),
-            'message'    => $this->message,
-            'type'       => $this->type,
-            'is_read'    => $this->is_read,
+            'message' => $this->message,
+            'type' => $this->type,
+            'is_read' => $this->is_read,
             'created_at' => $this->created_at,
         ];
     }

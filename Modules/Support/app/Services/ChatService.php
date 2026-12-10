@@ -11,10 +11,10 @@ class ChatService
     public function createRoom(User $user, array $data): ChatRoom
     {
         return ChatRoom::create([
-            'user_id'  => $user->id,
+            'user_id' => $user->id,
             'order_id' => $data['order_id'] ?? null,
-            'subject'  => $data['subject'] ?? 'General Inquiry',
-            'status'   => 'open',
+            'subject' => $data['subject'] ?? 'General Inquiry',
+            'status' => 'open',
         ]);
     }
 
@@ -27,9 +27,9 @@ class ChatService
     {
         $msg = $room->messages()->create([
             'sender_id' => $user->id,
-            'message'   => $message,
-            'type'      => $type,
-            'is_read'   => false,
+            'message' => $message,
+            'type' => $type,
+            'is_read' => false,
         ]);
 
         $room->update(['last_message_at' => now()]);
@@ -40,6 +40,7 @@ class ChatService
     public function closeRoom(ChatRoom $room): ChatRoom
     {
         $room->update(['status' => 'closed']);
+
         return $room->fresh();
     }
 

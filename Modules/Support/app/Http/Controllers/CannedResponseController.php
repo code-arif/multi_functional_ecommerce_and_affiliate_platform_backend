@@ -25,8 +25,8 @@ class CannedResponseController
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'title'    => ['required', 'string', 'max:120'],
-            'body'     => ['required', 'string', 'max:4000'],
+            'title' => ['required', 'string', 'max:120'],
+            'body' => ['required', 'string', 'max:4000'],
             'category' => ['nullable', 'string', 'max:60'],
         ]);
 
@@ -38,8 +38,8 @@ class CannedResponseController
     public function update(Request $request, CannedResponse $cannedResponse): JsonResponse
     {
         $validated = $request->validate([
-            'title'    => ['sometimes', 'string', 'max:120'],
-            'body'     => ['sometimes', 'string', 'max:4000'],
+            'title' => ['sometimes', 'string', 'max:120'],
+            'body' => ['sometimes', 'string', 'max:4000'],
             'category' => ['nullable', 'string', 'max:60'],
         ]);
 
