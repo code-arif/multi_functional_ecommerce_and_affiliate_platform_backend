@@ -2,14 +2,14 @@
 
 namespace Modules\Vendor\Jobs;
 
-use Modules\Vendor\Models\Vendor;
-use Modules\Vendor\Emails\VendorWelcomeMail;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
 use Illuminate\Queue\InteractsWithQueue;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Mail;
+use Modules\Vendor\Emails\VendorWelcomeMail;
+use Modules\Vendor\Models\Vendor;
 
 class SendVendorWelcomeEmail implements ShouldQueue
 {

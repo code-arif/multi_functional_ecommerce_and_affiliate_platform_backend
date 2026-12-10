@@ -11,13 +11,14 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Modules\Core\Traits\HasUuid;
 use Modules\Orders\Models\Order;
+use Modules\Product\Models\Product;
 use Modules\Product\Models\VendorProductPrice;
 use Modules\Vendor\Database\Factories\VendorFactory;
 
 class Vendor extends Model
 {
-    use HasUuid;
     use HasFactory, SoftDeletes;
+    use HasUuid;
 
     protected static function newFactory(): VendorFactory
     {
@@ -96,7 +97,7 @@ class Vendor extends Model
 
     public function products(): HasMany
     {
-        return $this->hasMany(\Modules\Product\Models\Product::class);
+        return $this->hasMany(Product::class);
     }
 
     public function vendorProductPrices(): HasMany
@@ -136,13 +137,19 @@ class Vendor extends Model
 
     public function getLogoUrlAttribute(): ?string
     {
-        if (!$this->logo) return null;
-        return str_starts_with($this->logo, 'http') ? $this->logo : asset('storage/' . $this->logo);
+        if (! $this->logo) {
+            return null;
+        }
+
+        return str_starts_with($this->logo, 'http') ? $this->logo : asset('storage/'.$this->logo);
     }
 
     public function getBannerUrlAttribute(): ?string
     {
-        if (!$this->banner) return null;
-        return str_starts_with($this->banner, 'http') ? $this->banner : asset('storage/' . $this->banner);
+        if (! $this->banner) {
+            return null;
+        }
+
+        return str_starts_with($this->banner, 'http') ? $this->banner : asset('storage/'.$this->banner);
     }
 }

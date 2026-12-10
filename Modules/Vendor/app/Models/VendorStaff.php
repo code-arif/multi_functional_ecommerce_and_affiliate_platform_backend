@@ -9,6 +9,7 @@ use Modules\Core\Traits\HasUuid;
 class VendorStaff extends Model
 {
     use HasUuid;
+
     protected $fillable = [
         'vendor_id',
         'user_id',
@@ -19,7 +20,7 @@ class VendorStaff extends Model
 
     protected $casts = [
         'permissions' => 'array',
-        'is_active'   => 'boolean',
+        'is_active' => 'boolean',
     ];
 
     public function vendor()

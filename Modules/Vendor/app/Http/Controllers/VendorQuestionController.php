@@ -24,16 +24,16 @@ class VendorQuestionController
     public function index(Request $request): JsonResponse
     {
         $vendor = $request->user()->vendor;
-        if (!$vendor) {
+        if (! $vendor) {
             return $this->errorResponse('Vendor profile not found.', null, 404);
         }
 
         $validated = $request->validate([
-            'search'   => 'nullable|string|max:120',
-            'status'   => 'nullable|in:all,pending,answered,overdue_24h',
-            'sort'     => 'nullable|in:pending_first,latest,oldest,popular',
+            'search' => 'nullable|string|max:120',
+            'status' => 'nullable|in:all,pending,answered,overdue_24h',
+            'sort' => 'nullable|in:pending_first,latest,oldest,popular',
             'per_page' => 'nullable|integer|min:1|max:50',
-            'page'     => 'nullable|integer|min:1',
+            'page' => 'nullable|integer|min:1',
         ]);
 
         $perPage = (int) ($validated['per_page'] ?? 15);
@@ -73,10 +73,10 @@ class VendorQuestionController
         }
 
         match ($sort) {
-            'latest'  => $query->orderByDesc('created_at'),
-            'oldest'  => $query->orderBy('created_at'),
+            'latest' => $query->orderByDesc('created_at'),
+            'oldest' => $query->orderBy('created_at'),
             'popular' => $query->orderByDesc('helpful_count')->orderByDesc('created_at'),
-            default   => $query->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
+            default => $query->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
                 ->orderByDesc('created_at'),
         };
 
@@ -86,15 +86,15 @@ class VendorQuestionController
         return response()->json([
             'success' => true,
             'message' => 'Vendor product questions retrieved successfully.',
-            'data'    => ProductQuestionResource::collection($paginator->items()),
+            'data' => ProductQuestionResource::collection($paginator->items()),
             'summary' => $summary,
             'pagination' => [
-                'total'        => $paginator->total(),
-                'per_page'     => $paginator->perPage(),
+                'total' => $paginator->total(),
+                'per_page' => $paginator->perPage(),
                 'current_page' => $paginator->currentPage(),
-                'last_page'    => $paginator->lastPage(),
-                'from'         => $paginator->firstItem(),
-                'to'           => $paginator->lastItem(),
+                'last_page' => $paginator->lastPage(),
+                'from' => $paginator->firstItem(),
+                'to' => $paginator->lastItem(),
             ],
         ]);
     }
@@ -106,17 +106,17 @@ class VendorQuestionController
     public function answer(Request $request, string $uuid): JsonResponse
     {
         $vendor = $request->user()->vendor;
-        if (!$vendor) {
+        if (! $vendor) {
             return $this->errorResponse('Vendor profile not found.', null, 404);
         }
 
         $question = ProductQuestion::with('product')->where('uuid', $uuid)->first();
-        if (!$question) {
+        if (! $question) {
             return $this->errorResponse('Question not found.', null, 404);
         }
 
         $belongsToVendor = (int) ($question->vendor_id ?? $question->product?->vendor_id) === (int) $vendor->id;
-        if (!$belongsToVendor) {
+        if (! $belongsToVendor) {
             return $this->errorResponse('You do not own this product question.', null, 403);
         }
 

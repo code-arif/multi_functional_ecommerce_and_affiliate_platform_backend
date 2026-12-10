@@ -24,9 +24,9 @@ class CustomerFollowerController
     public function index(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'search'   => 'nullable|string|max:120',
+            'search' => 'nullable|string|max:120',
             'per_page' => 'nullable|integer|min:1|max:48',
-            'page'     => 'nullable|integer|min:1',
+            'page' => 'nullable|integer|min:1',
         ]);
 
         $vendors = $this->followerService->getUserFollowedVendors($request->user(), $validated);
@@ -64,9 +64,9 @@ class CustomerFollowerController
         $result = $this->followerService->toggleFollow($request->user(), $vendorUuid);
 
         return $this->successResponse([
-            'following'       => $result['following'],
+            'following' => $result['following'],
             'followers_count' => $result['followers_count'],
-            'vendor_uuid'     => $result['vendor_uuid'],
+            'vendor_uuid' => $result['vendor_uuid'],
         ], $result['message']);
     }
 

@@ -17,8 +17,7 @@ class VendorStaffInvitationNotification extends Notification
     public function __construct(
         public VendorStaffInvitation $invitation,
         public string $token,
-    ) {
-    }
+    ) {}
 
     public function via($notifiable): array
     {
@@ -33,17 +32,17 @@ class VendorStaffInvitationNotification extends Notification
         return (new MailMessage)
             ->subject("You have been invited to help run {$shop}")
             ->greeting('Staff invitation')
-            ->line("{$inviter} invited you to join {$shop} on " . config('ecommerce.store_name') . '.')
-            ->line('Your role: ' . $this->invitation->role)
-            ->line('You will be able to: ' . implode(', ', $this->invitation->permissions ?? []))
+            ->line("{$inviter} invited you to join {$shop} on ".config('ecommerce.store_name').'.')
+            ->line('Your role: '.$this->invitation->role)
+            ->line('You will be able to: '.implode(', ', $this->invitation->permissions ?? []))
             ->action('Accept the invitation', $this->acceptUrl())
-            ->line('This invitation expires on ' . $this->invitation->expires_at->toDayDateTimeString() . '.')
+            ->line('This invitation expires on '.$this->invitation->expires_at->toDayDateTimeString().'.')
             ->line('If you were not expecting this, you can ignore this email.');
     }
 
     public function acceptUrl(): string
     {
         return rtrim((string) config('ecommerce.vendor_url'), '/')
-            . '/accept-invitation?token=' . urlencode($this->token);
+            .'/accept-invitation?token='.urlencode($this->token);
     }
 }

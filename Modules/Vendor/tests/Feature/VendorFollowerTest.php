@@ -31,10 +31,10 @@ class VendorFollowerTest extends TestCase
         $vendorUser = User::factory()->create(['status' => 'active']);
         $vendorUser->assignRole('vendor');
         $vendor = Vendor::factory()->create([
-            'user_id'   => $vendorUser->id,
+            'user_id' => $vendorUser->id,
             'shop_name' => 'Apex Electronics',
-            'slug'      => 'apex-electronics',
-            'status'    => 'active',
+            'slug' => 'apex-electronics',
+            'status' => 'active',
         ]);
 
         $customer = User::factory()->create(['status' => 'active', 'name' => 'Tariq Customer']);
@@ -51,9 +51,9 @@ class VendorFollowerTest extends TestCase
         Notification::assertSentTo($vendorUser, VendorFollowedNotification::class);
 
         $this->assertDatabaseHas('notification_logs', [
-            'context'         => 'vendor_follower_alert',
+            'context' => 'vendor_follower_alert',
             'recipient_group' => 'vendor',
-            'recipient_id'    => $vendorUser->id,
+            'recipient_id' => $vendorUser->id,
         ]);
 
         // 2. Customer following IDs & paginated stores list
@@ -101,7 +101,7 @@ class VendorFollowerTest extends TestCase
         $vendorUser->assignRole('vendor');
         $vendor = Vendor::factory()->create([
             'user_id' => $vendorUser->id,
-            'status'  => 'active',
+            'status' => 'active',
         ]);
 
         $this->actingAs($vendorUser, 'sanctum')
@@ -124,9 +124,9 @@ class VendorFollowerTest extends TestCase
         $vendorUser = User::factory()->create(['status' => 'active']);
         $vendorUser->assignRole('vendor');
         $vendor = Vendor::factory()->create([
-            'user_id'         => $vendorUser->id,
-            'shop_name'       => 'Nexus Audio',
-            'status'          => 'active',
+            'user_id' => $vendorUser->id,
+            'shop_name' => 'Nexus Audio',
+            'status' => 'active',
             'followers_count' => 1,
         ]);
 
@@ -134,8 +134,8 @@ class VendorFollowerTest extends TestCase
         $customer->assignRole('customer');
 
         $follow = VendorFollower::create([
-            'user_id'             => $customer->id,
-            'vendor_id'           => $vendor->id,
+            'user_id' => $customer->id,
+            'vendor_id' => $vendor->id,
             'notify_new_products' => true,
         ]);
 

@@ -5,10 +5,12 @@ namespace Modules\Vendor\Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Route;
 use Modules\Orders\Models\Order;
 use Modules\RBAC\Database\Seeders\RBACSeeder;
 use Modules\Vendor\Models\Vendor;
 use Modules\Vendor\Models\VendorStaff;
+use Modules\Vendor\Services\VendorPermissionCatalog;
 use Tests\TestCase;
 
 /**
@@ -33,19 +35,19 @@ class VendorStaffIdentityTest extends TestCase
     private function shop(string $name = 'Shop'): array
     {
         $owner = User::create([
-            'name'     => $name . ' Owner',
-            'email'    => strtolower($name) . '-' . uniqid() . '@example.com',
-            'phone'    => '+88017' . mt_rand(10000000, 99999999),
+            'name' => $name.' Owner',
+            'email' => strtolower($name).'-'.uniqid().'@example.com',
+            'phone' => '+88017'.mt_rand(10000000, 99999999),
             'password' => Hash::make('password'),
-            'status'   => 'active',
+            'status' => 'active',
         ]);
         $owner->assignRole('vendor');
 
         $vendor = Vendor::create([
-            'user_id'         => $owner->id,
-            'shop_name'       => $name . ' Ltd',
-            'slug'            => strtolower($name) . '-' . uniqid(),
-            'status'          => 'active',
+            'user_id' => $owner->id,
+            'shop_name' => $name.' Ltd',
+            'slug' => strtolower($name).'-'.uniqid(),
+            'status' => 'active',
             'commission_rate' => 10,
         ]);
 
@@ -55,20 +57,20 @@ class VendorStaffIdentityTest extends TestCase
     private function staff(Vendor $vendor, array $permissions = ['orders.view'], bool $active = true): User
     {
         $user = User::create([
-            'name'     => 'Staffer ' . uniqid(),
-            'email'    => 'staff-' . uniqid() . '@example.com',
-            'phone'    => '+88017' . mt_rand(10000000, 99999999),
+            'name' => 'Staffer '.uniqid(),
+            'email' => 'staff-'.uniqid().'@example.com',
+            'phone' => '+88017'.mt_rand(10000000, 99999999),
             'password' => Hash::make('secret-pass'),
-            'status'   => 'active',
+            'status' => 'active',
         ]);
         $user->assignRole('vendor');
 
         VendorStaff::create([
-            'vendor_id'   => $vendor->id,
-            'user_id'     => $user->id,
-            'role'        => 'staff',
+            'vendor_id' => $vendor->id,
+            'user_id' => $user->id,
+            'role' => 'staff',
             'permissions' => $permissions,
-            'is_active'   => $active,
+            'is_active' => $active,
         ]);
 
         return $user;
@@ -80,7 +82,7 @@ class VendorStaffIdentityTest extends TestCase
         $staff = $this->staff($vendor, ['orders.view', 'orders.manage']);
 
         $response = $this->postJson('/api/v1/auth/vendor/login', [
-            'email'    => $staff->email,
+            'email' => $staff->email,
             'password' => 'secret-pass',
         ]);
 
@@ -118,7 +120,7 @@ class VendorStaffIdentityTest extends TestCase
         $foreignOrder = Order::factory()->create(['vendor_id' => $theirs->id]);
 
         $this->actingAs($staff, 'sanctum')
-            ->getJson('/api/v1/vendor/orders/' . $foreignOrder->uuid)
+            ->getJson('/api/v1/vendor/orders/'.$foreignOrder->uuid)
             ->assertStatus(404);
     }
 
@@ -144,11 +146,11 @@ class VendorStaffIdentityTest extends TestCase
         $order = Order::factory()->create(['vendor_id' => $vendor->id, 'status' => 'confirmed']);
 
         $this->actingAs($staff, 'sanctum')
-            ->getJson('/api/v1/vendor/orders/' . $order->uuid)
+            ->getJson('/api/v1/vendor/orders/'.$order->uuid)
             ->assertOk();
 
         $this->actingAs($staff, 'sanctum')
-            ->patchJson('/api/v1/vendor/orders/' . $order->uuid . '/status', ['status' => 'processing'])
+            ->patchJson('/api/v1/vendor/orders/'.$order->uuid.'/status', ['status' => 'processing'])
             ->assertStatus(403);
 
         $this->assertSame('confirmed', $order->fresh()->status->value ?? $order->fresh()->status);
@@ -179,7 +181,7 @@ class VendorStaffIdentityTest extends TestCase
             ->assertJsonPath('code', 'VENDOR_STAFF_INACTIVE');
 
         $this->postJson('/api/v1/auth/vendor/login', [
-            'email'    => $staff->email,
+            'email' => $staff->email,
             'password' => 'secret-pass',
         ])->assertStatus(403);
     }
@@ -230,7 +232,7 @@ class VendorStaffIdentityTest extends TestCase
 
         // Simulates a vendor route added without a scope: it must stay closed to
         // staff until someone decides which grant it needs.
-        \Illuminate\Support\Facades\Route::middleware(['auth:sanctum', 'vendor'])
+        Route::middleware(['auth:sanctum', 'vendor'])
             ->get('api/v1/vendor/__unscoped-probe', fn () => response()->json(['success' => true]));
 
         $this->actingAs($staff, 'sanctum')
@@ -246,7 +248,7 @@ class VendorStaffIdentityTest extends TestCase
     {
         $unscoped = [];
 
-        foreach (\Illuminate\Support\Facades\Route::getRoutes() as $route) {
+        foreach (Route::getRoutes() as $route) {
             $uri = $route->uri();
 
             if (! str_starts_with($uri, 'api/v1/vendor/')) {
@@ -269,11 +271,11 @@ class VendorStaffIdentityTest extends TestCase
             ));
 
             if (! $scoped) {
-                $unscoped[] = implode('|', $route->methods()) . ' ' . $uri;
+                $unscoped[] = implode('|', $route->methods()).' '.$uri;
             }
         }
 
-        $this->assertSame([], $unscoped, 'Every vendor route must declare a grant: ' . implode(', ', $unscoped));
+        $this->assertSame([], $unscoped, 'Every vendor route must declare a grant: '.implode(', ', $unscoped));
     }
 
     public function test_the_owner_keeps_full_access_to_their_shop(): void
@@ -299,7 +301,7 @@ class VendorStaffIdentityTest extends TestCase
         $record = VendorStaff::where('user_id', $staff->id)->firstOrFail();
 
         $response = $this->actingAs($owner, 'sanctum')
-            ->putJson('/api/v1/vendor/staff/' . $record->getRouteKey(), [
+            ->putJson('/api/v1/vendor/staff/'.$record->getRouteKey(), [
                 'permissions' => ['orders.veiw', 'products.view'],
             ])
             ->assertStatus(422);
@@ -323,7 +325,7 @@ class VendorStaffIdentityTest extends TestCase
             ->assertStatus(403);
 
         $this->actingAs($owner, 'sanctum')
-            ->putJson('/api/v1/vendor/staff/' . $record->getRouteKey(), [
+            ->putJson('/api/v1/vendor/staff/'.$record->getRouteKey(), [
                 'permissions' => ['products.view', 'orders.view'],
             ])
             ->assertOk()
@@ -336,7 +338,7 @@ class VendorStaffIdentityTest extends TestCase
 
     public function test_the_accepted_list_is_exactly_what_the_vendor_routes_gate_on(): void
     {
-        $catalog = app(\Modules\Vendor\Services\VendorPermissionCatalog::class)->staff();
+        $catalog = app(VendorPermissionCatalog::class)->staff();
 
         foreach (['orders.view', 'orders.manage', 'products.view', 'products.manage',
             'inventory.view', 'inventory.manage', 'shipping.view', 'shipping.manage'] as $grant) {

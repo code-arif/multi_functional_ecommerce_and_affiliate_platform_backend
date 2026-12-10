@@ -15,6 +15,7 @@ class VendorApprovedMail extends Mailable implements ShouldQueue
     use Queueable, SerializesModels;
 
     public int $tries = 3;
+
     public int $backoff = 3;
 
     public function __construct(
@@ -24,7 +25,7 @@ class VendorApprovedMail extends Mailable implements ShouldQueue
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Vendor Account Approved - ' . $this->vendor->shop_name,
+            subject: 'Vendor Account Approved - '.$this->vendor->shop_name,
         );
     }
 

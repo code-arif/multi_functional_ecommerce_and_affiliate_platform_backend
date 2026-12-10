@@ -1,4 +1,5 @@
 <?php
+
 namespace Modules\Vendor\Services;
 
 use App\Models\User;
@@ -99,7 +100,7 @@ class VendorManageService
     public function suspend(Vendor $vendor, ?string $reason = null): Vendor
     {
         $vendor->update([
-            'status'           => 'suspended',
+            'status' => 'suspended',
             'rejection_reason' => $reason,
         ]);
 
@@ -116,10 +117,10 @@ class VendorManageService
     public function verifyDocument(VendorDocument $document, ?User $admin = null): VendorDocument
     {
         $document->update([
-            'status'           => 'verified',
+            'status' => 'verified',
             'rejection_reason' => null,
-            'verified_at'      => now(),
-            'verified_by'      => $admin?->id,
+            'verified_at' => now(),
+            'verified_by' => $admin?->id,
         ]);
 
         $document = $document->fresh();
@@ -135,7 +136,7 @@ class VendorManageService
     public function rejectDocument(VendorDocument $document, string $reason): VendorDocument
     {
         $document->update([
-            'status'           => 'rejected',
+            'status' => 'rejected',
             'rejection_reason' => $reason,
         ]);
 
@@ -157,12 +158,12 @@ class VendorManageService
 
     private function generateUniqueSlug(string $name): string
     {
-        $slug     = Str::slug($name);
+        $slug = Str::slug($name);
         $original = $slug;
-        $count    = 1;
+        $count = 1;
 
         while (Vendor::where('slug', $slug)->exists()) {
-            $slug = $original . '-' . $count;
+            $slug = $original.'-'.$count;
             $count++;
         }
 

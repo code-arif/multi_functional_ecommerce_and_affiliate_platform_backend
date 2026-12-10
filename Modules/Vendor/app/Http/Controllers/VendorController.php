@@ -2,10 +2,12 @@
 
 namespace Modules\Vendor\Http\Controllers;
 
-use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Modules\Catalog\Models\Category;
 use Modules\Core\Traits\ApiResponse;
+use Modules\Product\Models\Product;
+use Modules\Product\Models\VendorProductPrice;
 use Modules\Vendor\Http\Requests\ApplyVendorRequest;
 use Modules\Vendor\Http\Requests\UpdateVendorRequest;
 use Modules\Vendor\Http\Requests\UploadDocumentRequest;
@@ -13,9 +15,6 @@ use Modules\Vendor\Models\Vendor;
 use Modules\Vendor\Models\VendorDocument;
 use Modules\Vendor\Models\VendorFollower;
 use Modules\Vendor\Services\VendorService;
-use Modules\Catalog\Models\Category;
-use Modules\Product\Models\Product;
-use Modules\Product\Models\VendorProductPrice;
 use Modules\Vendor\Transformers\PublicVendorDetailResource;
 use Modules\Vendor\Transformers\PublicVendorResource;
 use Modules\Vendor\Transformers\VendorDocumentResource;
@@ -57,7 +56,7 @@ class VendorController
     {
         $vendor = $request->user()->vendor?->load(['profile', 'addresses', 'bankAccounts', 'documents']);
 
-        if (!$vendor) {
+        if (! $vendor) {
             return $this->notFoundResponse('Vendor profile not found.');
         }
 
@@ -72,7 +71,7 @@ class VendorController
     {
         $vendor = $request->user()->vendor;
 
-        if (!$vendor) {
+        if (! $vendor) {
             return $this->notFoundResponse('Vendor profile not found.');
         }
 
@@ -97,7 +96,7 @@ class VendorController
     {
         $vendor = $request->user()->vendor;
 
-        if (!$vendor) {
+        if (! $vendor) {
             return $this->notFoundResponse('Vendor profile not found.');
         }
 
@@ -121,7 +120,7 @@ class VendorController
     {
         $vendor = $request->user()->vendor;
 
-        if (!$vendor) {
+        if (! $vendor) {
             return $this->notFoundResponse('Vendor profile not found.');
         }
 
@@ -140,7 +139,7 @@ class VendorController
     {
         $vendor = $request->user()->vendor;
 
-        if (!$vendor || $document->vendor_id !== $vendor->id) {
+        if (! $vendor || $document->vendor_id !== $vendor->id) {
             return $this->notFoundResponse('Document not found.');
         }
 
@@ -160,20 +159,20 @@ class VendorController
     public function index(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'search'   => 'nullable|string|max:120',
+            'search' => 'nullable|string|max:120',
             'featured' => 'nullable|boolean',
             'per_page' => 'nullable|integer|min:1|max:48',
         ]);
 
         $vendors = Vendor::active()
-            ->with(['profile', 'addresses', 'documents' => fn($q) => $q->where('status', 'verified')])
-            ->withCount(['products' => fn($q) => $q->active()])
+            ->with(['profile', 'addresses', 'documents' => fn ($q) => $q->where('status', 'verified')])
+            ->withCount(['products' => fn ($q) => $q->active()])
             ->when($validated['search'] ?? null, function ($q, $term) {
                 $term = trim((string) $term);
-                $q->where(fn($sq) => $sq->where('shop_name', 'like', "%{$term}%")
+                $q->where(fn ($sq) => $sq->where('shop_name', 'like', "%{$term}%")
                     ->orWhere('description', 'like', "%{$term}%"));
             })
-            ->when(!empty($validated['featured']), fn($q) => $q->whereHas('profile', fn($pq) => $pq->where('is_featured', true)))
+            ->when(! empty($validated['featured']), fn ($q) => $q->whereHas('profile', fn ($pq) => $pq->where('is_featured', true)))
             ->orderByDesc('products_count')
             ->orderBy('shop_name')
             ->paginate((int) ($validated['per_page'] ?? 20));
@@ -203,24 +202,24 @@ class VendorController
     public function show(Request $request, string $slug): JsonResponse
     {
         $validated = $request->validate([
-            'category'  => 'nullable|string|max:120',
+            'category' => 'nullable|string|max:120',
             'min_price' => 'nullable|numeric|min:0',
             'max_price' => $request->filled('min_price')
                 ? 'nullable|numeric|min:0|gte:min_price'
                 : 'nullable|numeric|min:0',
-            'rating'    => 'nullable|numeric|min:1|max:5',
-            'search'    => 'nullable|string|max:120',
-            'in_stock'  => 'nullable|boolean',
-            'sort'      => 'nullable|in:relevance,newest,popular,rating,price_asc,price_desc',
-            'per_page'  => 'nullable|integer|min:1|max:48',
-            'page'      => 'nullable|integer|min:1',
+            'rating' => 'nullable|numeric|min:1|max:5',
+            'search' => 'nullable|string|max:120',
+            'in_stock' => 'nullable|boolean',
+            'sort' => 'nullable|in:relevance,newest,popular,rating,price_asc,price_desc',
+            'per_page' => 'nullable|integer|min:1|max:48',
+            'page' => 'nullable|integer|min:1',
         ]);
 
         $vendor = Vendor::active()
             ->with([
                 'profile',
                 'addresses',
-                'documents' => fn($q) => $q->where('status', 'verified'),
+                'documents' => fn ($q) => $q->where('status', 'verified'),
             ])
             ->where('slug', $slug)
             ->firstOrFail();
@@ -231,7 +230,7 @@ class VendorController
 
         $baseQuery = Product::active()->where(function ($q) use ($vendor, $linkedProductIds) {
             $q->where('vendor_id', $vendor->id)
-                ->when($linkedProductIds->isNotEmpty(), fn($sq) => $sq->orWhereIn('id', $linkedProductIds));
+                ->when($linkedProductIds->isNotEmpty(), fn ($sq) => $sq->orWhereIn('id', $linkedProductIds));
         });
 
         // Aggregate shop metrics & facets before applying active filters
@@ -248,7 +247,7 @@ class VendorController
                 ->select(['uuid', 'name', 'slug'])
                 ->orderBy('name')
                 ->get()
-                ->map(fn($c) => [
+                ->map(fn ($c) => [
                     'uuid' => $c->uuid,
                     'name' => $c->name,
                     'slug' => $c->slug,
@@ -266,27 +265,28 @@ class VendorController
             ])
             ->when($validated['category'] ?? null, function ($q, $catSlug) {
                 $catId = Category::active()->where('status', 'approved')->where('slug', $catSlug)->value('id');
+
                 return $catId ? $q->where('category_id', $catId) : $q->whereRaw('1 = 0');
             })
-            ->when(isset($validated['min_price']), fn($q) => $q->where('effective_price', '>=', (float) $validated['min_price']))
-            ->when(isset($validated['max_price']), fn($q) => $q->where('effective_price', '<=', (float) $validated['max_price']))
-            ->when(isset($validated['rating']), fn($q) => $q->where('average_rating', '>=', (float) $validated['rating']))
-            ->when(!empty($validated['in_stock']), fn($q) => $q->inStock())
+            ->when(isset($validated['min_price']), fn ($q) => $q->where('effective_price', '>=', (float) $validated['min_price']))
+            ->when(isset($validated['max_price']), fn ($q) => $q->where('effective_price', '<=', (float) $validated['max_price']))
+            ->when(isset($validated['rating']), fn ($q) => $q->where('average_rating', '>=', (float) $validated['rating']))
+            ->when(! empty($validated['in_stock']), fn ($q) => $q->inStock())
             ->when($validated['search'] ?? null, function ($q, $term) {
                 $term = trim((string) $term);
                 if ($term === '') {
                     return;
                 }
-                $q->where(fn($sq) => $sq->where('name', 'like', "%{$term}%")
+                $q->where(fn ($sq) => $sq->where('name', 'like', "%{$term}%")
                     ->orWhere('sku', 'like', "{$term}%"));
             });
 
         match ($validated['sort'] ?? 'popular') {
-            'price_asc'  => $productQuery->orderBy('effective_price')->orderBy('id'),
+            'price_asc' => $productQuery->orderBy('effective_price')->orderBy('id'),
             'price_desc' => $productQuery->orderByDesc('effective_price')->orderByDesc('id'),
-            'newest'     => $productQuery->orderByDesc('created_at')->orderByDesc('id'),
-            'rating'     => $productQuery->orderByDesc('average_rating')->orderByDesc('id'),
-            default      => $productQuery->orderByDesc('total_sold')->orderByDesc('created_at')->orderByDesc('id'),
+            'newest' => $productQuery->orderByDesc('created_at')->orderByDesc('id'),
+            'rating' => $productQuery->orderByDesc('average_rating')->orderByDesc('id'),
+            default => $productQuery->orderByDesc('total_sold')->orderByDesc('created_at')->orderByDesc('id'),
         };
 
         $products = $productQuery->paginate((int) ($validated['per_page'] ?? 20));
@@ -302,7 +302,7 @@ class VendorController
         }
         $vendor->setAttribute('detail_products', $products);
         $vendor->setAttribute('detail_filters', [
-            'categories'  => $availableCategories,
+            'categories' => $availableCategories,
             'price_range' => [
                 'min' => (float) ($shopStats->min_price ?? 0),
                 'max' => (float) ($shopStats->max_price ?? 0),

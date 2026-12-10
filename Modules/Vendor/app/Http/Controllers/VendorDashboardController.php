@@ -2,16 +2,16 @@
 
 namespace Modules\Vendor\Http\Controllers;
 
-use Modules\Vendor\Models\Vendor;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Modules\Core\Traits\ApiResponse;
 use Modules\Orders\Enums\OrderStatus;
 use Modules\Orders\Models\Order;
 use Modules\Product\Models\Product;
 use Modules\Product\Models\VendorProductPrice;
 use Modules\Reviews\Models\Review;
-use Modules\Core\Traits\ApiResponse;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Http\Request;
+use Modules\Vendor\Models\Vendor;
 
 class VendorDashboardController
 {
@@ -25,7 +25,7 @@ class VendorDashboardController
     {
         $vendor = $request->user()->vendor;
 
-        if (!$vendor) {
+        if (! $vendor) {
             return $this->errorResponse('You are not registered as a vendor.', null, 404);
         }
 
@@ -51,30 +51,30 @@ class VendorDashboardController
         $linkedIds = VendorProductPrice::where('vendor_id', $vendor->id)->pluck('product_id');
         $productCount = Product::where(function ($q) use ($vendor, $linkedIds) {
             $q->where('vendor_id', $vendor->id)
-                ->when($linkedIds->isNotEmpty(), fn($sq) => $sq->orWhereIn('id', $linkedIds));
+                ->when($linkedIds->isNotEmpty(), fn ($sq) => $sq->orWhereIn('id', $linkedIds));
         })->count();
         $totalWishlists = (int) Product::where(function ($q) use ($vendor, $linkedIds) {
             $q->where('vendor_id', $vendor->id)
-                ->when($linkedIds->isNotEmpty(), fn($sq) => $sq->orWhereIn('id', $linkedIds));
+                ->when($linkedIds->isNotEmpty(), fn ($sq) => $sq->orWhereIn('id', $linkedIds));
         })->sum('wishlist_count');
-        $approvedReviews = Review::whereHas('product.vendorProductPrices', fn($q) => $q->where('vendor_id', $vendor->id))
+        $approvedReviews = Review::whereHas('product.vendorProductPrices', fn ($q) => $q->where('vendor_id', $vendor->id))
             ->where('status', 'approved')->count();
-        $pendingReviews = Review::whereHas('product.vendorProductPrices', fn($q) => $q->where('vendor_id', $vendor->id))
+        $pendingReviews = Review::whereHas('product.vendorProductPrices', fn ($q) => $q->where('vendor_id', $vendor->id))
             ->where('status', 'pending')->count();
 
         return [
-            'total_orders'      => $totalOrders,
-            'total_revenue'     => (float) $totalRevenue,
-            'pending_orders'    => $pendingOrders,
+            'total_orders' => $totalOrders,
+            'total_revenue' => (float) $totalRevenue,
+            'pending_orders' => $pendingOrders,
             'processing_orders' => $processingOrders,
-            'total_products'    => $productCount,
-            'total_wishlists'   => $totalWishlists,
-            'total_followers'   => (int) ($vendor->followers_count ?? 0),
-            'total_reviews'     => $approvedReviews,
-            'pending_reviews'   => $pendingReviews,
-            'wallet_balance'    => (float) $vendor->wallet_balance,
-            'total_earned'      => (float) $vendor->total_earned,
-            'total_withdrawn'   => (float) $vendor->total_withdrawn,
+            'total_products' => $productCount,
+            'total_wishlists' => $totalWishlists,
+            'total_followers' => (int) ($vendor->followers_count ?? 0),
+            'total_reviews' => $approvedReviews,
+            'pending_reviews' => $pendingReviews,
+            'wallet_balance' => (float) $vendor->wallet_balance,
+            'total_earned' => (float) $vendor->total_earned,
+            'total_withdrawn' => (float) $vendor->total_withdrawn,
         ];
     }
 
@@ -85,14 +85,14 @@ class VendorDashboardController
             ->latest()
             ->limit(10)
             ->get()
-            ->map(fn($order) => [
-                'id'             => $order->id,
-                'order_number'   => $order->order_number,
-                'total_amount'   => (float) $order->total_amount,
-                'status'         => $order->status,
+            ->map(fn ($order) => [
+                'id' => $order->id,
+                'order_number' => $order->order_number,
+                'total_amount' => (float) $order->total_amount,
+                'status' => $order->status,
                 'payment_status' => $order->payment_status,
-                'customer_name'  => $order->user?->name,
-                'created_at'     => $order->created_at,
+                'customer_name' => $order->user?->name,
+                'created_at' => $order->created_at,
             ])
             ->toArray();
     }
@@ -117,9 +117,9 @@ class VendorDashboardController
             ->groupBy('month')
             ->orderBy('month')
             ->get()
-            ->map(fn($row) => [
-                'month'       => $row->month,
-                'revenue'     => (float) $row->revenue,
+            ->map(fn ($row) => [
+                'month' => $row->month,
+                'revenue' => (float) $row->revenue,
                 'order_count' => (int) $row->order_count,
             ]);
 
@@ -156,13 +156,13 @@ class VendorDashboardController
             ->orderByDesc('total_sold')
             ->limit(10)
             ->get()
-            ->map(fn($p) => [
-                'id'          => $p->id,
-                'name'        => $p->name,
-                'slug'        => $p->slug,
-                'thumbnail'   => $p->thumbnail_url,
-                'total_sold'  => (int) $p->total_sold,
-                'revenue'     => (float) $p->revenue,
+            ->map(fn ($p) => [
+                'id' => $p->id,
+                'name' => $p->name,
+                'slug' => $p->slug,
+                'thumbnail' => $p->thumbnail_url,
+                'total_sold' => (int) $p->total_sold,
+                'revenue' => (float) $p->revenue,
             ])
             ->toArray();
     }

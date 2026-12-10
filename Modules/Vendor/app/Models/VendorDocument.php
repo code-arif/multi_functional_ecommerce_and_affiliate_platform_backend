@@ -8,6 +8,7 @@ use Modules\Core\Traits\HasUuid;
 class VendorDocument extends Model
 {
     use HasUuid;
+
     protected $fillable = [
         'vendor_id',
         'type',
@@ -42,6 +43,6 @@ class VendorDocument extends Model
 
     public function getDocumentUrlAttribute(): string
     {
-        return asset('storage/' . $this->document_path);
+        return asset('storage/'.$this->document_path);
     }
 }

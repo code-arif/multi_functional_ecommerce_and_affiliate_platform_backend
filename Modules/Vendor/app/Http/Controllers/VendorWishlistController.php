@@ -23,17 +23,17 @@ class VendorWishlistController
     public function index(Request $request): JsonResponse
     {
         $vendor = $request->user()->vendor;
-        if (!$vendor) {
+        if (! $vendor) {
             return $this->errorResponse('Vendor profile not found.', null, 404);
         }
 
         $validated = $request->validate([
-            'search'   => 'nullable|string|max:120',
-            'status'   => 'nullable|in:active,inactive,draft,pending',
-            'stock'    => 'nullable|in:all,in_stock,low_stock,out_of_stock',
-            'sort'     => 'nullable|in:recently_wishlisted,most_wishlists,customer_name',
+            'search' => 'nullable|string|max:120',
+            'status' => 'nullable|in:active,inactive,draft,pending',
+            'stock' => 'nullable|in:all,in_stock,low_stock,out_of_stock',
+            'sort' => 'nullable|in:recently_wishlisted,most_wishlists,customer_name',
             'per_page' => 'nullable|integer|min:1|max:50',
-            'page'     => 'nullable|integer|min:1',
+            'page' => 'nullable|integer|min:1',
         ]);
 
         $linkedProductIds = VendorProductPrice::where('vendor_id', $vendor->id)
@@ -43,29 +43,29 @@ class VendorWishlistController
         $vendorProductsBase = Product::query()
             ->where(function ($q) use ($vendor, $linkedProductIds) {
                 $q->where('products.vendor_id', $vendor->id)
-                    ->when($linkedProductIds->isNotEmpty(), fn($sq) => $sq->orWhereIn('products.id', $linkedProductIds));
+                    ->when($linkedProductIds->isNotEmpty(), fn ($sq) => $sq->orWhereIn('products.id', $linkedProductIds));
             });
 
         $vendorProductIds = (clone $vendorProductsBase)->pluck('products.id');
 
         if ($vendorProductIds->isEmpty()) {
             return response()->json([
-                'success'    => true,
-                'message'    => 'Wishlisted products retrieved.',
-                'summary'    => [
-                    'unique_customers_count'    => 0,
-                    'total_wishlists'           => 0,
+                'success' => true,
+                'message' => 'Wishlisted products retrieved.',
+                'summary' => [
+                    'unique_customers_count' => 0,
+                    'total_wishlists' => 0,
                     'wishlisted_products_count' => 0,
                     'low_or_out_of_stock_count' => 0,
                 ],
-                'data'       => [],
+                'data' => [],
                 'pagination' => [
-                    'total'        => 0,
-                    'per_page'     => (int) ($validated['per_page'] ?? 20),
+                    'total' => 0,
+                    'per_page' => (int) ($validated['per_page'] ?? 20),
                     'current_page' => 1,
-                    'last_page'    => 1,
-                    'from'         => null,
-                    'to'           => null,
+                    'last_page' => 1,
+                    'from' => null,
+                    'to' => null,
                 ],
             ]);
         }
@@ -112,10 +112,10 @@ class VendorWishlistController
                         ->orWhere('products.sku', 'like', "{$term}%");
                 });
             })
-            ->when($validated['status'] ?? null, fn($q, $status) => $q->where('products.status', $status))
+            ->when($validated['status'] ?? null, fn ($q, $status) => $q->where('products.status', $status))
             ->when($validated['stock'] ?? null, function ($q, $stockFilter) {
                 if ($stockFilter === 'out_of_stock') {
-                    $q->where(fn($sq) => $sq->where('products.stock_status', 'out_of_stock')
+                    $q->where(fn ($sq) => $sq->where('products.stock_status', 'out_of_stock')
                         ->orWhere('products.total_stock', '<=', 0));
                 } elseif ($stockFilter === 'low_stock') {
                     $q->where('products.total_stock', '>', 0)
@@ -133,8 +133,8 @@ class VendorWishlistController
 
         match ($validated['sort'] ?? 'recently_wishlisted') {
             'most_wishlists' => $groupedQuery->orderByDesc('wishlisted_count')->orderByDesc('last_wishlisted_at'),
-            'customer_name'  => $groupedQuery->orderByRaw('MAX(users.name) ASC')->orderByDesc('last_wishlisted_at'),
-            default          => $groupedQuery->orderByDesc('last_wishlisted_at')->orderByDesc('wishlisted_count'),
+            'customer_name' => $groupedQuery->orderByRaw('MAX(users.name) ASC')->orderByDesc('last_wishlisted_at'),
+            default => $groupedQuery->orderByDesc('last_wishlisted_at')->orderByDesc('wishlisted_count'),
         };
 
         $perPage = (int) ($validated['per_page'] ?? 20);
@@ -148,19 +148,19 @@ class VendorWishlistController
                 'success' => true,
                 'message' => 'Wishlisted products retrieved.',
                 'summary' => [
-                    'unique_customers_count'    => $uniqueCustomersCount,
-                    'total_wishlists'           => (int) ($productStats->total_wishlists ?? 0),
+                    'unique_customers_count' => $uniqueCustomersCount,
+                    'total_wishlists' => (int) ($productStats->total_wishlists ?? 0),
                     'wishlisted_products_count' => (int) ($productStats->wishlisted_products_count ?? 0),
                     'low_or_out_of_stock_count' => (int) $lowOrOutCount,
                 ],
-                'data'       => [],
+                'data' => [],
                 'pagination' => [
-                    'total'        => $userPaginator->total(),
-                    'per_page'     => $userPaginator->perPage(),
+                    'total' => $userPaginator->total(),
+                    'per_page' => $userPaginator->perPage(),
                     'current_page' => $userPaginator->currentPage(),
-                    'last_page'    => $userPaginator->lastPage(),
-                    'from'         => $userPaginator->firstItem(),
-                    'to'           => $userPaginator->lastItem(),
+                    'last_page' => $userPaginator->lastPage(),
+                    'from' => $userPaginator->firstItem(),
+                    'to' => $userPaginator->lastItem(),
                 ],
             ]);
         }
@@ -175,13 +175,13 @@ class VendorWishlistController
             ->whereIn('wishlists.user_id', $pageUserIds)
             ->select('wishlists.*')
             ->with([
-                'product' => fn($q) => $q->select(array_merge(Product::LIST_COLUMNS, ['low_stock_threshold']))
+                'product' => fn ($q) => $q->select(array_merge(Product::LIST_COLUMNS, ['low_stock_threshold']))
                     ->with([
                         'category:id,uuid,name,slug',
                         'brand:id,uuid,name,slug',
                         'vendor:id,uuid,shop_name,slug',
                         'primaryImage:id,product_id,image_path,is_primary',
-                        'vendorProductPrices' => fn($vpq) => $vpq->where('vendor_id', $vendor->id),
+                        'vendorProductPrices' => fn ($vpq) => $vpq->where('vendor_id', $vendor->id),
                     ]),
             ])
             ->orderByDesc('wishlists.created_at')
@@ -193,7 +193,7 @@ class VendorWishlistController
             $userEntries = $entriesByUser->get($row->user_id, collect());
 
             $products = $userEntries
-                ->filter(fn($entry) => $entry->product !== null)
+                ->filter(fn ($entry) => $entry->product !== null)
                 ->map(function ($entry) use ($request, $vendor) {
                     $product = $entry->product;
                     $base = (new ProductListResource($product))->toArray($request);
@@ -202,26 +202,26 @@ class VendorWishlistController
 
                     return array_merge($base, [
                         'wishlisted_at' => $entry->created_at?->toIso8601String(),
-                        'is_owner'      => $product->isOwnedByVendor($vendor->id),
-                        'vendor_price'  => $product->vendorProductPrices->first()?->only([
+                        'is_owner' => $product->isOwnedByVendor($vendor->id),
+                        'vendor_price' => $product->vendorProductPrices->first()?->only([
                             'price', 'sale_price', 'stock_quantity', 'is_active',
                         ]),
-                        'is_low_stock'  => $stockCount > 0 && $stockCount <= $lowThreshold,
+                        'is_low_stock' => $stockCount > 0 && $stockCount <= $lowThreshold,
                     ]);
                 })
                 ->values();
 
             return [
                 'user' => [
-                    'uuid'       => $user?->uuid,
-                    'name'       => $user?->name ?? 'Customer',
-                    'email'      => $user?->email,
-                    'phone'      => $user?->phone,
+                    'uuid' => $user?->uuid,
+                    'name' => $user?->name ?? 'Customer',
+                    'email' => $user?->email,
+                    'phone' => $user?->phone,
                     'avatar_url' => $user?->avatar_url,
                 ],
-                'wishlisted_count'   => (int) $row->wishlisted_count,
+                'wishlisted_count' => (int) $row->wishlisted_count,
                 'last_wishlisted_at' => $row->last_wishlisted_at,
-                'products'           => $products,
+                'products' => $products,
             ];
         })->values();
 
@@ -229,19 +229,19 @@ class VendorWishlistController
             'success' => true,
             'message' => 'Wishlisted products retrieved.',
             'summary' => [
-                'unique_customers_count'    => $uniqueCustomersCount,
-                'total_wishlists'           => (int) ($productStats->total_wishlists ?? 0),
+                'unique_customers_count' => $uniqueCustomersCount,
+                'total_wishlists' => (int) ($productStats->total_wishlists ?? 0),
                 'wishlisted_products_count' => (int) ($productStats->wishlisted_products_count ?? 0),
                 'low_or_out_of_stock_count' => (int) $lowOrOutCount,
             ],
-            'data'       => $items,
+            'data' => $items,
             'pagination' => [
-                'total'        => $userPaginator->total(),
-                'per_page'     => $userPaginator->perPage(),
+                'total' => $userPaginator->total(),
+                'per_page' => $userPaginator->perPage(),
                 'current_page' => $userPaginator->currentPage(),
-                'last_page'    => $userPaginator->lastPage(),
-                'from'         => $userPaginator->firstItem(),
-                'to'           => $userPaginator->lastItem(),
+                'last_page' => $userPaginator->lastPage(),
+                'from' => $userPaginator->firstItem(),
+                'to' => $userPaginator->lastItem(),
             ],
         ]);
     }

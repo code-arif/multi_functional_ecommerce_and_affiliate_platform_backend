@@ -10,15 +10,15 @@ class VendorListResource extends JsonResource
     {
         return [
             'uuid' => $this->uuid,
-            'shop_name'   => $this->shop_name,
-            'slug'        => $this->slug,
+            'shop_name' => $this->shop_name,
+            'slug' => $this->slug,
             'description' => $this->description,
-            'logo_url'    => $this->logo_url,
-            'banner_url'  => $this->banner_url,
-            'status'      => $this->status,
-            'is_active'   => $this->is_active,
+            'logo_url' => $this->logo_url,
+            'banner_url' => $this->banner_url,
+            'status' => $this->status,
+            'is_active' => $this->is_active,
             'products_count' => $this->whenCounted('products'),
-            'created_at'  => $this->created_at,
+            'created_at' => $this->created_at,
         ];
     }
 }

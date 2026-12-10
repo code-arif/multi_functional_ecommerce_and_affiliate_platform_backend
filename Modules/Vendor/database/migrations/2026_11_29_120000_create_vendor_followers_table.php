@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        if (!Schema::hasColumn('vendors', 'followers_count')) {
+        if (! Schema::hasColumn('vendors', 'followers_count')) {
             Schema::table('vendors', function (Blueprint $table) {
                 $table->unsignedBigInteger('followers_count')->default(0)->after('total_withdrawn');
                 $table->index('followers_count');

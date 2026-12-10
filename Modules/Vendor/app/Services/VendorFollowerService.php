@@ -58,8 +58,8 @@ class VendorFollowerService
             ->select('vendors.*')
             ->join('vendor_followers', 'vendors.id', '=', 'vendor_followers.vendor_id')
             ->where('vendor_followers.user_id', $user->id)
-            ->with(['profile', 'addresses', 'documents' => fn($q) => $q->where('status', 'verified')])
-            ->withCount(['products' => fn($q) => $q->active()]);
+            ->with(['profile', 'addresses', 'documents' => fn ($q) => $q->where('status', 'verified')])
+            ->withCount(['products' => fn ($q) => $q->active()]);
 
         if ($search !== '') {
             $query->where(function ($q) use ($search) {
@@ -101,18 +101,18 @@ class VendorFollowerService
                 $count = (int) Vendor::where('id', $vendor->id)->value('followers_count');
 
                 return [
-                    'following'       => false,
+                    'following' => false,
                     'followers_count' => $count,
-                    'vendor_uuid'     => $vendor->uuid,
-                    'message'         => "Unfollowed {$vendor->shop_name}.",
+                    'vendor_uuid' => $vendor->uuid,
+                    'message' => "Unfollowed {$vendor->shop_name}.",
                 ];
             }
 
             $inserted = false;
             try {
                 VendorFollower::create([
-                    'user_id'             => $user->id,
-                    'vendor_id'           => $vendor->id,
+                    'user_id' => $user->id,
+                    'vendor_id' => $vendor->id,
                     'notify_new_products' => true,
                 ]);
                 $inserted = true;
@@ -135,10 +135,10 @@ class VendorFollowerService
             $count = (int) Vendor::where('id', $vendor->id)->value('followers_count');
 
             return [
-                'following'       => true,
+                'following' => true,
                 'followers_count' => $count,
-                'vendor_uuid'     => $vendor->uuid,
-                'message'         => "You are now following {$vendor->shop_name}.",
+                'vendor_uuid' => $vendor->uuid,
+                'message' => "You are now following {$vendor->shop_name}.",
             ];
         });
 
@@ -156,7 +156,7 @@ class VendorFollowerService
     {
         $res = DB::transaction(function () use ($user, $vendorUuid) {
             $vendor = Vendor::withTrashed()->where('uuid', $vendorUuid)->first();
-            if (!$vendor) {
+            if (! $vendor) {
                 return ['following' => false, 'removed' => false, 'followers_count' => 0];
             }
 
@@ -171,8 +171,8 @@ class VendorFollowerService
             }
 
             return [
-                'following'       => false,
-                'removed'         => $deleted > 0,
+                'following' => false,
+                'removed' => $deleted > 0,
                 'followers_count' => (int) Vendor::withTrashed()->where('id', $vendor->id)->value('followers_count'),
             ];
         });

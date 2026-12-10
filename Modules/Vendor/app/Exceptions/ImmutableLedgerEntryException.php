@@ -10,6 +10,4 @@ use RuntimeException;
  * The wallet ledger is append-only: corrections are made by writing a new
  * compensating entry, never by editing or deleting history.
  */
-class ImmutableLedgerEntryException extends RuntimeException
-{
-}
+class ImmutableLedgerEntryException extends RuntimeException {}

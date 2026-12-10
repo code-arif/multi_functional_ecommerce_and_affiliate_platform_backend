@@ -15,6 +15,7 @@ class VendorDocumentVerifiedMail extends Mailable implements ShouldQueue
     use Queueable, SerializesModels;
 
     public int $tries = 3;
+
     public int $backoff = 3;
 
     public function __construct(
@@ -26,7 +27,7 @@ class VendorDocumentVerifiedMail extends Mailable implements ShouldQueue
         $docLabel = strtoupper(str_replace('_', ' ', $this->document->type));
 
         return new Envelope(
-            subject: "KYC Document Verified ({$docLabel}) - " . ($this->document->vendor?->shop_name ?? 'Seller Account'),
+            subject: "KYC Document Verified ({$docLabel}) - ".($this->document->vendor?->shop_name ?? 'Seller Account'),
         );
     }
 
@@ -38,7 +39,7 @@ class VendorDocumentVerifiedMail extends Mailable implements ShouldQueue
             view: 'emails.vendor.document-verified',
             with: [
                 'document' => $document,
-                'vendor'   => $document->vendor,
+                'vendor' => $document->vendor,
             ]
         );
     }

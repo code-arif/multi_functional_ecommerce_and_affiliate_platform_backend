@@ -2,17 +2,18 @@
 
 namespace Modules\Vendor\Http\Controllers;
 
-use Modules\Vendor\Models\VendorStaff;
-use Modules\Vendor\Models\VendorStaffInvitation;
-use Modules\Vendor\Models\Vendor;
-use Modules\Vendor\Services\VendorPermissionCatalog;
-use Modules\Vendor\Services\VendorStaffInvitationService;
-use Modules\Vendor\Services\VendorService;
-use Modules\Vendor\Transformers\VendorStaffResource;
 use App\Models\User;
-use Modules\Core\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
+use Modules\Core\Traits\ApiResponse;
+use Modules\Vendor\Models\Vendor;
+use Modules\Vendor\Models\VendorStaff;
+use Modules\Vendor\Models\VendorStaffInvitation;
+use Modules\Vendor\Services\VendorPermissionCatalog;
+use Modules\Vendor\Services\VendorService;
+use Modules\Vendor\Services\VendorStaffInvitationService;
+use Modules\Vendor\Transformers\VendorStaffResource;
 
 class VendorStaffController
 {
@@ -34,7 +35,7 @@ class VendorStaffController
 
         $staff = VendorStaff::with('user')
             ->where('vendor_id', $vendor->id)
-            ->when($request->is_active !== null, fn($q) => $q->where('is_active', $request->boolean('is_active')))
+            ->when($request->is_active !== null, fn ($q) => $q->where('is_active', $request->boolean('is_active')))
             ->latest()
             ->get();
 
@@ -52,22 +53,22 @@ class VendorStaffController
         $vendor = $request->user()->vendor;
 
         $validated = $request->validate([
-            'name'     => 'required|string|max:100',
-            'email'    => 'required|email',
-            'role'     => 'required|string|in:staff,manager,order_processor,product_manager',
+            'name' => 'required|string|max:100',
+            'email' => 'required|email',
+            'role' => 'required|string|in:staff,manager,order_processor,product_manager',
             'password' => 'nullable|string|min:8',
         ]);
 
         // Find or create the user
         $user = User::where('email', $validated['email'])->first();
 
-        if (!$user) {
-            $tempPassword = $validated['password'] ?? \Illuminate\Support\Str::random(12);
+        if (! $user) {
+            $tempPassword = $validated['password'] ?? Str::random(12);
             $user = User::create([
-                'name'     => $validated['name'],
-                'email'    => $validated['email'],
+                'name' => $validated['name'],
+                'email' => $validated['email'],
                 'password' => bcrypt($tempPassword),
-                'status'   => 'active',
+                'status' => 'active',
             ]);
         }
 
@@ -81,7 +82,7 @@ class VendorStaffController
         }
 
         // Assign vendor role to user
-        if (!$user->isVendor()) {
+        if (! $user->isVendor()) {
             $user->assignRole('vendor');
         }
 
@@ -120,9 +121,9 @@ class VendorStaffController
         $vendor = $request->user()->vendor;
 
         $validated = $request->validate([
-            'email'         => 'required|email|max:255',
-            'role'          => 'sometimes|string|in:staff,manager,order_processor,product_manager',
-            'permissions'   => 'sometimes|array',
+            'email' => 'required|email|max:255',
+            'role' => 'sometimes|string|in:staff,manager,order_processor,product_manager',
+            'permissions' => 'sometimes|array',
             'permissions.*' => 'string',
         ]);
 
@@ -130,8 +131,8 @@ class VendorStaffController
 
         if ($unknown !== []) {
             return $this->errorResponse(
-                'Unknown staff permission(s): ' . implode(', ', $unknown)
-                    . '. Allowed permissions are: ' . implode(', ', $this->permissionCatalog->staff()) . '.',
+                'Unknown staff permission(s): '.implode(', ', $unknown)
+                    .'. Allowed permissions are: '.implode(', ', $this->permissionCatalog->staff()).'.',
                 ['unknown_permissions' => $unknown],
                 422
             );
@@ -191,11 +192,11 @@ class VendorStaffController
         $invitation = VendorStaffInvitation::where('token_hash', $this->invitations->hash($validated['token']))->first();
 
         // An existing account already has a password, so only a new one must set it.
-        $needsAccount = ! $invitation || ! \App\Models\User::where('email', $invitation->email)->exists();
+        $needsAccount = ! $invitation || ! User::where('email', $invitation->email)->exists();
 
         $validated = $request->validate([
-            'token'    => 'required|string',
-            'name'     => $needsAccount ? 'required|string|max:100' : 'sometimes|string|max:100',
+            'token' => 'required|string',
+            'name' => $needsAccount ? 'required|string|max:100' : 'sometimes|string|max:100',
             'password' => $needsAccount ? 'required|string|min:8' : 'sometimes|string|min:8',
         ]);
 
@@ -214,12 +215,12 @@ class VendorStaffController
     private function invitationPayload(VendorStaffInvitation $invitation): array
     {
         return [
-            'uuid'        => $invitation->uuid,
-            'email'       => $invitation->email,
-            'role'        => $invitation->role,
+            'uuid' => $invitation->uuid,
+            'email' => $invitation->email,
+            'role' => $invitation->role,
             'permissions' => $invitation->permissions,
-            'expires_at'  => $invitation->expires_at,
-            'created_at'  => $invitation->created_at,
+            'expires_at' => $invitation->expires_at,
+            'created_at' => $invitation->created_at,
         ];
     }
 
@@ -236,7 +237,7 @@ class VendorStaffController
         }
 
         $validated = $request->validate([
-            'role'        => 'sometimes|string|in:staff,manager,order_processor,product_manager',
+            'role' => 'sometimes|string|in:staff,manager,order_processor,product_manager',
             'permissions' => 'sometimes|array',
             'permissions.*' => 'string',
         ]);
@@ -247,8 +248,8 @@ class VendorStaffController
 
         if ($unknown !== []) {
             return $this->errorResponse(
-                'Unknown staff permission(s): ' . implode(', ', $unknown)
-                    . '. Allowed permissions are: ' . implode(', ', $this->permissionCatalog->staff()) . '.',
+                'Unknown staff permission(s): '.implode(', ', $unknown)
+                    .'. Allowed permissions are: '.implode(', ', $this->permissionCatalog->staff()).'.',
                 ['unknown_permissions' => $unknown],
                 422
             );
@@ -275,7 +276,7 @@ class VendorStaffController
         }
 
         $staff->update([
-            'is_active' => !$staff->is_active,
+            'is_active' => ! $staff->is_active,
         ]);
 
         return $this->successResponse(

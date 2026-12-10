@@ -30,7 +30,7 @@ class WalletLedgerAppendOnlyTest extends TestCase
         $entry = $this->entry(['amount' => 100.00, 'balance_before' => 0, 'balance_after' => 100.00]);
 
         $this->assertDatabaseHas('vendor_wallet_transactions', [
-            'id'     => $entry->id,
+            'id' => $entry->id,
             'amount' => 100.00,
         ]);
     }
@@ -72,18 +72,18 @@ class WalletLedgerAppendOnlyTest extends TestCase
     }
 
     /**
-     * @param array<string, mixed> $overrides
+     * @param  array<string, mixed>  $overrides
      */
     private function entry(array $overrides = []): VendorWalletTransaction
     {
         return VendorWalletTransaction::create(array_merge([
-            'vendor_id'      => $this->vendor->id,
-            'type'           => 'commission',
-            'amount'         => 100.00,
+            'vendor_id' => $this->vendor->id,
+            'type' => 'commission',
+            'amount' => 100.00,
             'balance_before' => 0.00,
-            'balance_after'  => 100.00,
-            'description'    => 'Test entry',
-            'status'         => 'completed',
+            'balance_after' => 100.00,
+            'description' => 'Test entry',
+            'status' => 'completed',
         ], $overrides));
     }
 }

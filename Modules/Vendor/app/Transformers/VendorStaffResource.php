@@ -10,15 +10,15 @@ class VendorStaffResource extends JsonResource
     {
         return [
             'uuid' => $this->uuid,
-            'user'        => $this->whenLoaded('user', fn() => [
-                'uuid'  => $this->user?->uuid,
-                'name'  => $this->user->name,
+            'user' => $this->whenLoaded('user', fn () => [
+                'uuid' => $this->user?->uuid,
+                'name' => $this->user->name,
                 'email' => $this->user->email,
             ]),
-            'role'        => $this->role,
+            'role' => $this->role,
             'permissions' => $this->permissions,
-            'is_active'   => $this->is_active,
-            'created_at'  => $this->created_at,
+            'is_active' => $this->is_active,
+            'created_at' => $this->created_at,
         ];
     }
 }

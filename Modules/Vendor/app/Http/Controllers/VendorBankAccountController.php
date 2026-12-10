@@ -48,22 +48,22 @@ class VendorBankAccountController
 
         $account = DB::transaction(function () use ($vendor, $validated) {
             $hasExisting = $vendor->bankAccounts()->exists();
-            $makeDefault = !$hasExisting || !empty($validated['is_default']);
+            $makeDefault = ! $hasExisting || ! empty($validated['is_default']);
 
             if ($makeDefault) {
                 $vendor->bankAccounts()->update(['is_default' => false]);
             }
 
             return $vendor->bankAccounts()->create([
-                'bank_name'               => $validated['bank_name'] ?? null,
-                'branch_name'             => $validated['branch_name'] ?? null,
-                'account_name'            => $validated['account_name'] ?? null,
-                'account_number'          => $validated['account_number'] ?? null,
-                'routing_number'          => $validated['routing_number'] ?? null,
-                'swift_code'              => $validated['swift_code'] ?? null,
+                'bank_name' => $validated['bank_name'] ?? null,
+                'branch_name' => $validated['branch_name'] ?? null,
+                'account_name' => $validated['account_name'] ?? null,
+                'account_number' => $validated['account_number'] ?? null,
+                'routing_number' => $validated['routing_number'] ?? null,
+                'swift_code' => $validated['swift_code'] ?? null,
                 'mobile_banking_provider' => $validated['mobile_banking_provider'] ?? null,
-                'mobile_banking_number'   => $validated['mobile_banking_number'] ?? null,
-                'is_default'              => $makeDefault,
+                'mobile_banking_number' => $validated['mobile_banking_number'] ?? null,
+                'is_default' => $makeDefault,
             ]);
         });
 
@@ -105,15 +105,15 @@ class VendorBankAccountController
             }
 
             $bankAccount->update([
-                'bank_name'               => $validated['bank_name'] ?? null,
-                'branch_name'             => $validated['branch_name'] ?? null,
-                'account_name'            => $validated['account_name'] ?? null,
-                'account_number'          => $validated['account_number'] ?? null,
-                'routing_number'          => $validated['routing_number'] ?? null,
-                'swift_code'              => $validated['swift_code'] ?? null,
+                'bank_name' => $validated['bank_name'] ?? null,
+                'branch_name' => $validated['branch_name'] ?? null,
+                'account_name' => $validated['account_name'] ?? null,
+                'account_number' => $validated['account_number'] ?? null,
+                'routing_number' => $validated['routing_number'] ?? null,
+                'swift_code' => $validated['swift_code'] ?? null,
                 'mobile_banking_provider' => $validated['mobile_banking_provider'] ?? null,
-                'mobile_banking_number'   => $validated['mobile_banking_number'] ?? null,
-                'is_default'              => (bool) $makeDefault,
+                'mobile_banking_number' => $validated['mobile_banking_number'] ?? null,
+                'is_default' => (bool) $makeDefault,
             ]);
 
             return $bankAccount->fresh();
@@ -178,15 +178,15 @@ class VendorBankAccountController
     private function validateAccount(Request $request): array
     {
         return $request->validate([
-            'bank_name'               => 'nullable|string|max:200',
-            'branch_name'             => 'nullable|string|max:200',
-            'account_name'            => 'nullable|string|max:200',
-            'account_number'          => 'nullable|string|max:100',
-            'routing_number'          => 'nullable|string|max:50',
-            'swift_code'              => 'nullable|string|max:50',
+            'bank_name' => 'nullable|string|max:200',
+            'branch_name' => 'nullable|string|max:200',
+            'account_name' => 'nullable|string|max:200',
+            'account_number' => 'nullable|string|max:100',
+            'routing_number' => 'nullable|string|max:50',
+            'swift_code' => 'nullable|string|max:50',
             'mobile_banking_provider' => 'nullable|string|max:50',
-            'mobile_banking_number'   => 'nullable|string|max:50',
-            'is_default'              => 'nullable|boolean',
+            'mobile_banking_number' => 'nullable|string|max:50',
+            'is_default' => 'nullable|boolean',
         ]);
     }
 }

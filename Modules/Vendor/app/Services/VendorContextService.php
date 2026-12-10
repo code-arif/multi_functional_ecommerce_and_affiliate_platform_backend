@@ -4,7 +4,6 @@ namespace Modules\Vendor\Services;
 
 use App\Models\User;
 use Illuminate\Http\Request;
-use Modules\Vendor\Models\VendorStaff;
 
 /**
  * Resolves "which shop is this user working for".

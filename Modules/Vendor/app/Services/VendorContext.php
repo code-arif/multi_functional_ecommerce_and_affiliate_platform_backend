@@ -17,8 +17,7 @@ final class VendorContext
     public function __construct(
         public readonly Vendor $vendor,
         public readonly ?VendorStaff $staff = null,
-    ) {
-    }
+    ) {}
 
     public function isOwner(): bool
     {

@@ -23,15 +23,15 @@ class VendorFollowerController
     public function index(Request $request): JsonResponse
     {
         $vendor = $request->user()->vendor;
-        if (!$vendor) {
+        if (! $vendor) {
             return $this->errorResponse('Vendor profile not found.', null, 404);
         }
 
         $validated = $request->validate([
-            'search'   => 'nullable|string|max:120',
-            'sort'     => 'nullable|in:newest,oldest,customer_name',
+            'search' => 'nullable|string|max:120',
+            'sort' => 'nullable|in:newest,oldest,customer_name',
             'per_page' => 'nullable|integer|min:1|max:50',
-            'page'     => 'nullable|integer|min:1',
+            'page' => 'nullable|integer|min:1',
         ]);
 
         $perPage = (int) ($validated['per_page'] ?? 15);
@@ -53,9 +53,9 @@ class VendorFollowerController
         }
 
         match ($sort) {
-            'oldest'        => $baseQuery->orderBy('vendor_followers.created_at'),
+            'oldest' => $baseQuery->orderBy('vendor_followers.created_at'),
             'customer_name' => $baseQuery->orderBy('users.name')->orderByDesc('vendor_followers.created_at'),
-            default         => $baseQuery->orderByDesc('vendor_followers.created_at'),
+            default => $baseQuery->orderByDesc('vendor_followers.created_at'),
         };
 
         $followers = $baseQuery->with('user:id,uuid,name,email,phone,avatar,status')->paginate($perPage);
@@ -88,18 +88,18 @@ class VendorFollowerController
             $customer = $entry->user;
 
             return [
-                'uuid'                    => $entry->uuid,
-                'followed_at'             => $entry->created_at?->toIso8601String(),
-                'notify_new_products'     => (bool) $entry->notify_new_products,
-                'orders_count'            => (int) ($orderCounts[$entry->user_id] ?? 0),
-                'wishlisted_count'        => (int) ($wishlistCounts[$entry->user_id] ?? 0),
-                'customer'                => $customer ? [
-                    'uuid'       => $customer->uuid,
-                    'name'       => $customer->name,
-                    'email'      => $customer->email,
-                    'phone'      => $customer->phone,
+                'uuid' => $entry->uuid,
+                'followed_at' => $entry->created_at?->toIso8601String(),
+                'notify_new_products' => (bool) $entry->notify_new_products,
+                'orders_count' => (int) ($orderCounts[$entry->user_id] ?? 0),
+                'wishlisted_count' => (int) ($wishlistCounts[$entry->user_id] ?? 0),
+                'customer' => $customer ? [
+                    'uuid' => $customer->uuid,
+                    'name' => $customer->name,
+                    'email' => $customer->email,
+                    'phone' => $customer->phone,
                     'avatar_url' => $customer->avatar_url,
-                    'status'     => $customer->status,
+                    'status' => $customer->status,
                 ] : null,
             ];
         })->values();
@@ -131,20 +131,20 @@ class VendorFollowerController
         return response()->json([
             'success' => true,
             'message' => 'Store followers retrieved successfully.',
-            'data'    => $rows,
+            'data' => $rows,
             'summary' => [
                 'total_followers' => (int) ($vendor->followers_count ?: $totalFollowers),
-                'new_this_week'   => $newThisWeek,
-                'new_this_month'  => $newThisMonth,
-                'repeat_buyers'   => $repeatBuyers,
+                'new_this_week' => $newThisWeek,
+                'new_this_month' => $newThisMonth,
+                'repeat_buyers' => $repeatBuyers,
             ],
             'pagination' => [
                 'current_page' => $followers->currentPage(),
-                'last_page'    => $followers->lastPage(),
-                'per_page'     => $followers->perPage(),
-                'total'        => $followers->total(),
-                'from'         => $followers->firstItem(),
-                'to'           => $followers->lastItem(),
+                'last_page' => $followers->lastPage(),
+                'per_page' => $followers->perPage(),
+                'total' => $followers->total(),
+                'from' => $followers->firstItem(),
+                'to' => $followers->lastItem(),
             ],
         ]);
     }

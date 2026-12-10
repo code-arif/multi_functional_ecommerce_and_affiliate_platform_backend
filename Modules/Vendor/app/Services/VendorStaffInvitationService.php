@@ -14,9 +14,7 @@ use Modules\Vendor\Notifications\VendorStaffInvitationNotification;
 
 class VendorStaffInvitationService
 {
-    public function __construct(private VendorService $vendors)
-    {
-    }
+    public function __construct(private VendorService $vendors) {}
 
     /**
      * Issue (or re-issue) an invitation. The plaintext token is emailed and never
@@ -51,13 +49,13 @@ class VendorStaffInvitationService
         $invitation = VendorStaffInvitation::updateOrCreate(
             ['vendor_id' => $vendor->id, 'email' => $email],
             [
-                'role'         => $role,
-                'permissions'  => $permissions ?? $this->vendors->defaultPermissionsForRole($role),
-                'token_hash'   => $this->hash($token),
-                'invited_by'   => $inviter->id,
-                'expires_at'   => now()->addDays($this->ttlDays()),
-                'accepted_at'  => null,
-                'accepted_by'  => null,
+                'role' => $role,
+                'permissions' => $permissions ?? $this->vendors->defaultPermissionsForRole($role),
+                'token_hash' => $this->hash($token),
+                'invited_by' => $inviter->id,
+                'expires_at' => now()->addDays($this->ttlDays()),
+                'accepted_at' => null,
+                'accepted_by' => null,
             ]
         );
 
@@ -108,10 +106,10 @@ class VendorStaffInvitationService
             }
         } else {
             $user = User::create([
-                'name'     => $name ?: Str::before($invitation->email, '@'),
-                'email'    => $invitation->email,
+                'name' => $name ?: Str::before($invitation->email, '@'),
+                'email' => $invitation->email,
                 'password' => Hash::make($password),
-                'status'   => 'active',
+                'status' => 'active',
             ]);
         }
 

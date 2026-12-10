@@ -15,6 +15,7 @@ class VendorSuspendedMail extends Mailable implements ShouldQueue
     use Queueable, SerializesModels;
 
     public int $tries = 3;
+
     public int $backoff = 3;
 
     public function __construct(
@@ -25,7 +26,7 @@ class VendorSuspendedMail extends Mailable implements ShouldQueue
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Important: Seller Account Suspended - ' . $this->vendor->shop_name,
+            subject: 'Important: Seller Account Suspended - '.$this->vendor->shop_name,
         );
     }
 

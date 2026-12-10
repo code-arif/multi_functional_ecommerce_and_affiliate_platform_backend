@@ -35,7 +35,7 @@ class SendVendorNotification
         if ($event instanceof VendorDocumentVerifiedEvent || $event instanceof VendorDocumentRejectedEvent) {
             $document = $event->document->loadMissing(['vendor.user']);
             $vendor = $document->vendor;
-            if (!$vendor) {
+            if (! $vendor) {
                 return;
             }
             $user = $vendor->user ?? User::find($vendor->user_id);
@@ -44,6 +44,7 @@ class SendVendorNotification
                 VendorDocumentVerifiedEvent::class => $this->handleDocumentVerified($document, $vendor, $user),
                 VendorDocumentRejectedEvent::class => $this->handleDocumentRejected($document, $vendor, $user, $event->reason),
             };
+
             return;
         }
 
@@ -52,17 +53,17 @@ class SendVendorNotification
 
         match ($event::class) {
             VendorRegisteredEvent::class => $this->handleRegistered($vendor, $user, $event->skipVendorWelcomeMail),
-            VendorApprovedEvent::class   => $this->handleApproved($vendor, $user),
-            VendorRejectedEvent::class   => $this->handleRejected($vendor, $user, $event->reason ?? ''),
-            VendorSuspendedEvent::class  => $this->handleSuspended($vendor, $user, $event->reason),
-            default                      => null,
+            VendorApprovedEvent::class => $this->handleApproved($vendor, $user),
+            VendorRejectedEvent::class => $this->handleRejected($vendor, $user, $event->reason ?? ''),
+            VendorSuspendedEvent::class => $this->handleSuspended($vendor, $user, $event->reason),
+            default => null,
         };
     }
 
     // Hanlde Vendor Registered
     private function handleRegistered(Vendor $vendor, ?User $user, bool $skipVendorWelcomeMail = false): void
     {
-        Log::info("Vendor registered: {$vendor->shop_name} (User: " . ($user?->id ?? 'unknown') . ")");
+        Log::info("Vendor registered: {$vendor->shop_name} (User: ".($user?->id ?? 'unknown').')');
 
         // 1. Create in-app notification for admins
         try {
@@ -75,19 +76,19 @@ class SendVendorNotification
             }
             foreach ($adminUsers as $admin) {
                 $this->createNotification($admin->id, 'vendor_registered', [
-                    'title'      => 'New Vendor Registration',
-                    'message'    => "New vendor registration: {$vendor->shop_name}",
-                    'vendor_id'  => $vendor->id,
+                    'title' => 'New Vendor Registration',
+                    'message' => "New vendor registration: {$vendor->shop_name}",
+                    'vendor_id' => $vendor->id,
                     'action_url' => "/vendors/{$vendor->uuid}",
-                    'type'       => 'vendor',
+                    'type' => 'vendor',
                 ]);
             }
         } catch (Throwable $e) {
-            Log::warning("Could not create admin notification: " . $e->getMessage());
+            Log::warning('Could not create admin notification: '.$e->getMessage());
         }
 
         // 2. Queue acknowledgement email to the vendor
-        if (!$skipVendorWelcomeMail) {
+        if (! $skipVendorWelcomeMail) {
             $this->queueVendorMail($vendor, $user, new VendorWelcomeMail($vendor));
         }
 
@@ -100,21 +101,21 @@ class SendVendorNotification
                 Mail::to($adminEmail)->later(now()->addSeconds(3), new NewVendorAdminAlertMail($vendor));
             }
         } catch (Throwable $e) {
-            Log::error("Failed to queue admin vendor alert email: " . $e->getMessage());
+            Log::error('Failed to queue admin vendor alert email: '.$e->getMessage());
         }
     }
 
     // Hanlde Vendor Approved
     private function handleApproved(Vendor $vendor, ?User $user): void
     {
-        Log::info("Vendor approved: {$vendor->shop_name} (User: " . ($user?->id ?? 'unknown') . ")");
+        Log::info("Vendor approved: {$vendor->shop_name} (User: ".($user?->id ?? 'unknown').')');
 
         $this->createNotification($user?->id, 'vendor_approved', [
-            'title'      => 'Shop Application Approved',
-            'message'    => "Congratulations! Your vendor shop '{$vendor->shop_name}' has been approved. You can now start selling.",
-            'vendor_id'  => $vendor->id,
+            'title' => 'Shop Application Approved',
+            'message' => "Congratulations! Your vendor shop '{$vendor->shop_name}' has been approved. You can now start selling.",
+            'vendor_id' => $vendor->id,
             'action_url' => '/vendor/dashboard',
-            'type'       => 'vendor',
+            'type' => 'vendor',
         ]);
 
         $this->queueVendorMail($vendor, $user, new VendorApprovedMail($vendor));
@@ -126,12 +127,12 @@ class SendVendorNotification
         Log::info("Vendor rejected: {$vendor->shop_name} (Reason: {$reason})");
 
         $this->createNotification($user?->id, 'vendor_rejected', [
-            'title'      => 'Shop Application Rejected',
-            'message'    => "Your vendor application for '{$vendor->shop_name}' was rejected. Reason: {$reason}",
-            'vendor_id'  => $vendor->id,
-            'reason'     => $reason,
+            'title' => 'Shop Application Rejected',
+            'message' => "Your vendor application for '{$vendor->shop_name}' was rejected. Reason: {$reason}",
+            'vendor_id' => $vendor->id,
+            'reason' => $reason,
             'action_url' => '/my-account?tab=become-seller',
-            'type'       => 'vendor',
+            'type' => 'vendor',
         ]);
 
         $this->queueVendorMail($vendor, $user, new VendorRejectedMail($vendor, $reason));
@@ -140,17 +141,17 @@ class SendVendorNotification
     // Hanlde Vendor Suspended
     private function handleSuspended(Vendor $vendor, ?User $user, ?string $reason): void
     {
-        Log::info("Vendor suspended: {$vendor->shop_name} (Reason: " . ($reason ?? 'none') . ")");
+        Log::info("Vendor suspended: {$vendor->shop_name} (Reason: ".($reason ?? 'none').')');
 
         $reasonSuffix = $reason ? " Reason: {$reason}" : '';
 
         $this->createNotification($user?->id, 'vendor_suspended', [
-            'title'      => 'Seller Account Suspended',
-            'message'    => "Your vendor shop '{$vendor->shop_name}' has been suspended.{$reasonSuffix}",
-            'vendor_id'  => $vendor->id,
-            'reason'     => $reason,
+            'title' => 'Seller Account Suspended',
+            'message' => "Your vendor shop '{$vendor->shop_name}' has been suspended.{$reasonSuffix}",
+            'vendor_id' => $vendor->id,
+            'reason' => $reason,
             'action_url' => '/my-account?tab=become-seller',
-            'type'       => 'vendor',
+            'type' => 'vendor',
         ]);
 
         $this->queueVendorMail($vendor, $user, new VendorSuspendedMail($vendor, $reason));
@@ -163,12 +164,12 @@ class SendVendorNotification
         Log::info("Vendor document verified: {$docLabel} for {$vendor->shop_name}");
 
         $this->createNotification($user?->id, 'vendor_document_verified', [
-            'title'       => 'KYC Document Verified',
-            'message'     => "Your {$docLabel} document for '{$vendor->shop_name}' has been verified.",
-            'vendor_id'   => $vendor->id,
+            'title' => 'KYC Document Verified',
+            'message' => "Your {$docLabel} document for '{$vendor->shop_name}' has been verified.",
+            'vendor_id' => $vendor->id,
             'document_id' => $document->id,
-            'action_url'  => '/vendor/documents',
-            'type'        => 'vendor',
+            'action_url' => '/vendor/documents',
+            'type' => 'vendor',
         ]);
 
         $this->queueVendorMail($vendor, $user, new VendorDocumentVerifiedMail($document));
@@ -181,13 +182,13 @@ class SendVendorNotification
         Log::info("Vendor document rejected: {$docLabel} for {$vendor->shop_name} (Reason: {$reason})");
 
         $this->createNotification($user?->id, 'vendor_document_rejected', [
-            'title'       => 'KYC Document Rejected',
-            'message'     => "Your {$docLabel} document for '{$vendor->shop_name}' was rejected. Reason: {$reason}",
-            'vendor_id'   => $vendor->id,
+            'title' => 'KYC Document Rejected',
+            'message' => "Your {$docLabel} document for '{$vendor->shop_name}' was rejected. Reason: {$reason}",
+            'vendor_id' => $vendor->id,
             'document_id' => $document->id,
-            'reason'      => $reason,
-            'action_url'  => '/vendor/documents',
-            'type'        => 'vendor',
+            'reason' => $reason,
+            'action_url' => '/vendor/documents',
+            'type' => 'vendor',
         ]);
 
         $this->queueVendorMail($vendor, $user, new VendorDocumentRejectedMail($document, $reason));
@@ -196,19 +197,19 @@ class SendVendorNotification
     // Create in-app notification for a user
     private function createNotification(?int $userId, string $type, array $data): void
     {
-        if (!$userId) {
+        if (! $userId) {
             return;
         }
 
         try {
             Notification::create([
-                'type'            => $type,
+                'type' => $type,
                 'notifiable_type' => User::class,
-                'notifiable_id'   => $userId,
-                'data'            => $data,
+                'notifiable_id' => $userId,
+                'data' => $data,
             ]);
         } catch (Throwable $e) {
-            Log::warning("Could not create notification ({$type}) for user {$userId}: " . $e->getMessage());
+            Log::warning("Could not create notification ({$type}) for user {$userId}: ".$e->getMessage());
         }
     }
 
@@ -221,7 +222,7 @@ class SendVendorNotification
                 Mail::to($email)->queue($mailable);
             }
         } catch (Throwable $e) {
-            Log::error("Failed to queue vendor email (" . $mailable::class . "): " . $e->getMessage());
+            Log::error('Failed to queue vendor email ('.$mailable::class.'): '.$e->getMessage());
         }
     }
 }

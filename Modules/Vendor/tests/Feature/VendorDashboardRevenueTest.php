@@ -76,28 +76,28 @@ class VendorDashboardRevenueTest extends TestCase
 
         // Committed: 100 + 50 + 25 + 10 + 5 + 7 = 197.
         $committed = [
-            'confirmed'       => 100.0,
-            'processing'      => 50.0,
-            'ready_to_ship'   => 25.0,
-            'shipped'         => 10.0,
+            'confirmed' => 100.0,
+            'processing' => 50.0,
+            'ready_to_ship' => 25.0,
+            'shipped' => 10.0,
             'out_for_delivery' => 5.0,
-            'delivered'       => 7.0,
+            'delivered' => 7.0,
         ];
 
         // Not revenue: 700 + 500 + 300 + 200 + 100.
         $excluded = [
-            'pending'         => 700.0,
-            'cancelled'       => 500.0,
-            'refunded'        => 300.0,
-            'returned'        => 200.0,
+            'pending' => 700.0,
+            'cancelled' => 500.0,
+            'refunded' => 300.0,
+            'returned' => 200.0,
             'failed_delivery' => 100.0,
         ];
 
         foreach ($committed + $excluded as $status => $amount) {
             Order::factory()->create([
-                'vendor_id'    => $vendor->id,
-                'status'       => $status,
-                'subtotal'     => $amount,
+                'vendor_id' => $vendor->id,
+                'status' => $status,
+                'subtotal' => $amount,
                 'total_amount' => $amount,
             ]);
         }
@@ -119,9 +119,9 @@ class VendorDashboardRevenueTest extends TestCase
         $user->assignRole('vendor');
 
         $vendor = Vendor::factory()->create([
-            'user_id'   => $user->id,
+            'user_id' => $user->id,
             'shop_name' => $shopName,
-            'status'    => 'active',
+            'status' => 'active',
         ]);
 
         return [$user, $vendor];
@@ -130,11 +130,11 @@ class VendorDashboardRevenueTest extends TestCase
     private function priceFor(int $vendorId, int $productId): void
     {
         VendorProductPrice::create([
-            'vendor_id'      => $vendorId,
-            'product_id'     => $productId,
-            'price'          => 100.00,
+            'vendor_id' => $vendorId,
+            'product_id' => $productId,
+            'price' => 100.00,
             'stock_quantity' => 100,
-            'is_active'      => true,
+            'is_active' => true,
         ]);
     }
 
@@ -143,19 +143,19 @@ class VendorDashboardRevenueTest extends TestCase
         $subtotal = round($unitPrice * $quantity, 2);
 
         $order = Order::factory()->create([
-            'vendor_id'    => $vendorId,
-            'status'       => $status,
-            'subtotal'     => $subtotal,
+            'vendor_id' => $vendorId,
+            'status' => $status,
+            'subtotal' => $subtotal,
             'total_amount' => $subtotal,
         ]);
 
         return OrderItem::factory()->create([
-            'order_id'   => $order->id,
+            'order_id' => $order->id,
             'product_id' => $productId,
-            'vendor_id'  => $vendorId,
+            'vendor_id' => $vendorId,
             'unit_price' => $unitPrice,
-            'quantity'   => $quantity,
-            'subtotal'   => $subtotal,
+            'quantity' => $quantity,
+            'subtotal' => $subtotal,
         ]);
     }
 }

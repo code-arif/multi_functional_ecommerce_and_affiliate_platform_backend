@@ -17,6 +17,7 @@ use Modules\Vendor\Exceptions\ImmutableLedgerEntryException;
 class VendorWalletTransaction extends Model
 {
     use HasUuid;
+
     protected $fillable = [
         'vendor_id',
         'type',
@@ -30,9 +31,9 @@ class VendorWalletTransaction extends Model
     ];
 
     protected $casts = [
-        'amount'         => 'decimal:2',
+        'amount' => 'decimal:2',
         'balance_before' => 'decimal:2',
-        'balance_after'  => 'decimal:2',
+        'balance_after' => 'decimal:2',
     ];
 
     public function vendor()
@@ -48,7 +49,7 @@ class VendorWalletTransaction extends Model
 
             if ($changed !== []) {
                 throw new ImmutableLedgerEntryException(
-                    'Wallet ledger entries are append-only; cannot change: ' . implode(', ', $changed)
+                    'Wallet ledger entries are append-only; cannot change: '.implode(', ', $changed)
                 );
             }
         });

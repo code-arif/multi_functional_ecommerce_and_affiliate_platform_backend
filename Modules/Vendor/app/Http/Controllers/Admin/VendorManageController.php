@@ -3,23 +3,22 @@
 namespace Modules\Vendor\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use Modules\Vendor\Models\Vendor;
-use Modules\Vendor\Models\VendorDocument;
-use Modules\Vendor\Models\VendorFollower;
-use Modules\Vendor\Http\Requests\UpdateVendorStatusRequest;
-use Modules\Vendor\Transformers\AdminVendorDocumentResource;
-use Modules\Vendor\Transformers\AdminVendorListResource;
-use Modules\Vendor\Transformers\VendorResource;
-use Modules\Vendor\Transformers\VendorListResource;
-use Modules\Vendor\Transformers\VendorDocumentResource;
-use Modules\Vendor\Http\Requests\Admin\StoreVendorRequest;
-use Modules\Vendor\Services\VendorManageService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Modules\Core\Traits\ApiResponse;
 use Modules\Orders\Models\Order;
 use Modules\Product\Models\Product;
 use Modules\Product\Models\VendorProductPrice;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
+use Modules\Vendor\Http\Requests\Admin\StoreVendorRequest;
+use Modules\Vendor\Http\Requests\UpdateVendorStatusRequest;
+use Modules\Vendor\Models\Vendor;
+use Modules\Vendor\Models\VendorDocument;
+use Modules\Vendor\Models\VendorFollower;
+use Modules\Vendor\Services\VendorManageService;
+use Modules\Vendor\Transformers\AdminVendorDocumentResource;
+use Modules\Vendor\Transformers\AdminVendorListResource;
+use Modules\Vendor\Transformers\VendorDocumentResource;
+use Modules\Vendor\Transformers\VendorResource;
 
 class VendorManageController extends Controller
 {
@@ -48,13 +47,13 @@ class VendorManageController extends Controller
         $trashedCount = Vendor::onlyTrashed()->count();
 
         return $this->successResponse([
-            'total'             => (int) ($counts->total ?? 0),
-            'active'            => (int) ($counts->active ?? 0),
-            'pending'           => (int) ($counts->pending ?? 0),
-            'suspended'         => (int) ($counts->suspended ?? 0),
-            'rejected'          => (int) ($counts->rejected ?? 0),
+            'total' => (int) ($counts->total ?? 0),
+            'active' => (int) ($counts->active ?? 0),
+            'pending' => (int) ($counts->pending ?? 0),
+            'suspended' => (int) ($counts->suspended ?? 0),
+            'rejected' => (int) ($counts->rejected ?? 0),
             'pending_documents' => $pendingDocs,
-            'trashed'           => $trashedCount,
+            'trashed' => $trashedCount,
         ]);
     }
 
@@ -84,19 +83,19 @@ class VendorManageController extends Controller
                 'orders',
             ])
             ->withSum('orders', 'total_amount')
-            ->when($request->status, fn($q, $s) => $q->where('status', $s))
-            ->when($request->search, fn($q, $s) => $q->where(function ($sq) use ($s) {
+            ->when($request->status, fn ($q, $s) => $q->where('status', $s))
+            ->when($request->search, fn ($q, $s) => $q->where(function ($sq) use ($s) {
                 $sq->where('shop_name', 'like', "%{$s}%")
                     ->orWhere('email', 'like', "%{$s}%")
                     ->orWhere('phone', 'like', "%{$s}%")
-                    ->orWhereHas('user', fn($uq) => $uq->where('name', 'like', "%{$s}%"));
+                    ->orWhereHas('user', fn ($uq) => $uq->where('name', 'like', "%{$s}%"));
             }))
-            ->when($request->date_from, fn($q, $d) => $q->whereDate('created_at', '>=', $d))
-            ->when($request->date_to, fn($q, $d) => $q->whereDate('created_at', '<=', $d))
+            ->when($request->date_from, fn ($q, $d) => $q->whereDate('created_at', '>=', $d))
+            ->when($request->date_to, fn ($q, $d) => $q->whereDate('created_at', '<=', $d))
             ->when(
                 $request->sort === 'oldest',
-                fn($q) => $q->oldest(),
-                fn($q) => $request->sort === 'name'
+                fn ($q) => $q->oldest(),
+                fn ($q) => $request->sort === 'name'
                     ? $q->orderBy('shop_name')
                     : ($request->sort === 'followers'
                         ? $q->orderByDesc('followers_count')->latest()
@@ -129,7 +128,7 @@ class VendorManageController extends Controller
     {
         $vendor = Vendor::with(['user', 'profile', 'addresses', 'bankAccounts', 'documents', 'staff.user'])
             ->withCount(['orders as total_orders'])
-            ->where(fn($q) => $q->where('uuid', $uuid)->orWhere('id', $uuid))
+            ->where(fn ($q) => $q->where('uuid', $uuid)->orWhere('id', $uuid))
             ->firstOrFail();
 
         $storeProductsQuery = $this->buildVendorProductsQuery($vendor);
@@ -159,7 +158,7 @@ class VendorManageController extends Controller
      */
     public function products(Request $request, string $uuid): JsonResponse
     {
-        $vendor = Vendor::where(fn($q) => $q->where('uuid', $uuid)->orWhere('id', $uuid))
+        $vendor = Vendor::where(fn ($q) => $q->where('uuid', $uuid)->orWhere('id', $uuid))
             ->firstOrFail();
 
         $perPage = min(max((int) $request->integer('per_page', 10), 1), 100);
@@ -188,18 +187,18 @@ class VendorManageController extends Controller
         }
 
         if ($stock === 'in_stock') {
-            $query->where(fn($q) => $q->where('total_stock', '>', 0)->orWhere('stock_quantity', '>', 0));
+            $query->where(fn ($q) => $q->where('total_stock', '>', 0)->orWhere('stock_quantity', '>', 0));
         } elseif ($stock === 'out_of_stock') {
             $query->where('total_stock', '<=', 0)->where('stock_quantity', '<=', 0);
         }
 
         match ($sort) {
-            'latest'     => $query->orderByDesc('created_at')->orderByDesc('id'),
-            'oldest'     => $query->orderBy('created_at')->orderBy('id'),
-            'name'       => $query->orderBy('name')->orderByDesc('id'),
+            'latest' => $query->orderByDesc('created_at')->orderByDesc('id'),
+            'oldest' => $query->orderBy('created_at')->orderBy('id'),
+            'name' => $query->orderBy('name')->orderByDesc('id'),
             'price_desc' => $query->orderByDesc('effective_price')->orderByDesc('id'),
-            'price_asc'  => $query->orderBy('effective_price')->orderBy('id'),
-            default      => $query->orderByDesc('total_sold')->orderByDesc('created_at'),
+            'price_asc' => $query->orderBy('effective_price')->orderBy('id'),
+            default => $query->orderByDesc('total_sold')->orderByDesc('created_at'),
         };
 
         $paginator = $query->paginate($perPage);
@@ -210,27 +209,27 @@ class VendorManageController extends Controller
                 : (int) $product->stock_quantity;
 
             return [
-                'id'             => $product->id,
-                'uuid'           => $product->uuid,
-                'name'           => $product->name,
-                'slug'           => $product->slug,
-                'sku'            => $product->sku,
-                'type'           => $product->type,
-                'status'         => $product->status,
-                'thumbnail'      => $product->thumbnail_url,
-                'thumbnail_url'  => $product->thumbnail_url,
-                'price'          => $isVariable ? (float) ($product->min_variant_price ?? 0) : (float) $product->current_price,
-                'current_price'  => $isVariable ? (float) ($product->min_variant_price ?? 0) : (float) $product->current_price,
-                'price_range'    => $isVariable ? [
+                'id' => $product->id,
+                'uuid' => $product->uuid,
+                'name' => $product->name,
+                'slug' => $product->slug,
+                'sku' => $product->sku,
+                'type' => $product->type,
+                'status' => $product->status,
+                'thumbnail' => $product->thumbnail_url,
+                'thumbnail_url' => $product->thumbnail_url,
+                'price' => $isVariable ? (float) ($product->min_variant_price ?? 0) : (float) $product->current_price,
+                'current_price' => $isVariable ? (float) ($product->min_variant_price ?? 0) : (float) $product->current_price,
+                'price_range' => $isVariable ? [
                     'min' => $product->min_variant_price,
                     'max' => $product->max_variant_price,
                 ] : null,
-                'stock'          => $stockQty,
+                'stock' => $stockQty,
                 'stock_quantity' => $stockQty,
-                'is_in_stock'    => $stockQty > 0,
-                'total_sold'     => (int) ($product->total_sold ?? 0),
-                'category_name'  => $product->relationLoaded('category') ? $product->category?->name : null,
-                'brand_name'     => $product->relationLoaded('brand') ? $product->brand?->name : null,
+                'is_in_stock' => $stockQty > 0,
+                'total_sold' => (int) ($product->total_sold ?? 0),
+                'category_name' => $product->relationLoaded('category') ? $product->category?->name : null,
+                'brand_name' => $product->relationLoaded('brand') ? $product->brand?->name : null,
             ];
         });
 
@@ -243,7 +242,7 @@ class VendorManageController extends Controller
      */
     public function followers(Request $request, string $uuid): JsonResponse
     {
-        $vendor = Vendor::where(fn($q) => $q->where('uuid', $uuid)->orWhere('id', $uuid))
+        $vendor = Vendor::where(fn ($q) => $q->where('uuid', $uuid)->orWhere('id', $uuid))
             ->firstOrFail();
 
         $perPage = min(max((int) $request->integer('per_page', 10), 1), 100);
@@ -266,8 +265,8 @@ class VendorManageController extends Controller
 
         match ($sort) {
             'oldest' => $query->orderBy('vendor_followers.created_at'),
-            'name'   => $query->orderBy('users.name')->orderByDesc('vendor_followers.created_at'),
-            default  => $query->orderByDesc('vendor_followers.created_at'),
+            'name' => $query->orderBy('users.name')->orderByDesc('vendor_followers.created_at'),
+            default => $query->orderByDesc('vendor_followers.created_at'),
         };
 
         $followers = $query->with('user:id,uuid,name,email,phone,avatar,status')->paginate($perPage);
@@ -283,18 +282,19 @@ class VendorManageController extends Controller
 
         $followers->through(function (VendorFollower $entry) use ($orderCounts) {
             $customer = $entry->user;
+
             return [
-                'uuid'                => $entry->uuid,
-                'followed_at'         => $entry->created_at?->toIso8601String(),
+                'uuid' => $entry->uuid,
+                'followed_at' => $entry->created_at?->toIso8601String(),
                 'notify_new_products' => (bool) $entry->notify_new_products,
-                'orders_count'        => (int) ($orderCounts[$entry->user_id] ?? 0),
-                'customer'            => $customer ? [
-                    'uuid'       => $customer->uuid,
-                    'name'       => $customer->name,
-                    'email'      => $customer->email,
-                    'phone'      => $customer->phone,
+                'orders_count' => (int) ($orderCounts[$entry->user_id] ?? 0),
+                'customer' => $customer ? [
+                    'uuid' => $customer->uuid,
+                    'name' => $customer->name,
+                    'email' => $customer->email,
+                    'phone' => $customer->phone,
                     'avatar_url' => $customer->avatar_url,
-                    'status'     => $customer->status,
+                    'status' => $customer->status,
                 ] : null,
             ];
         });
@@ -309,7 +309,7 @@ class VendorManageController extends Controller
         return Product::query()
             ->where(function ($q) use ($vendor, $linkedProductIds) {
                 $q->where('vendor_id', $vendor->id)
-                    ->when($linkedProductIds->isNotEmpty(), fn($sq) => $sq->orWhereIn('id', $linkedProductIds));
+                    ->when($linkedProductIds->isNotEmpty(), fn ($sq) => $sq->orWhereIn('id', $linkedProductIds));
             });
     }
 
@@ -319,13 +319,14 @@ class VendorManageController extends Controller
      */
     public function approve(string $uuid, Request $request): JsonResponse
     {
-        $vendor = Vendor::where(fn($q) => $q->where('uuid', $uuid)->orWhere('id', $uuid))->first();
+        $vendor = Vendor::where(fn ($q) => $q->where('uuid', $uuid)->orWhere('id', $uuid))->first();
 
-        if(!$vendor){
+        if (! $vendor) {
             return $this->notFoundResponse('Vendor not found.');
         }
 
         $vendor = $this->vendorManageService->approve($vendor, $request->user());
+
         return $this->successResponse(
             new VendorResource($vendor->load('profile')),
             'Vendor approved successfully!'
@@ -338,13 +339,14 @@ class VendorManageController extends Controller
      */
     public function reject(string $uuid, UpdateVendorStatusRequest $request): JsonResponse
     {
-        $vendor = Vendor::where(fn($q) => $q->where('uuid', $uuid)->orWhere('id', $uuid))->first();
+        $vendor = Vendor::where(fn ($q) => $q->where('uuid', $uuid)->orWhere('id', $uuid))->first();
 
-        if(!$vendor){
+        if (! $vendor) {
             return $this->notFoundResponse('Vendor not found.');
         }
 
         $vendor = $this->vendorManageService->reject($vendor, $request->validated('reason'));
+
         return $this->successResponse(
             new VendorResource($vendor),
             'Vendor rejected successfully!'
@@ -357,13 +359,14 @@ class VendorManageController extends Controller
      */
     public function suspend(string $uuid, UpdateVendorStatusRequest $request): JsonResponse
     {
-        $vendor = Vendor::where(fn($q) => $q->where('uuid', $uuid)->orWhere('id', $uuid))->first();
+        $vendor = Vendor::where(fn ($q) => $q->where('uuid', $uuid)->orWhere('id', $uuid))->first();
 
-        if(!$vendor){
+        if (! $vendor) {
             return $this->notFoundResponse('Vendor not found.');
         }
 
         $vendor = $this->vendorManageService->suspend($vendor, $request->validated('reason'));
+
         return $this->successResponse(
             new VendorResource($vendor),
             'Vendor suspended successfully!'
@@ -397,11 +400,11 @@ class VendorManageController extends Controller
             ])
             ->withSum('orders', 'total_amount')
             ->pending()
-            ->when($request->search, fn($q, $s) => $q->where(function ($sq) use ($s) {
+            ->when($request->search, fn ($q, $s) => $q->where(function ($sq) use ($s) {
                 $sq->where('shop_name', 'like', "%{$s}%")
                     ->orWhere('email', 'like', "%{$s}%")
                     ->orWhere('phone', 'like', "%{$s}%")
-                    ->orWhereHas('user', fn($uq) => $uq->where('name', 'like', "%{$s}%"));
+                    ->orWhereHas('user', fn ($uq) => $uq->where('name', 'like', "%{$s}%"));
             }))
             ->latest()
             ->paginate($request->per_page ?? 20);
@@ -417,13 +420,13 @@ class VendorManageController extends Controller
     {
         $docs = VendorDocument::query()
             ->with(['vendor:id,uuid,shop_name,email,status'])
-            ->when($request->status, fn($q, $s) => $q->where('status', $s))
-            ->when($request->type, fn($q, $t) => $q->where('type', $t))
+            ->when($request->status, fn ($q, $s) => $q->where('status', $s))
+            ->when($request->type, fn ($q, $t) => $q->where('type', $t))
             ->when($request->search, function ($q, $search) {
                 $search = trim((string) $search);
                 $q->where(function ($inner) use ($search) {
                     $inner->where('document_number', 'like', "%{$search}%")
-                        ->orWhereHas('vendor', fn($vq) => $vq->where('shop_name', 'like', "%{$search}%")
+                        ->orWhereHas('vendor', fn ($vq) => $vq->where('shop_name', 'like', "%{$search}%")
                             ->orWhere('email', 'like', "%{$search}%"));
                 });
             })
@@ -445,8 +448,8 @@ class VendorManageController extends Controller
             'commission_type' => 'required|in:percentage,fixed',
         ]);
 
-        $vendor = Vendor::where(fn($q) => $q->where('uuid', $uuid)->orWhere('id', $uuid))->first();
-        if (!$vendor) {
+        $vendor = Vendor::where(fn ($q) => $q->where('uuid', $uuid)->orWhere('id', $uuid))->first();
+        if (! $vendor) {
             return $this->notFoundResponse('Vendor not found.');
         }
 
@@ -464,8 +467,8 @@ class VendorManageController extends Controller
      */
     public function destroy(string $uuid): JsonResponse
     {
-        $vendor = Vendor::where(fn($q) => $q->where('uuid', $uuid)->orWhere('id', $uuid))->first();
-        if (!$vendor) {
+        $vendor = Vendor::where(fn ($q) => $q->where('uuid', $uuid)->orWhere('id', $uuid))->first();
+        if (! $vendor) {
             return $this->notFoundResponse('Vendor not found.');
         }
 
@@ -506,7 +509,7 @@ class VendorManageController extends Controller
                     $inner->where('shop_name', 'like', "%{$search}%")
                         ->orWhere('email', 'like', "%{$search}%")
                         ->orWhere('phone', 'like', "%{$search}%")
-                        ->orWhereHas('user', fn($uq) => $uq->where('name', 'like', "%{$search}%"));
+                        ->orWhereHas('user', fn ($uq) => $uq->where('name', 'like', "%{$search}%"));
                 });
             })
             ->latest('deleted_at')
@@ -522,10 +525,10 @@ class VendorManageController extends Controller
     public function restore(string $uuid): JsonResponse
     {
         $vendor = Vendor::onlyTrashed()
-            ->where(fn($q) => $q->where('uuid', $uuid)->orWhere('id', $uuid))
+            ->where(fn ($q) => $q->where('uuid', $uuid)->orWhere('id', $uuid))
             ->first();
 
-        if (!$vendor) {
+        if (! $vendor) {
             return $this->notFoundResponse('Deleted vendor not found.');
         }
 
@@ -544,10 +547,10 @@ class VendorManageController extends Controller
     public function forceDelete(string $uuid): JsonResponse
     {
         $vendor = Vendor::onlyTrashed()
-            ->where(fn($q) => $q->where('uuid', $uuid)->orWhere('id', $uuid))
+            ->where(fn ($q) => $q->where('uuid', $uuid)->orWhere('id', $uuid))
             ->first();
 
-        if (!$vendor) {
+        if (! $vendor) {
             return $this->notFoundResponse('Deleted vendor not found.');
         }
 
@@ -562,9 +565,9 @@ class VendorManageController extends Controller
      */
     public function makePending(string $uuid): JsonResponse
     {
-        $vendor = Vendor::where(fn($q) => $q->where('uuid', $uuid)->orWhere('id', $uuid))->first();
+        $vendor = Vendor::where(fn ($q) => $q->where('uuid', $uuid)->orWhere('id', $uuid))->first();
 
-        if(!$vendor){
+        if (! $vendor) {
             return $this->notFoundResponse('Vendor not found.');
         }
 
@@ -588,7 +591,7 @@ class VendorManageController extends Controller
     {
         $doc = $document instanceof VendorDocument
             ? $document
-            : VendorDocument::where(fn($q) => $q->where('uuid', $document)->orWhere('id', $document))->firstOrFail();
+            : VendorDocument::where(fn ($q) => $q->where('uuid', $document)->orWhere('id', $document))->firstOrFail();
 
         $doc = $this->vendorManageService->verifyDocument($doc, request()->user());
 
@@ -606,7 +609,7 @@ class VendorManageController extends Controller
     {
         $doc = $document instanceof VendorDocument
             ? $document
-            : VendorDocument::where(fn($q) => $q->where('uuid', $document)->orWhere('id', $document))->firstOrFail();
+            : VendorDocument::where(fn ($q) => $q->where('uuid', $document)->orWhere('id', $document))->firstOrFail();
 
         $doc = $this->vendorManageService->rejectDocument($doc, $request->validated('reason'));
 

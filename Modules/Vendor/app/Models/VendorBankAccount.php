@@ -8,6 +8,7 @@ use Modules\Core\Traits\HasUuid;
 class VendorBankAccount extends Model
 {
     use HasUuid;
+
     protected $fillable = [
         'vendor_id',
         'bank_name',

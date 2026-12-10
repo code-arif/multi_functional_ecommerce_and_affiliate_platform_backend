@@ -3,15 +3,16 @@
 namespace Modules\Vendor\Http\Controllers;
 
 use App\Models\User;
-use Modules\Catalog\Models\Brand;
-use Modules\Catalog\Models\Category;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Mail\Mailable;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
+use Modules\Catalog\Models\Brand;
+use Modules\Catalog\Models\Category;
 use Modules\Core\Traits\ApiResponse;
 use Modules\Notifications\Notifications\ProductSubmittedNotification;
 use Modules\Product\Emails\NewProductAdminAlertMail;
@@ -61,25 +62,25 @@ class VendorProductController
             ])
             ->where(function ($q) use ($vendor, $linkedProductIds) {
                 $q->where('vendor_id', $vendor->id)
-                    ->when($linkedProductIds->isNotEmpty(), fn($sq) => $sq->orWhereIn('id', $linkedProductIds));
+                    ->when($linkedProductIds->isNotEmpty(), fn ($sq) => $sq->orWhereIn('id', $linkedProductIds));
             })
-            ->when($request->search, fn($q) => $q->where(function ($q) use ($request) {
+            ->when($request->search, fn ($q) => $q->where(function ($q) use ($request) {
                 $q->where('name', 'like', "%{$request->search}%")
-                  ->orWhere('sku', 'like', "%{$request->search}%");
+                    ->orWhere('sku', 'like', "%{$request->search}%");
             }))
-            ->when($request->status, fn($q) => $q->where('status', $request->status))
-            ->when($request->category_uuid, fn($q) => $q->where('category_id', Category::findByUuid($request->category_uuid)?->id))
+            ->when($request->status, fn ($q) => $q->where('status', $request->status))
+            ->when($request->category_uuid, fn ($q) => $q->where('category_id', Category::findByUuid($request->category_uuid)?->id))
             ->orderBy('created_at', 'desc')
             ->paginate($request->per_page ?? 20);
 
         // Attach vendor-specific pricing to each product
-        $products->load(['vendorProductPrices' => fn($q) => $q->where('vendor_id', $vendor->id)]);
+        $products->load(['vendorProductPrices' => fn ($q) => $q->where('vendor_id', $vendor->id)]);
 
         return $this->paginatedResponse(
-            $products->through(fn($product) => array_merge(
+            $products->through(fn ($product) => array_merge(
                 (new ProductListResource($product))->toArray($request),
                 [
-                    'is_owner'     => $product->isOwnedByVendor($vendor->id),
+                    'is_owner' => $product->isOwnedByVendor($vendor->id),
                     'vendor_price' => $product->vendorProductPrices->first()?->only([
                         'price', 'sale_price', 'stock_quantity', 'is_active',
                     ]),
@@ -99,27 +100,27 @@ class VendorProductController
         $this->decodeJsonArrays($request);
 
         $validated = $request->validate(array_merge([
-            'product_uuid'      => 'nullable|exists:products,uuid',
-            'type'              => 'nullable|in:simple,variable',
-            'name'              => 'required_without:product_uuid|string|max:255',
-            'sku'               => 'nullable|string|max:100|unique:products,sku',
-            'category_uuid'     => 'nullable|exists:categories,uuid',
-            'brand_uuid'        => 'nullable|exists:brands,uuid',
+            'product_uuid' => 'nullable|exists:products,uuid',
+            'type' => 'nullable|in:simple,variable',
+            'name' => 'required_without:product_uuid|string|max:255',
+            'sku' => 'nullable|string|max:100|unique:products,sku',
+            'category_uuid' => 'nullable|exists:categories,uuid',
+            'brand_uuid' => 'nullable|exists:brands,uuid',
             'short_description' => 'nullable|string',
-            'description'       => 'nullable|string',
-            'thumbnail'         => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
-            'meta_title'        => 'nullable|string|max:255',
-            'meta_description'  => 'nullable|string|max:500',
+            'description' => 'nullable|string',
+            'thumbnail' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+            'meta_title' => 'nullable|string|max:255',
+            'meta_description' => 'nullable|string|max:500',
         ], $this->pricingRules($request), $this->variantRules(), $this->imageRules(), $this->videoRules()));
 
         $validated = $this->mapTaxonomyUuids($validated);
 
         // If linking to an existing product
-        if (!empty($validated['product_uuid'])) {
+        if (! empty($validated['product_uuid'])) {
             $product = Product::findByUuidOrFail($validated['product_uuid']);
             unset($validated['product_uuid']);
 
-            if (!$product->isPlatformProduct() && !$product->isOwnedByVendor($vendor->id)) {
+            if (! $product->isPlatformProduct() && ! $product->isOwnedByVendor($vendor->id)) {
                 return $this->errorResponse(
                     'You cannot link to another vendor\'s exclusive product.',
                     null,
@@ -130,16 +131,16 @@ class VendorProductController
             $vendorPrice = VendorProductPrice::updateOrCreate(
                 ['vendor_id' => $vendor->id, 'product_id' => $product->id],
                 [
-                    'price'               => $validated['price'] ?? $product->price ?? $product->min_price ?? 0,
-                    'sale_price'          => $validated['sale_price'] ?? null,
-                    'stock_quantity'      => $validated['stock_quantity'] ?? $product->stock_quantity ?? $product->total_stock ?? 0,
+                    'price' => $validated['price'] ?? $product->price ?? $product->min_price ?? 0,
+                    'sale_price' => $validated['sale_price'] ?? null,
+                    'stock_quantity' => $validated['stock_quantity'] ?? $product->stock_quantity ?? $product->total_stock ?? 0,
                     'low_stock_threshold' => $validated['low_stock_threshold'] ?? 5,
-                    'manage_stock'        => $validated['manage_stock'] ?? true,
-                    'is_active'           => $validated['is_active'] ?? true,
+                    'manage_stock' => $validated['manage_stock'] ?? true,
+                    'is_active' => $validated['is_active'] ?? true,
                 ]
             );
 
-            $data = (new ProductResource($product->load(['vendor', 'vendorProductPrices' => fn($q) => $q->where('vendor_id', $vendor->id)])))
+            $data = (new ProductResource($product->load(['vendor', 'vendorProductPrices' => fn ($q) => $q->where('vendor_id', $vendor->id)])))
                 ->toArray($request);
             $data['is_owner'] = $product->isOwnedByVendor($vendor->id);
             $data['vendor_pricing'] = $vendorPrice->only(self::VENDOR_PRICING_FIELDS);
@@ -166,16 +167,16 @@ class VendorProductController
         // Link to vendor pricing table
         $vendorPrice = VendorProductPrice::updateOrCreate(
             [
-                'vendor_id'  => $vendor->id,
+                'vendor_id' => $vendor->id,
                 'product_id' => $product->id,
             ],
             [
-                'price'               => $data['price'] ?? $product->price ?? $product->min_price ?? 0,
-                'sale_price'          => $data['sale_price'] ?? null,
-                'stock_quantity'      => $data['stock_quantity'] ?? $product->stock_quantity ?? $product->total_stock ?? 0,
+                'price' => $data['price'] ?? $product->price ?? $product->min_price ?? 0,
+                'sale_price' => $data['sale_price'] ?? null,
+                'stock_quantity' => $data['stock_quantity'] ?? $product->stock_quantity ?? $product->total_stock ?? 0,
                 'low_stock_threshold' => $data['low_stock_threshold'] ?? 5,
-                'manage_stock'        => $data['manage_stock'] ?? true,
-                'is_active'           => $data['is_active'] ?? true,
+                'manage_stock' => $data['manage_stock'] ?? true,
+                'is_active' => $data['is_active'] ?? true,
             ]
         );
 
@@ -209,7 +210,7 @@ class VendorProductController
             ->where('product_id', $product->id)
             ->first();
 
-        if (!$isOwner && !$vendorPrice) {
+        if (! $isOwner && ! $vendorPrice) {
             return $this->errorResponse('Product not found in your shop.', null, 404);
         }
 
@@ -235,7 +236,7 @@ class VendorProductController
             ->where('product_id', $product->id)
             ->first();
 
-        if (!$isOwner && !$vendorPrice) {
+        if (! $isOwner && ! $vendorPrice) {
             return $this->errorResponse('You do not have permission to update this product.', null, 403);
         }
 
@@ -244,15 +245,15 @@ class VendorProductController
             $this->decodeJsonArrays($request);
 
             $validated = $request->validate(array_merge([
-                'name'              => 'sometimes|string|max:255',
-                'sku'               => "nullable|string|max:100|unique:products,sku,{$product->id}",
-                'category_uuid'     => 'nullable|exists:categories,uuid',
-                'brand_uuid'        => 'nullable|exists:brands,uuid',
+                'name' => 'sometimes|string|max:255',
+                'sku' => "nullable|string|max:100|unique:products,sku,{$product->id}",
+                'category_uuid' => 'nullable|exists:categories,uuid',
+                'brand_uuid' => 'nullable|exists:brands,uuid',
                 'short_description' => 'nullable|string',
-                'description'       => 'nullable|string',
-                'thumbnail'         => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
-                'meta_title'        => 'nullable|string|max:255',
-                'meta_description'  => 'nullable|string|max:500',
+                'description' => 'nullable|string',
+                'thumbnail' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
+                'meta_title' => 'nullable|string|max:255',
+                'meta_description' => 'nullable|string|max:500',
             ], $this->pricingRules($request), $this->variantRules(false), $this->imageRules(), $this->videoRules()));
 
             $data = $this->mapTaxonomyUuids($validated);
@@ -284,11 +285,11 @@ class VendorProductController
             $vendorPrice = VendorProductPrice::updateOrCreate(
                 ['vendor_id' => $vendor->id, 'product_id' => $product->id],
                 array_merge([
-                    'price'               => $product->price ?? $product->min_price ?? 0,
-                    'stock_quantity'      => $product->total_stock ?? $product->stock_quantity ?? 0,
+                    'price' => $product->price ?? $product->min_price ?? 0,
+                    'stock_quantity' => $product->total_stock ?? $product->stock_quantity ?? 0,
                     'low_stock_threshold' => $product->low_stock_threshold ?? 5,
-                    'manage_stock'        => $product->manage_stock ?? true,
-                    'is_active'           => $vendorPrice?->is_active ?? true,
+                    'manage_stock' => $product->manage_stock ?? true,
+                    'is_active' => $vendorPrice?->is_active ?? true,
                 ], $pricingPayload)
             );
 
@@ -312,7 +313,7 @@ class VendorProductController
         $vendorPrice->update($validated);
 
         return $this->successResponse([
-            'is_owner'       => false,
+            'is_owner' => false,
             'vendor_pricing' => $vendorPrice->fresh()->only(self::VENDOR_PRICING_FIELDS),
         ], 'Product pricing updated.');
     }
@@ -397,7 +398,7 @@ class VendorProductController
             ->where('product_id', $product->id)
             ->first();
 
-        if (!$isOwner && !$vendorPrice) {
+        if (! $isOwner && ! $vendorPrice) {
             return $this->errorResponse('You do not have permission to delete this product.', null, 403);
         }
 
@@ -407,6 +408,7 @@ class VendorProductController
 
         if ($isOwner) {
             $this->productService->deleteProduct($product);
+
             return $this->successResponse(null, 'Product deleted successfully.');
         }
 
@@ -447,7 +449,7 @@ class VendorProductController
             }
         }
 
-        if (!empty($decoded)) {
+        if (! empty($decoded)) {
             $request->merge($decoded);
         }
     }
@@ -458,17 +460,17 @@ class VendorProductController
         $variantRule = $requireOnVariable ? 'required_if:type,variable|array|min:1' : 'nullable|array';
 
         return [
-            'attributes'                  => $attrRule,
-            'attributes.*.name'           => 'required_with:attributes|string|max:100',
-            'attributes.*.values'         => 'required_with:attributes|array|min:1',
+            'attributes' => $attrRule,
+            'attributes.*.name' => 'required_with:attributes|string|max:100',
+            'attributes.*.values' => 'required_with:attributes|array|min:1',
             'attributes.*.values.*.value' => 'required|string|max:100',
-            'variants'                    => $variantRule,
-            'variants.*.id'               => 'nullable|integer',
-            'variants.*.attributes'       => 'required_with:variants|array',
-            'variants.*.price'            => 'required_with:variants|numeric|min:0',
-            'variants.*.sale_price'       => 'nullable|numeric|min:0',
-            'variants.*.stock_quantity'   => 'nullable|integer|min:0',
-            'variants.*.sku'              => 'nullable|string|max:100',
+            'variants' => $variantRule,
+            'variants.*.id' => 'nullable|integer',
+            'variants.*.attributes' => 'required_with:variants|array',
+            'variants.*.price' => 'required_with:variants|numeric|min:0',
+            'variants.*.sale_price' => 'nullable|numeric|min:0',
+            'variants.*.stock_quantity' => 'nullable|integer|min:0',
+            'variants.*.sku' => 'nullable|string|max:100',
         ];
     }
 
@@ -511,7 +513,7 @@ class VendorProductController
         Product $product,
         Vendor $vendor,
         ?object $inAppNotification,
-        \Illuminate\Mail\Mailable $mailable
+        Mailable $mailable
     ): void {
         try {
             $admins = User::with('roles')
@@ -524,7 +526,7 @@ class VendorProductController
             }
 
             $adminEmails = $admins
-                ->filter(fn(User $admin) => $admin->hasAnyRole(['super-admin', 'admin']) && !empty($admin->email))
+                ->filter(fn (User $admin) => $admin->hasAnyRole(['super-admin', 'admin']) && ! empty($admin->email))
                 ->pluck('email')
                 ->unique()
                 ->values();
@@ -537,10 +539,10 @@ class VendorProductController
                 Mail::to($adminEmails->all())->later(now()->addSeconds(3), $mailable);
             }
         } catch (\Throwable $e) {
-            Log::warning('Failed to dispatch admin product alert: ' . $e->getMessage(), [
+            Log::warning('Failed to dispatch admin product alert: '.$e->getMessage(), [
                 'product_id' => $product->id,
-                'vendor_id'  => $vendor->id,
-                'mailable'   => $mailable::class,
+                'vendor_id' => $vendor->id,
+                'mailable' => $mailable::class,
             ]);
         }
     }
@@ -562,15 +564,15 @@ class VendorProductController
         }
 
         if (array_key_exists('images', $data)) {
-            $currentImages = $product->images()->orderBy('sort_order')->get()->map(fn($img) => [
-                'path'       => (string) ($img->image_path ?? ''),
-                'alt_text'   => (string) ($img->alt_text ?? ''),
+            $currentImages = $product->images()->orderBy('sort_order')->get()->map(fn ($img) => [
+                'path' => (string) ($img->image_path ?? ''),
+                'alt_text' => (string) ($img->alt_text ?? ''),
                 'is_primary' => (bool) $img->is_primary,
             ])->values()->all();
 
-            $incomingImages = collect($data['images'] ?? [])->map(fn($img) => [
-                'path'       => (string) ($img['path'] ?? ''),
-                'alt_text'   => (string) ($img['alt_text'] ?? ''),
+            $incomingImages = collect($data['images'] ?? [])->map(fn ($img) => [
+                'path' => (string) ($img['path'] ?? ''),
+                'alt_text' => (string) ($img['alt_text'] ?? ''),
                 'is_primary' => (bool) ($img['is_primary'] ?? false),
             ])->values()->all();
 
@@ -580,20 +582,20 @@ class VendorProductController
         }
 
         if (array_key_exists('videos', $data)) {
-            $currentVideos = $product->videos()->orderBy('sort_order')->get()->map(fn($v) => [
-                'source_type'  => $v->source_type,
-                'title'        => (string) ($v->title ?? ''),
-                'video_path'   => (string) ($v->video_path ?? ''),
+            $currentVideos = $product->videos()->orderBy('sort_order')->get()->map(fn ($v) => [
+                'source_type' => $v->source_type,
+                'title' => (string) ($v->title ?? ''),
+                'video_path' => (string) ($v->video_path ?? ''),
                 'external_url' => (string) ($v->external_url ?? ''),
-                'is_primary'   => (bool) $v->is_primary,
+                'is_primary' => (bool) $v->is_primary,
             ])->values()->all();
 
-            $incomingVideos = collect($data['videos'] ?? [])->map(fn($v) => [
-                'source_type'  => $v['source_type'] ?? 'upload',
-                'title'        => (string) ($v['title'] ?? ''),
-                'video_path'   => (string) ($v['video_path'] ?? ''),
+            $incomingVideos = collect($data['videos'] ?? [])->map(fn ($v) => [
+                'source_type' => $v['source_type'] ?? 'upload',
+                'title' => (string) ($v['title'] ?? ''),
+                'video_path' => (string) ($v['video_path'] ?? ''),
                 'external_url' => (string) ($v['external_url'] ?? ''),
-                'is_primary'   => (bool) ($v['is_primary'] ?? false),
+                'is_primary' => (bool) ($v['is_primary'] ?? false),
             ])->values()->all();
 
             if ($currentVideos !== $incomingVideos) {
@@ -603,13 +605,13 @@ class VendorProductController
 
         if ($product->type === 'variable') {
             if (array_key_exists('attributes', $data)) {
-                $currentAttrs = $product->attributes()->with('values')->orderBy('sort_order')->get()->map(fn($a) => [
-                    'name'   => $a->name,
+                $currentAttrs = $product->attributes()->with('values')->orderBy('sort_order')->get()->map(fn ($a) => [
+                    'name' => $a->name,
                     'values' => $a->values->pluck('value')->values()->all(),
                 ])->values()->all();
 
-                $incomingAttrs = collect($data['attributes'] ?? [])->map(fn($a) => [
-                    'name'   => $a['name'] ?? '',
+                $incomingAttrs = collect($data['attributes'] ?? [])->map(fn ($a) => [
+                    'name' => $a['name'] ?? '',
                     'values' => collect($a['values'] ?? [])->pluck('value')->values()->all(),
                 ])->values()->all();
 
@@ -621,23 +623,24 @@ class VendorProductController
             if (array_key_exists('variants', $data)) {
                 $normalizeAttrs = function (array $attrs): array {
                     ksort($attrs);
+
                     return $attrs;
                 };
 
-                $currentVariants = $product->variants()->orderBy('sort_order')->get()->map(fn($v) => [
-                    'attributes'     => $normalizeAttrs($v->attributes ?? []),
-                    'price'          => (float) $v->price,
-                    'sale_price'     => is_null($v->sale_price) ? null : (float) $v->sale_price,
+                $currentVariants = $product->variants()->orderBy('sort_order')->get()->map(fn ($v) => [
+                    'attributes' => $normalizeAttrs($v->attributes ?? []),
+                    'price' => (float) $v->price,
+                    'sale_price' => is_null($v->sale_price) ? null : (float) $v->sale_price,
                     'stock_quantity' => (int) $v->stock_quantity,
-                    'sku'            => (string) ($v->sku ?? ''),
+                    'sku' => (string) ($v->sku ?? ''),
                 ])->values()->all();
 
-                $incomingVariants = collect($data['variants'] ?? [])->map(fn($v) => [
-                    'attributes'     => $normalizeAttrs($v['attributes'] ?? []),
-                    'price'          => (float) ($v['price'] ?? 0),
-                    'sale_price'     => (!isset($v['sale_price']) || $v['sale_price'] === '') ? null : (float) $v['sale_price'],
+                $incomingVariants = collect($data['variants'] ?? [])->map(fn ($v) => [
+                    'attributes' => $normalizeAttrs($v['attributes'] ?? []),
+                    'price' => (float) ($v['price'] ?? 0),
+                    'sale_price' => (! isset($v['sale_price']) || $v['sale_price'] === '') ? null : (float) $v['sale_price'],
                     'stock_quantity' => (int) ($v['stock_quantity'] ?? 0),
-                    'sku'            => (string) ($v['sku'] ?? ''),
+                    'sku' => (string) ($v['sku'] ?? ''),
                 ])->values()->all();
 
                 if ($currentVariants !== $incomingVariants) {
@@ -652,25 +655,25 @@ class VendorProductController
     private function pricingRules(Request $request): array
     {
         return [
-            'price'               => 'nullable|numeric|min:0',
-            'sale_price'          => $request->filled('price')
+            'price' => 'nullable|numeric|min:0',
+            'sale_price' => $request->filled('price')
                 ? 'nullable|numeric|min:0|lte:price'
                 : 'nullable|numeric|min:0',
-            'stock_quantity'      => 'nullable|integer|min:0',
+            'stock_quantity' => 'nullable|integer|min:0',
             'low_stock_threshold' => 'nullable|integer|min:0',
-            'manage_stock'        => 'nullable|boolean',
-            'is_active'           => 'nullable|boolean',
+            'manage_stock' => 'nullable|boolean',
+            'is_active' => 'nullable|boolean',
         ];
     }
 
     private function imageRules(): array
     {
         return [
-            'images'              => 'nullable|array',
-            'images.*.id'         => 'nullable|integer',
-            'images.*.path'       => 'nullable|string|max:500',
+            'images' => 'nullable|array',
+            'images.*.id' => 'nullable|integer',
+            'images.*.path' => 'nullable|string|max:500',
             'images.*.is_primary' => 'boolean',
-            'images.*.alt_text'   => 'nullable|string|max:255',
+            'images.*.alt_text' => 'nullable|string|max:255',
             'images.*.sort_order' => 'nullable|integer|min:0',
         ];
     }
@@ -678,30 +681,30 @@ class VendorProductController
     private function videoRules(): array
     {
         return [
-            'videos'                => 'nullable|array',
-            'videos.*.source_type'  => 'nullable|in:upload,youtube,vimeo,external',
-            'videos.*.title'        => 'nullable|string|max:255',
-            'videos.*.video_path'   => 'nullable|string|max:500',
+            'videos' => 'nullable|array',
+            'videos.*.source_type' => 'nullable|in:upload,youtube,vimeo,external',
+            'videos.*.title' => 'nullable|string|max:255',
+            'videos.*.video_path' => 'nullable|string|max:500',
             'videos.*.external_url' => 'nullable|url|max:1000',
-            'videos.*.poster_path'  => 'nullable|string|max:500',
-            'videos.*.mime_type'    => 'nullable|string|max:100',
-            'videos.*.file_size'    => 'nullable|integer|min:0',
-            'videos.*.is_primary'   => 'boolean',
-            'videos.*.sort_order'   => 'nullable|integer|min:0',
+            'videos.*.poster_path' => 'nullable|string|max:500',
+            'videos.*.mime_type' => 'nullable|string|max:100',
+            'videos.*.file_size' => 'nullable|integer|min:0',
+            'videos.*.is_primary' => 'boolean',
+            'videos.*.sort_order' => 'nullable|integer|min:0',
         ];
     }
 
     private function mapTaxonomyUuids(array $validated): array
     {
         if (array_key_exists('category_uuid', $validated)) {
-            $validated['category_id'] = !empty($validated['category_uuid'])
+            $validated['category_id'] = ! empty($validated['category_uuid'])
                 ? Category::findByUuidOrFail($validated['category_uuid'])->id
                 : null;
             unset($validated['category_uuid']);
         }
 
         if (array_key_exists('brand_uuid', $validated)) {
-            $validated['brand_id'] = !empty($validated['brand_uuid'])
+            $validated['brand_id'] = ! empty($validated['brand_uuid'])
                 ? Brand::findByUuidOrFail($validated['brand_uuid'])->id
                 : null;
             unset($validated['brand_uuid']);

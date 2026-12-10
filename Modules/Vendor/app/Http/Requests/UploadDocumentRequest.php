@@ -14,20 +14,20 @@ class UploadDocumentRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'type'            => 'required|string|in:trade_license,nid,bin,tin,passport',
-            'document'        => 'required|file|mimes:jpg,jpeg,png,pdf|max:10240',
+            'type' => 'required|string|in:trade_license,nid,bin,tin,passport',
+            'document' => 'required|file|mimes:jpg,jpeg,png,pdf|max:10240',
             'document_number' => 'nullable|string|max:100',
-            'expiry_date'     => 'nullable|date',
+            'expiry_date' => 'nullable|date',
         ];
     }
 
     public function messages(): array
     {
         return [
-            'type.required'     => 'Document type is required.',
-            'type.in'           => 'Invalid document type. Valid types: trade_license, nid, bin, tin, passport.',
+            'type.required' => 'Document type is required.',
+            'type.in' => 'Invalid document type. Valid types: trade_license, nid, bin, tin, passport.',
             'document.required' => 'Document file is required.',
-            'document.max'      => 'Document file must not exceed 10MB.',
+            'document.max' => 'Document file must not exceed 10MB.',
         ];
     }
 }

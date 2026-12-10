@@ -8,6 +8,7 @@ use Modules\Core\Traits\HasUuid;
 class VendorAddress extends Model
 {
     use HasUuid;
+
     protected $fillable = [
         'vendor_id',
         'label',
@@ -24,8 +25,8 @@ class VendorAddress extends Model
 
     protected $casts = [
         'is_default' => 'boolean',
-        'latitude'   => 'decimal:7',
-        'longitude'  => 'decimal:7',
+        'latitude' => 'decimal:7',
+        'longitude' => 'decimal:7',
     ];
 
     public function vendor()

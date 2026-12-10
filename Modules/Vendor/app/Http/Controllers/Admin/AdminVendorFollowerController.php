@@ -54,7 +54,7 @@ class AdminVendorFollowerController extends Controller
             });
         }
 
-        if (!empty($vendorUuid)) {
+        if (! empty($vendorUuid)) {
             $query->where('vendors.uuid', $vendorUuid);
         }
 
@@ -65,10 +65,10 @@ class AdminVendorFollowerController extends Controller
         }
 
         match ($sort) {
-            'oldest'        => $query->orderBy('vendor_followers.created_at'),
+            'oldest' => $query->orderBy('vendor_followers.created_at'),
             'customer_name' => $query->orderBy('users.name')->orderByDesc('vendor_followers.created_at'),
             'store_popular' => $query->orderByDesc('vendors.followers_count')->orderByDesc('vendor_followers.created_at'),
-            default         => $query->orderByDesc('vendor_followers.created_at'),
+            default => $query->orderByDesc('vendor_followers.created_at'),
         };
 
         $followers = $query->paginate($perPage);
@@ -80,10 +80,10 @@ class AdminVendorFollowerController extends Controller
             ->whereNull('vendors.deleted_at');
 
         $summary = [
-            'total_follows'    => (clone $baseActive)->count(),
+            'total_follows' => (clone $baseActive)->count(),
             'unique_followers' => (clone $baseActive)->distinct('vendor_followers.user_id')->count('vendor_followers.user_id'),
-            'unique_stores'    => (clone $baseActive)->distinct('vendor_followers.vendor_id')->count('vendor_followers.vendor_id'),
-            'new_this_week'    => (clone $baseActive)->where('vendor_followers.created_at', '>=', now()->subDays(7))->count(),
+            'unique_stores' => (clone $baseActive)->distinct('vendor_followers.vendor_id')->count('vendor_followers.vendor_id'),
+            'new_this_week' => (clone $baseActive)->where('vendor_followers.created_at', '>=', now()->subDays(7))->count(),
         ];
 
         $vendorOptions = Vendor::query()
@@ -96,24 +96,24 @@ class AdminVendorFollowerController extends Controller
             $vendor = $entry->vendor;
 
             return [
-                'uuid'                => $entry->uuid,
-                'followed_at'         => $entry->created_at?->toIso8601String(),
+                'uuid' => $entry->uuid,
+                'followed_at' => $entry->created_at?->toIso8601String(),
                 'notify_new_products' => (bool) $entry->notify_new_products,
-                'user'                => $user ? [
-                    'uuid'       => $user->uuid,
-                    'name'       => $user->name,
-                    'email'      => $user->email,
-                    'phone'      => $user->phone,
+                'user' => $user ? [
+                    'uuid' => $user->uuid,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'phone' => $user->phone,
                     'avatar_url' => $user->avatar_url,
-                    'status'     => $user->status,
+                    'status' => $user->status,
                 ] : null,
-                'vendor'              => $vendor ? [
-                    'uuid'            => $vendor->uuid,
-                    'shop_name'       => $vendor->shop_name,
-                    'slug'            => $vendor->slug,
-                    'email'           => $vendor->email,
-                    'logo_url'        => $vendor->logo_url,
-                    'status'          => $vendor->status,
+                'vendor' => $vendor ? [
+                    'uuid' => $vendor->uuid,
+                    'shop_name' => $vendor->shop_name,
+                    'slug' => $vendor->slug,
+                    'email' => $vendor->email,
+                    'logo_url' => $vendor->logo_url,
+                    'status' => $vendor->status,
                     'followers_count' => (int) ($vendor->followers_count ?? 0),
                 ] : null,
             ];
@@ -122,14 +122,14 @@ class AdminVendorFollowerController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Admin vendor followers fetched successfully.',
-            'data'    => $rows,
+            'data' => $rows,
             'summary' => $summary,
             'vendors' => $vendorOptions,
-            'meta'    => [
+            'meta' => [
                 'current_page' => $followers->currentPage(),
-                'last_page'    => $followers->lastPage(),
-                'per_page'     => $followers->perPage(),
-                'total'        => $followers->total(),
+                'last_page' => $followers->lastPage(),
+                'per_page' => $followers->perPage(),
+                'total' => $followers->total(),
             ],
         ]);
     }
@@ -142,15 +142,15 @@ class AdminVendorFollowerController extends Controller
     {
         $follow = VendorFollower::with(['user', 'vendor'])->where('uuid', $uuid)->first();
 
-        if (!$follow || !$follow->user) {
+        if (! $follow || ! $follow->user) {
             return $this->errorResponse('Follower entry or customer not found.', null, 404);
         }
 
         $validated = $request->validate([
-            'channel'    => 'required|in:in_app,email,both',
-            'title'      => 'required|string|max:160',
-            'message'    => 'required|string|max:2000',
-            'type'       => 'nullable|string|in:promotion,vendor,system',
+            'channel' => 'required|in:in_app,email,both',
+            'title' => 'required|string|max:160',
+            'message' => 'required|string|max:2000',
+            'type' => 'nullable|string|in:promotion,vendor,system',
             'action_url' => 'nullable|string|max:255',
         ]);
 
@@ -159,12 +159,12 @@ class AdminVendorFollowerController extends Controller
         $log = $this->notificationDispatchService->sendToCustomer(
             recipient: $follow->user,
             payload: [
-                'channel'    => $validated['channel'],
-                'title'      => $validated['title'],
-                'message'    => $validated['message'],
-                'type'       => $validated['type'] ?? 'promotion',
+                'channel' => $validated['channel'],
+                'title' => $validated['title'],
+                'message' => $validated['message'],
+                'type' => $validated['type'] ?? 'promotion',
                 'action_url' => $validated['action_url'] ?? ($vendor ? "/vendors/{$vendor->slug}" : '/vendors'),
-                'meta'       => [
+                'meta' => [
                     'follow_uuid' => $follow->uuid,
                     'vendor_uuid' => $vendor?->uuid,
                     'vendor_name' => $vendor?->shop_name,
@@ -176,12 +176,12 @@ class AdminVendorFollowerController extends Controller
         );
 
         return $this->successResponse([
-            'uuid'        => $log->uuid,
-            'channel'     => $log->channel,
-            'status'      => $log->status,
+            'uuid' => $log->uuid,
+            'channel' => $log->channel,
+            'status' => $log->status,
             'in_app_sent' => $log->in_app_sent,
-            'email_sent'  => $log->email_sent,
-            'sent_at'     => $log->sent_at?->toISOString(),
+            'email_sent' => $log->email_sent,
+            'sent_at' => $log->sent_at?->toISOString(),
         ], 'Notification sent to store follower.', 201);
     }
 
@@ -193,7 +193,7 @@ class AdminVendorFollowerController extends Controller
     {
         $follow = VendorFollower::where('uuid', $uuid)->first();
 
-        if (!$follow) {
+        if (! $follow) {
             return $this->errorResponse('Follower record not found.', null, 404);
         }
 

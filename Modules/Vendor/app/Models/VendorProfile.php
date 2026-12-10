@@ -8,6 +8,7 @@ use Modules\Core\Traits\HasUuid;
 class VendorProfile extends Model
 {
     use HasUuid;
+
     protected $fillable = [
         'vendor_id',
         'business_type',
@@ -25,7 +26,7 @@ class VendorProfile extends Model
 
     protected $casts = [
         'is_featured' => 'boolean',
-        'sort_order'  => 'integer',
+        'sort_order' => 'integer',
     ];
 
     public function vendor()

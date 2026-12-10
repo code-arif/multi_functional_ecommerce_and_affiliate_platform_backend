@@ -40,23 +40,23 @@ class VendorAddressController
 
         $address = DB::transaction(function () use ($vendor, $validated) {
             $hasExisting = $vendor->addresses()->exists();
-            $makeDefault = !$hasExisting || !empty($validated['is_default']);
+            $makeDefault = ! $hasExisting || ! empty($validated['is_default']);
 
             if ($makeDefault) {
                 $vendor->addresses()->update(['is_default' => false]);
             }
 
             return $vendor->addresses()->create([
-                'label'          => $validated['label'] ?? 'Main Address',
+                'label' => $validated['label'] ?? 'Main Address',
                 'address_line_1' => $validated['address_line_1'],
                 'address_line_2' => $validated['address_line_2'] ?? null,
-                'city'           => $validated['city'],
-                'state'          => $validated['state'] ?? null,
-                'postal_code'    => $validated['postal_code'] ?? null,
-                'country'        => $validated['country'] ?? 'Bangladesh',
-                'latitude'       => $validated['latitude'] ?? null,
-                'longitude'      => $validated['longitude'] ?? null,
-                'is_default'     => $makeDefault,
+                'city' => $validated['city'],
+                'state' => $validated['state'] ?? null,
+                'postal_code' => $validated['postal_code'] ?? null,
+                'country' => $validated['country'] ?? 'Bangladesh',
+                'latitude' => $validated['latitude'] ?? null,
+                'longitude' => $validated['longitude'] ?? null,
+                'is_default' => $makeDefault,
             ]);
         });
 
@@ -90,16 +90,16 @@ class VendorAddressController
             }
 
             $address->update([
-                'label'          => $validated['label'] ?? $address->label,
+                'label' => $validated['label'] ?? $address->label,
                 'address_line_1' => $validated['address_line_1'],
                 'address_line_2' => $validated['address_line_2'] ?? null,
-                'city'           => $validated['city'],
-                'state'          => $validated['state'] ?? null,
-                'postal_code'    => $validated['postal_code'] ?? null,
-                'country'        => $validated['country'] ?? 'Bangladesh',
-                'latitude'       => $validated['latitude'] ?? null,
-                'longitude'      => $validated['longitude'] ?? null,
-                'is_default'     => (bool) $makeDefault,
+                'city' => $validated['city'],
+                'state' => $validated['state'] ?? null,
+                'postal_code' => $validated['postal_code'] ?? null,
+                'country' => $validated['country'] ?? 'Bangladesh',
+                'latitude' => $validated['latitude'] ?? null,
+                'longitude' => $validated['longitude'] ?? null,
+                'is_default' => (bool) $makeDefault,
             ]);
 
             return $address->fresh();
@@ -164,16 +164,16 @@ class VendorAddressController
     private function validateAddress(Request $request): array
     {
         return $request->validate([
-            'label'          => 'nullable|string|max:50',
+            'label' => 'nullable|string|max:50',
             'address_line_1' => 'required|string|max:255',
             'address_line_2' => 'nullable|string|max:255',
-            'city'           => 'required|string|max:100',
-            'state'          => 'nullable|string|max:100',
-            'postal_code'    => 'nullable|string|max:20',
-            'country'        => 'nullable|string|max:100',
-            'latitude'       => 'nullable|numeric|between:-90,90',
-            'longitude'      => 'nullable|numeric|between:-180,180',
-            'is_default'     => 'nullable|boolean',
+            'city' => 'required|string|max:100',
+            'state' => 'nullable|string|max:100',
+            'postal_code' => 'nullable|string|max:20',
+            'country' => 'nullable|string|max:100',
+            'latitude' => 'nullable|numeric|between:-90,90',
+            'longitude' => 'nullable|numeric|between:-180,180',
+            'is_default' => 'nullable|boolean',
         ]);
     }
 }

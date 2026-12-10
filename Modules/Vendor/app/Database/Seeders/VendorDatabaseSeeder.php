@@ -21,7 +21,7 @@ class VendorDatabaseSeeder extends Seeder
     {
         Role::firstOrCreate(['name' => 'vendor', 'guard_name' => 'web']);
 
-        $adminId = User::whereHas('roles', fn($q) => $q->whereIn('name', ['super-admin', 'admin']))->value('id');
+        $adminId = User::whereHas('roles', fn ($q) => $q->whereIn('name', ['super-admin', 'admin']))->value('id');
 
         $shops = [
             ['shop_name' => 'TechGalaxy Direct',     'owner' => 'Tariqul Islam',   'city' => 'Dhaka',      'commission' => 8.50,  'featured' => true,  'description' => 'Authorized flagship partner for laptops, smartphones, aerial drones, and workstation hardware.'],
@@ -44,45 +44,45 @@ class VendorDatabaseSeeder extends Seeder
             $user = User::updateOrCreate(
                 ['email' => $email],
                 [
-                    'name'              => $shop['owner'],
-                    'phone'             => sprintf('01711%06d', $num),
-                    'password'          => Hash::make('password'),
+                    'name' => $shop['owner'],
+                    'phone' => sprintf('01711%06d', $num),
+                    'password' => Hash::make('password'),
                     'email_verified_at' => now(),
-                    'status'            => 'active',
+                    'status' => 'active',
                 ]
             );
 
-            if (!$user->hasRole('vendor')) {
+            if (! $user->hasRole('vendor')) {
                 $user->assignRole('vendor');
             }
 
             $vendor = Vendor::updateOrCreate(
                 ['slug' => $slug],
                 [
-                    'user_id'         => $user->id,
-                    'shop_name'       => $shop['shop_name'],
-                    'email'           => "contact+{$slug}@zenvex.test",
-                    'phone'           => sprintf('01819%06d', $num),
-                    'description'     => $shop['description'],
-                    'status'          => 'active',
+                    'user_id' => $user->id,
+                    'shop_name' => $shop['shop_name'],
+                    'email' => "contact+{$slug}@zenvex.test",
+                    'phone' => sprintf('01819%06d', $num),
+                    'description' => $shop['description'],
+                    'status' => 'active',
                     'commission_rate' => $shop['commission'],
                     'commission_type' => 'percentage',
-                    'approved_at'     => now()->subDays(30 - $num),
-                    'approved_by'     => $adminId,
+                    'approved_at' => now()->subDays(30 - $num),
+                    'approved_by' => $adminId,
                 ]
             );
 
             VendorProfile::updateOrCreate(
                 ['vendor_id' => $vendor->id],
                 [
-                    'business_type'                => 'Private Limited Company',
+                    'business_type' => 'Private Limited Company',
                     'business_registration_number' => sprintf('TRD-BD-%04d-%03d', 2026, $num),
-                    'tax_id'                       => sprintf('TIN-%09d', 900000000 + $num),
-                    'website'                      => "https://{$slug}.zenvex.test",
-                    'return_policy'                => '7-day easy replacement & return guarantee',
-                    'shipping_policy'              => 'Same-day dispatch on orders before 3 PM',
-                    'is_featured'                  => $shop['featured'],
-                    'sort_order'                   => $num,
+                    'tax_id' => sprintf('TIN-%09d', 900000000 + $num),
+                    'website' => "https://{$slug}.zenvex.test",
+                    'return_policy' => '7-day easy replacement & return guarantee',
+                    'shipping_policy' => 'Same-day dispatch on orders before 3 PM',
+                    'is_featured' => $shop['featured'],
+                    'sort_order' => $num,
                 ]
             );
 
@@ -90,12 +90,12 @@ class VendorDatabaseSeeder extends Seeder
                 VendorDocument::updateOrCreate(
                     ['vendor_id' => $vendor->id, 'type' => $docType],
                     [
-                        'document_path'   => "vendor-documents/{$slug}-{$docType}.pdf",
-                        'document_number' => strtoupper($docType) . '-' . str_pad((string) $num, 5, '0', STR_PAD_LEFT),
-                        'expiry_date'     => now()->addYears(3)->toDateString(),
-                        'status'          => 'verified',
-                        'verified_at'     => now()->subDays(25 - $num),
-                        'verified_by'     => $adminId,
+                        'document_path' => "vendor-documents/{$slug}-{$docType}.pdf",
+                        'document_number' => strtoupper($docType).'-'.str_pad((string) $num, 5, '0', STR_PAD_LEFT),
+                        'expiry_date' => now()->addYears(3)->toDateString(),
+                        'status' => 'verified',
+                        'verified_at' => now()->subDays(25 - $num),
+                        'verified_by' => $adminId,
                     ]
                 );
             }
@@ -104,11 +104,11 @@ class VendorDatabaseSeeder extends Seeder
                 ['vendor_id' => $vendor->id, 'label' => 'Primary Warehouse'],
                 [
                     'address_line_1' => "Plot {$num}4, Sector {$num}, Commercial Hub",
-                    'city'           => $shop['city'],
-                    'state'          => $shop['city'],
-                    'postal_code'    => (string) (1200 + $num),
-                    'country'        => 'Bangladesh',
-                    'is_default'     => true,
+                    'city' => $shop['city'],
+                    'state' => $shop['city'],
+                    'postal_code' => (string) (1200 + $num),
+                    'country' => 'Bangladesh',
+                    'is_default' => true,
                 ]
             );
         }

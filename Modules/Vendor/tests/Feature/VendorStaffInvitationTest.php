@@ -11,6 +11,8 @@ use Modules\Vendor\Models\Vendor;
 use Modules\Vendor\Models\VendorStaff;
 use Modules\Vendor\Models\VendorStaffInvitation;
 use Modules\Vendor\Notifications\VendorStaffInvitationNotification;
+use Modules\Vendor\Services\VendorPermissionCatalog;
+use Modules\Vendor\Services\VendorService;
 use Tests\TestCase;
 
 /**
@@ -34,19 +36,19 @@ class VendorStaffInvitationTest extends TestCase
     private function shop(string $name = 'Shop'): array
     {
         $owner = User::create([
-            'name'     => $name . ' Owner',
-            'email'    => strtolower($name) . '-' . uniqid() . '@example.com',
-            'phone'    => '+88017' . mt_rand(10000000, 99999999),
+            'name' => $name.' Owner',
+            'email' => strtolower($name).'-'.uniqid().'@example.com',
+            'phone' => '+88017'.mt_rand(10000000, 99999999),
             'password' => Hash::make('password'),
-            'status'   => 'active',
+            'status' => 'active',
         ]);
         $owner->assignRole('vendor');
 
         $vendor = Vendor::create([
-            'user_id'         => $owner->id,
-            'shop_name'       => $name . ' Ltd',
-            'slug'            => strtolower($name) . '-' . uniqid(),
-            'status'          => 'active',
+            'user_id' => $owner->id,
+            'shop_name' => $name.' Ltd',
+            'slug' => strtolower($name).'-'.uniqid(),
+            'status' => 'active',
             'commission_rate' => 10,
         ]);
 
@@ -56,20 +58,20 @@ class VendorStaffInvitationTest extends TestCase
     private function staff(Vendor $vendor, array $permissions = ['orders.view']): User
     {
         $user = User::create([
-            'name'     => 'Staffer ' . uniqid(),
-            'email'    => 'staff-' . uniqid() . '@example.com',
-            'phone'    => '+88017' . mt_rand(10000000, 99999999),
+            'name' => 'Staffer '.uniqid(),
+            'email' => 'staff-'.uniqid().'@example.com',
+            'phone' => '+88017'.mt_rand(10000000, 99999999),
             'password' => Hash::make('secret-pass'),
-            'status'   => 'active',
+            'status' => 'active',
         ]);
         $user->assignRole('vendor');
 
         VendorStaff::create([
-            'vendor_id'   => $vendor->id,
-            'user_id'     => $user->id,
-            'role'        => 'staff',
+            'vendor_id' => $vendor->id,
+            'user_id' => $user->id,
+            'role' => 'staff',
             'permissions' => $permissions,
-            'is_active'   => true,
+            'is_active' => true,
         ]);
 
         return $user;
@@ -99,12 +101,12 @@ class VendorStaffInvitationTest extends TestCase
         Notification::fake();
 
         [$owner, $vendor] = $this->shop('Invite');
-        $email = 'newbie-' . uniqid() . '@example.com';
+        $email = 'newbie-'.uniqid().'@example.com';
 
         $response = $this->actingAs($owner, 'sanctum')
             ->postJson('/api/v1/vendor/staff/invitations', [
                 'email' => $email,
-                'role'  => 'order_processor',
+                'role' => 'order_processor',
             ])
             ->assertStatus(201)
             ->assertJsonPath('data.email', $email)
@@ -125,7 +127,7 @@ class VendorStaffInvitationTest extends TestCase
         $token = null;
         Notification::assertSentOnDemand(
             VendorStaffInvitationNotification::class,
-            function (VendorStaffInvitationNotification $notification) use (&$token, $email, $invitation) {
+            function (VendorStaffInvitationNotification $notification) use (&$token, $invitation) {
                 $token = $notification->token;
 
                 $this->assertNotSame($invitation->token_hash, $token, 'the stored value is a hash, not the token');
@@ -143,12 +145,12 @@ class VendorStaffInvitationTest extends TestCase
         Notification::fake();
 
         [$owner, $vendor] = $this->shop('Accept');
-        $email = 'invitee-' . uniqid() . '@example.com';
+        $email = 'invitee-'.uniqid().'@example.com';
 
         $this->actingAs($owner, 'sanctum')
             ->postJson('/api/v1/vendor/staff/invitations', [
-                'email'       => $email,
-                'role'        => 'staff',
+                'email' => $email,
+                'role' => 'staff',
                 'permissions' => ['orders.view'],
             ])
             ->assertStatus(201);
@@ -156,8 +158,8 @@ class VendorStaffInvitationTest extends TestCase
         $token = $this->invitedToken();
 
         $this->postJson('/api/v1/vendor/staff/invitations/accept', [
-            'token'    => $token,
-            'name'     => 'Fresh Hire',
+            'token' => $token,
+            'name' => 'Fresh Hire',
             'password' => 'their-own-pass',
         ])
             ->assertOk()
@@ -169,7 +171,7 @@ class VendorStaffInvitationTest extends TestCase
 
         // The invited login works like any other staff login.
         $this->postJson('/api/v1/auth/vendor/login', [
-            'email'    => $email,
+            'email' => $email,
             'password' => 'their-own-pass',
         ])->assertOk();
 
@@ -190,7 +192,7 @@ class VendorStaffInvitationTest extends TestCase
         Notification::fake();
 
         [$owner, $vendor] = $this->shop('Once');
-        $email = 'once-' . uniqid() . '@example.com';
+        $email = 'once-'.uniqid().'@example.com';
 
         $this->actingAs($owner, 'sanctum')
             ->postJson('/api/v1/vendor/staff/invitations', ['email' => $email])
@@ -199,14 +201,14 @@ class VendorStaffInvitationTest extends TestCase
         $token = $this->invitedToken();
 
         $this->postJson('/api/v1/vendor/staff/invitations/accept', [
-            'token'    => $token,
-            'name'     => 'First Use',
+            'token' => $token,
+            'name' => 'First Use',
             'password' => 'first-use-pass',
         ])->assertOk();
 
         $this->postJson('/api/v1/vendor/staff/invitations/accept', [
-            'token'    => $token,
-            'name'     => 'Second Use',
+            'token' => $token,
+            'name' => 'Second Use',
             'password' => 'second-use-pass',
         ])
             ->assertStatus(422)
@@ -220,7 +222,7 @@ class VendorStaffInvitationTest extends TestCase
         Notification::fake();
 
         [$owner, $vendor] = $this->shop('Expired');
-        $email = 'late-' . uniqid() . '@example.com';
+        $email = 'late-'.uniqid().'@example.com';
 
         $this->actingAs($owner, 'sanctum')
             ->postJson('/api/v1/vendor/staff/invitations', ['email' => $email])
@@ -233,8 +235,8 @@ class VendorStaffInvitationTest extends TestCase
         ]);
 
         $this->postJson('/api/v1/vendor/staff/invitations/accept', [
-            'token'    => $token,
-            'name'     => 'Too Late',
+            'token' => $token,
+            'name' => 'Too Late',
             'password' => 'too-late-pass',
         ])
             ->assertStatus(422)
@@ -247,8 +249,8 @@ class VendorStaffInvitationTest extends TestCase
     public function test_an_unknown_token_is_refused(): void
     {
         $this->postJson('/api/v1/vendor/staff/invitations/accept', [
-            'token'    => str_repeat('a', 48),
-            'name'     => 'Nobody',
+            'token' => str_repeat('a', 48),
+            'name' => 'Nobody',
             'password' => 'nobody-pass',
         ])
             ->assertStatus(422)
@@ -263,14 +265,14 @@ class VendorStaffInvitationTest extends TestCase
         $staff = $this->staff($vendor, ['orders.view', 'products.view']);
 
         $this->actingAs($staff, 'sanctum')
-            ->postJson('/api/v1/vendor/staff/invitations', ['email' => 'x-' . uniqid() . '@example.com'])
+            ->postJson('/api/v1/vendor/staff/invitations', ['email' => 'x-'.uniqid().'@example.com'])
             ->assertStatus(403);
 
         $this->actingAs($staff, 'sanctum')
             ->getJson('/api/v1/vendor/staff/invitations')
             ->assertStatus(403);
 
-        $email = 'pending-' . uniqid() . '@example.com';
+        $email = 'pending-'.uniqid().'@example.com';
 
         $this->actingAs($owner, 'sanctum')
             ->postJson('/api/v1/vendor/staff/invitations', ['email' => $email])
@@ -290,7 +292,7 @@ class VendorStaffInvitationTest extends TestCase
 
         $this->actingAs($owner, 'sanctum')
             ->postJson('/api/v1/vendor/staff/invitations', [
-                'email'       => 'typo-' . uniqid() . '@example.com',
+                'email' => 'typo-'.uniqid().'@example.com',
                 'permissions' => ['orders.veiw'],
             ])
             ->assertStatus(422)
@@ -322,14 +324,14 @@ class VendorStaffInvitationTest extends TestCase
         Notification::fake();
 
         [$owner, $vendor] = $this->shop('Existing');
-        $email = 'existing-' . uniqid() . '@example.com';
+        $email = 'existing-'.uniqid().'@example.com';
 
         $existing = User::create([
-            'name'     => 'Already Here',
-            'email'    => $email,
-            'phone'    => '+88017' . mt_rand(10000000, 99999999),
+            'name' => 'Already Here',
+            'email' => $email,
+            'phone' => '+88017'.mt_rand(10000000, 99999999),
             'password' => Hash::make('original-pass'),
-            'status'   => 'active',
+            'status' => 'active',
         ]);
 
         $this->actingAs($owner, 'sanctum')
@@ -346,7 +348,7 @@ class VendorStaffInvitationTest extends TestCase
         $this->assertTrue(Hash::check('original-pass', $existing->fresh()->password));
 
         $this->postJson('/api/v1/auth/vendor/login', [
-            'email'    => $email,
+            'email' => $email,
             'password' => 'original-pass',
         ])->assertOk();
 
@@ -354,12 +356,13 @@ class VendorStaffInvitationTest extends TestCase
             VendorStaff::where('vendor_id', $vendor->id)->where('user_id', $existing->id)->exists()
         );
     }
+
     public function test_revoking_a_pending_invitation_kills_the_emailed_link(): void
     {
         Notification::fake();
 
         [$owner, $vendor] = $this->shop('Revoke');
-        $email = 'revoked-' . uniqid() . '@example.com';
+        $email = 'revoked-'.uniqid().'@example.com';
 
         $this->actingAs($owner, 'sanctum')
             ->postJson('/api/v1/vendor/staff/invitations', ['email' => $email])
@@ -377,8 +380,8 @@ class VendorStaffInvitationTest extends TestCase
 
         // The exact link that was emailed no longer resolves to anything.
         $this->postJson('/api/v1/vendor/staff/invitations/accept', [
-            'token'    => $token,
-            'name'     => 'Revoked Link',
+            'token' => $token,
+            'name' => 'Revoked Link',
             'password' => 'revoked-link-pass',
         ])
             ->assertStatus(422)
@@ -404,7 +407,7 @@ class VendorStaffInvitationTest extends TestCase
 
         [$owner, $vendor] = $this->shop('Mine');
         [$otherOwner] = $this->shop('Theirs');
-        $email = 'cross-shop-' . uniqid() . '@example.com';
+        $email = 'cross-shop-'.uniqid().'@example.com';
 
         $this->actingAs($owner, 'sanctum')
             ->postJson('/api/v1/vendor/staff/invitations', ['email' => $email])
@@ -421,8 +424,8 @@ class VendorStaffInvitationTest extends TestCase
 
         // And the surviving link still works, because nobody revoked it.
         $this->postJson('/api/v1/vendor/staff/invitations/accept', [
-            'token'    => $token,
-            'name'     => 'Still Valid',
+            'token' => $token,
+            'name' => 'Still Valid',
             'password' => 'still-valid-pass',
         ])
             ->assertOk()
@@ -436,7 +439,7 @@ class VendorStaffInvitationTest extends TestCase
         Notification::fake();
 
         [$owner, $vendor] = $this->shop('Accepted');
-        $email = 'accepted-' . uniqid() . '@example.com';
+        $email = 'accepted-'.uniqid().'@example.com';
 
         $this->actingAs($owner, 'sanctum')
             ->postJson('/api/v1/vendor/staff/invitations', ['email' => $email])
@@ -445,8 +448,8 @@ class VendorStaffInvitationTest extends TestCase
         $token = $this->invitedToken();
 
         $this->postJson('/api/v1/vendor/staff/invitations/accept', [
-            'token'    => $token,
-            'name'     => 'Hired Already',
+            'token' => $token,
+            'name' => 'Hired Already',
             'password' => 'hired-already-pass',
         ])->assertOk();
 
@@ -462,8 +465,8 @@ class VendorStaffInvitationTest extends TestCase
 
     public function test_every_role_default_is_a_grant_the_routes_actually_gate_on(): void
     {
-        $catalog = app(\Modules\Vendor\Services\VendorPermissionCatalog::class)->staff();
-        $vendors = app(\Modules\Vendor\Services\VendorService::class);
+        $catalog = app(VendorPermissionCatalog::class)->staff();
+        $vendors = app(VendorService::class);
 
         // `vendor.permission` compares strings exactly, so a wildcard default such as
         // `orders.*` would leave the invited staff member with no access at all.

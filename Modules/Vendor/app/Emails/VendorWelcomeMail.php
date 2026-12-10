@@ -15,6 +15,7 @@ class VendorWelcomeMail extends Mailable implements ShouldQueue
     use Queueable, SerializesModels;
 
     public int $tries = 3;
+
     public int $backoff = 3;
 
     public function __construct(
@@ -25,7 +26,7 @@ class VendorWelcomeMail extends Mailable implements ShouldQueue
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Vendor Application Received - ' . $this->vendor->shop_name,
+            subject: 'Vendor Application Received - '.$this->vendor->shop_name,
         );
     }
 
@@ -34,7 +35,7 @@ class VendorWelcomeMail extends Mailable implements ShouldQueue
         return new Content(
             view: 'emails.vendor.welcome',
             with: [
-                'vendor'   => $this->vendor->loadMissing(['user', 'profile', 'addresses']),
+                'vendor' => $this->vendor->loadMissing(['user', 'profile', 'addresses']),
                 'password' => $this->password,
             ]
         );

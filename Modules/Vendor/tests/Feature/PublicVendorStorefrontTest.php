@@ -19,49 +19,49 @@ class PublicVendorStorefrontTest extends TestCase
     {
         $user = User::factory()->create(['status' => 'active']);
         $vendor = Vendor::factory()->create([
-            'user_id'         => $user->id,
-            'shop_name'       => 'TechGalaxy Direct',
-            'slug'            => 'techgalaxy-direct',
-            'status'          => 'active',
-            'wallet_balance'  => 9500.50,
+            'user_id' => $user->id,
+            'shop_name' => 'TechGalaxy Direct',
+            'slug' => 'techgalaxy-direct',
+            'status' => 'active',
+            'wallet_balance' => 9500.50,
             'commission_rate' => 12.50,
-            'approved_at'     => now(),
+            'approved_at' => now(),
         ]);
 
         VendorProfile::create([
-            'vendor_id'                    => $vendor->id,
+            'vendor_id' => $vendor->id,
             'business_registration_number' => 'SECRET-REG-999',
-            'tax_id'                       => 'SECRET-TIN-999',
-            'return_policy'                => '7-day easy replacement',
-            'shipping_policy'              => 'Ships within 24 hours',
-            'is_featured'                  => true,
+            'tax_id' => 'SECRET-TIN-999',
+            'return_policy' => '7-day easy replacement',
+            'shipping_policy' => 'Ships within 24 hours',
+            'is_featured' => true,
         ]);
 
         VendorAddress::create([
-            'vendor_id'      => $vendor->id,
-            'label'          => 'Warehouse',
+            'vendor_id' => $vendor->id,
+            'label' => 'Warehouse',
             'address_line_1' => 'Secret Street 42',
-            'city'           => 'Dhaka',
-            'country'        => 'Bangladesh',
-            'is_default'     => true,
+            'city' => 'Dhaka',
+            'country' => 'Bangladesh',
+            'is_default' => true,
         ]);
 
         $category = Category::factory()->create(['name' => 'Audio', 'slug' => 'audio']);
 
         Product::factory()->create([
-            'vendor_id'   => $vendor->id,
+            'vendor_id' => $vendor->id,
             'category_id' => $category->id,
-            'name'        => 'Studio Wireless Headphones',
-            'status'      => 'active',
-            'price'       => 199.00,
+            'name' => 'Studio Wireless Headphones',
+            'status' => 'active',
+            'price' => 199.00,
         ]);
 
         Product::factory()->create([
-            'vendor_id'   => $vendor->id,
+            'vendor_id' => $vendor->id,
             'category_id' => $category->id,
-            'name'        => 'Hidden Draft Item',
-            'status'      => 'draft',
-            'price'       => 99.00,
+            'name' => 'Hidden Draft Item',
+            'status' => 'draft',
+            'price' => 99.00,
         ]);
 
         $response = $this->getJson('/api/v1/vendors/techgalaxy-direct')
@@ -86,7 +86,7 @@ class PublicVendorStorefrontTest extends TestCase
     {
         Vendor::factory()->pending()->create([
             'shop_name' => 'Unapproved Shop',
-            'slug'      => 'unapproved-shop',
+            'slug' => 'unapproved-shop',
         ]);
 
         $this->getJson('/api/v1/vendors/unapproved-shop')->assertStatus(404);

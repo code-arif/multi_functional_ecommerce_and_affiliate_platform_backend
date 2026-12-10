@@ -15,6 +15,7 @@ class VendorDocumentRejectedMail extends Mailable implements ShouldQueue
     use Queueable, SerializesModels;
 
     public int $tries = 3;
+
     public int $backoff = 3;
 
     public function __construct(
@@ -27,7 +28,7 @@ class VendorDocumentRejectedMail extends Mailable implements ShouldQueue
         $docLabel = strtoupper(str_replace('_', ' ', $this->document->type));
 
         return new Envelope(
-            subject: "Action Required: KYC Document Rejected ({$docLabel}) - " . ($this->document->vendor?->shop_name ?? 'Seller Account'),
+            subject: "Action Required: KYC Document Rejected ({$docLabel}) - ".($this->document->vendor?->shop_name ?? 'Seller Account'),
         );
     }
 
@@ -39,8 +40,8 @@ class VendorDocumentRejectedMail extends Mailable implements ShouldQueue
             view: 'emails.vendor.document-rejected',
             with: [
                 'document' => $document,
-                'vendor'   => $document->vendor,
-                'reason'   => $this->reason,
+                'vendor' => $document->vendor,
+                'reason' => $this->reason,
             ]
         );
     }

@@ -24,7 +24,7 @@ class VendorStaffInvitation extends Model
 
     protected $casts = [
         'permissions' => 'array',
-        'expires_at'  => 'datetime',
+        'expires_at' => 'datetime',
         'accepted_at' => 'datetime',
     ];
 
