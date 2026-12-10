@@ -49,14 +49,14 @@ class StockTransferController
         }
 
         $validated = $request->validate([
-            'from_warehouse_uuid'     => 'required|exists:warehouses,uuid',
-            'to_warehouse_uuid'       => 'required|exists:warehouses,uuid|different:from_warehouse_uuid',
-            'notes'                   => 'nullable|string|max:500',
-            'dispatch_immediately'    => 'boolean',
-            'items'                   => 'required|array|min:1',
-            'items.*.product_uuid'    => 'required|exists:products,uuid',
-            'items.*.variant_uuid'    => 'nullable|exists:product_variants,uuid',
-            'items.*.quantity'        => 'required|integer|min:1',
+            'from_warehouse_uuid' => 'required|exists:warehouses,uuid',
+            'to_warehouse_uuid' => 'required|exists:warehouses,uuid|different:from_warehouse_uuid',
+            'notes' => 'nullable|string|max:500',
+            'dispatch_immediately' => 'boolean',
+            'items' => 'required|array|min:1',
+            'items.*.product_uuid' => 'required|exists:products,uuid',
+            'items.*.variant_uuid' => 'nullable|exists:product_variants,uuid',
+            'items.*.quantity' => 'required|integer|min:1',
         ]);
 
         $fromWarehouse = Warehouse::where('uuid', $validated['from_warehouse_uuid'])->where('vendor_id', $vendor->id)->firstOrFail();
@@ -73,7 +73,7 @@ class StockTransferController
             $resolvedItems[] = [
                 'product_id' => $product->id,
                 'variant_id' => $variantId,
-                'quantity'   => (int) $entry['quantity'],
+                'quantity' => (int) $entry['quantity'],
             ];
         }
 

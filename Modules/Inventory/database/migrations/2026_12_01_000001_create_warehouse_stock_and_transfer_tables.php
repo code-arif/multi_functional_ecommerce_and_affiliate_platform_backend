@@ -14,7 +14,7 @@ return new class extends Migration
             if (DB::getDriverName() !== 'sqlite') {
                 try {
                     DB::statement('ALTER TABLE warehouses MODIFY vendor_id BIGINT UNSIGNED NULL');
-                } catch (\Throwable) {
+                } catch (Throwable) {
                     // Ignore if already nullable
                 }
             }
@@ -96,7 +96,7 @@ return new class extends Migration
         if (Schema::hasTable('inventory_logs') && DB::getDriverName() !== 'sqlite') {
             try {
                 DB::statement("ALTER TABLE inventory_logs MODIFY type VARCHAR(40) NOT NULL DEFAULT 'adjustment'");
-            } catch (\Throwable) {
+            } catch (Throwable) {
                 // Ignore if already widened
             }
         }

@@ -38,15 +38,15 @@ class WarehouseAllocationService
         $suffix = $vendorId !== null ? (string) $vendorId : 'hub';
 
         return Warehouse::create([
-            'vendor_id'        => $vendorId,
-            'name'             => $vendorId !== null ? 'Main Warehouse' : 'Central Platform Hub',
-            'slug'             => 'main-warehouse-' . $suffix . '-' . Str::lower(Str::random(4)),
-            'code'             => 'WH-' . strtoupper($suffix) . '-01',
+            'vendor_id' => $vendorId,
+            'name' => $vendorId !== null ? 'Main Warehouse' : 'Central Platform Hub',
+            'slug' => 'main-warehouse-'.$suffix.'-'.Str::lower(Str::random(4)),
+            'code' => 'WH-'.strtoupper($suffix).'-01',
             'fulfillment_type' => $vendorId !== null ? Warehouse::TYPE_VENDOR : Warehouse::TYPE_PLATFORM_HUB,
-            'priority'         => 1,
-            'country'          => 'Bangladesh',
-            'is_active'        => true,
-            'is_default'       => true,
+            'priority' => 1,
+            'country' => 'Bangladesh',
+            'is_active' => true,
+            'is_default' => true,
         ]);
     }
 
@@ -73,13 +73,13 @@ class WarehouseAllocationService
         if (! $hasAnyRows) {
             $catalogStock = (int) ($variant ? $variant->stock_quantity : $product->stock_quantity);
             WarehouseStock::create([
-                'warehouse_id'        => $defaultWarehouse->id,
-                'vendor_id'           => $vendorId,
-                'product_id'          => $product->id,
-                'variant_id'          => $variant?->id,
-                'variant_key'         => $variantKey,
-                'on_hand_quantity'    => max(0, $catalogStock),
-                'reserved_quantity'   => 0,
+                'warehouse_id' => $defaultWarehouse->id,
+                'vendor_id' => $vendorId,
+                'product_id' => $product->id,
+                'variant_id' => $variant?->id,
+                'variant_key' => $variantKey,
+                'on_hand_quantity' => max(0, $catalogStock),
+                'reserved_quantity' => 0,
                 'low_stock_threshold' => (int) ($product->low_stock_threshold ?? 5),
             ]);
         }

@@ -20,7 +20,7 @@ class StockTransferItem extends Model
     ];
 
     protected $casts = [
-        'quantity'          => 'integer',
+        'quantity' => 'integer',
         'received_quantity' => 'integer',
     ];
 

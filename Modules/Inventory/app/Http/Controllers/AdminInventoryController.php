@@ -9,6 +9,7 @@ use Modules\Core\Traits\ApiResponse;
 use Modules\Inventory\Http\Requests\StoreWarehouseRequest;
 use Modules\Inventory\Http\Requests\UpdateWarehouseRequest;
 use Modules\Inventory\Http\Resources\WarehouseResource;
+use Modules\Inventory\Models\InventoryLog;
 use Modules\Inventory\Models\StockTransfer;
 use Modules\Inventory\Models\Warehouse;
 use Modules\Inventory\Models\WarehouseStock;
@@ -29,8 +30,7 @@ class AdminInventoryController
     {
         $products = Product::with(['category:id,name', 'brand:id,name'])
             ->when($request->status, fn ($q, $s) => $q->where('stock_status', $s))
-            ->when($request->search, fn ($q, $s) =>
-                $q->where(fn ($sub) => $sub->where('name', 'like', "%{$s}%")->orWhere('sku', 'like', "%{$s}%")))
+            ->when($request->search, fn ($q, $s) => $q->where(fn ($sub) => $sub->where('name', 'like', "%{$s}%")->orWhere('sku', 'like', "%{$s}%")))
             ->orderBy('stock_quantity', 'asc')
             ->paginate($request->per_page ?? 20);
 
@@ -110,8 +110,8 @@ class AdminInventoryController
         $vendor = $request->filled('vendor_uuid') ? Vendor::findByUuid($request->vendor_uuid) : null;
         $data['vendor_id'] = $vendor?->id;
         $data['fulfillment_type'] = $data['fulfillment_type'] ?? ($vendor ? Warehouse::TYPE_VENDOR : Warehouse::TYPE_PLATFORM_HUB);
-        $data['slug'] = Str::slug($data['name']) . '-' . ($vendor?->id ?? 'hub') . '-' . Str::lower(Str::random(4));
-        $data['code'] = ($data['code'] ?? null) ?: ('HUB-' . strtoupper(Str::random(5)));
+        $data['slug'] = Str::slug($data['name']).'-'.($vendor?->id ?? 'hub').'-'.Str::lower(Str::random(4));
+        $data['code'] = ($data['code'] ?? null) ?: ('HUB-'.strtoupper(Str::random(5)));
 
         $warehouse = Warehouse::create($data);
 
@@ -133,7 +133,7 @@ class AdminInventoryController
      */
     public function logs(Request $request): JsonResponse
     {
-        $query = \Modules\Inventory\Models\InventoryLog::with([
+        $query = InventoryLog::with([
             'product:id,uuid,name,slug,sku',
             'variant:id,uuid,name,sku',
             'vendor:id,uuid,shop_name',
@@ -171,14 +171,14 @@ class AdminInventoryController
         $reserved = (int) ($stockTotals?->reserved ?? 0);
 
         return $this->successResponse([
-            'total_products'  => $totalProducts,
-            'in_stock'        => $inStock,
-            'out_of_stock'    => $outOfStock,
-            'on_backorder'    => $backOrder,
-            'warehouses'      => Warehouse::count(),
-            'platform_hubs'   => Warehouse::platformHubs()->count(),
-            'total_on_hand'   => $onHand,
-            'total_reserved'  => $reserved,
+            'total_products' => $totalProducts,
+            'in_stock' => $inStock,
+            'out_of_stock' => $outOfStock,
+            'on_backorder' => $backOrder,
+            'warehouses' => Warehouse::count(),
+            'platform_hubs' => Warehouse::platformHubs()->count(),
+            'total_on_hand' => $onHand,
+            'total_reserved' => $reserved,
             'total_available' => max(0, $onHand - $reserved),
         ]);
     }

@@ -28,13 +28,13 @@ class WarehouseStock extends Model
     ];
 
     protected $casts = [
-        'warehouse_id'        => 'integer',
-        'vendor_id'           => 'integer',
-        'product_id'          => 'integer',
-        'variant_id'          => 'integer',
-        'variant_key'         => 'integer',
-        'on_hand_quantity'    => 'integer',
-        'reserved_quantity'   => 'integer',
+        'warehouse_id' => 'integer',
+        'vendor_id' => 'integer',
+        'product_id' => 'integer',
+        'variant_id' => 'integer',
+        'variant_key' => 'integer',
+        'on_hand_quantity' => 'integer',
+        'reserved_quantity' => 'integer',
         'low_stock_threshold' => 'integer',
     ];
 

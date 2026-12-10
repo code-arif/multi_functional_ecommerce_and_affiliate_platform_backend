@@ -15,8 +15,11 @@ class StockTransfer extends Model
     use HasUuid;
 
     public const STATUS_DRAFT = 'draft';
+
     public const STATUS_IN_TRANSIT = 'in_transit';
+
     public const STATUS_RECEIVED = 'received';
+
     public const STATUS_CANCELLED = 'cancelled';
 
     protected $table = 'stock_transfers';
@@ -37,8 +40,8 @@ class StockTransfer extends Model
 
     protected $casts = [
         'dispatched_at' => 'datetime',
-        'received_at'   => 'datetime',
-        'cancelled_at'  => 'datetime',
+        'received_at' => 'datetime',
+        'cancelled_at' => 'datetime',
     ];
 
     public function vendor(): BelongsTo
@@ -74,11 +77,11 @@ class StockTransfer extends Model
     public static function generateTransferNumber(): string
     {
         $year = now()->format('Y');
-        $prefix = 'TRF-' . $year . '-';
+        $prefix = 'TRF-'.$year.'-';
         $sequenceService = app(SequenceService::class);
 
         $sequence = $sequenceService->next("transfers:{$year}", function () use ($prefix) {
-            $last = static::where('transfer_number', 'like', $prefix . '%')
+            $last = static::where('transfer_number', 'like', $prefix.'%')
                 ->orderByDesc('id')
                 ->value('transfer_number');
 

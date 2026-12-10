@@ -71,8 +71,8 @@ class WarehouseController
         $data = $request->validated();
         $data['vendor_id'] = $vendor->id;
         $data['fulfillment_type'] = Warehouse::TYPE_VENDOR;
-        $data['slug'] = Str::slug($data['name']) . '-' . $vendor->id . '-' . Str::lower(Str::random(4));
-        $data['code'] = ($data['code'] ?? null) ?: ('WH-' . $vendor->id . '-' . str_pad((string) (Warehouse::byVendor($vendor->id)->count() + 1), 2, '0', STR_PAD_LEFT));
+        $data['slug'] = Str::slug($data['name']).'-'.$vendor->id.'-'.Str::lower(Str::random(4));
+        $data['code'] = ($data['code'] ?? null) ?: ('WH-'.$vendor->id.'-'.str_pad((string) (Warehouse::byVendor($vendor->id)->count() + 1), 2, '0', STR_PAD_LEFT));
 
         if ($data['is_default'] ?? false) {
             Warehouse::byVendor($vendor->id)->update(['is_default' => false]);
@@ -185,12 +185,12 @@ class WarehouseController
         }
 
         $validated = $request->validate([
-            'product_uuid'        => 'required|exists:products,uuid',
-            'variant_uuid'        => 'nullable|exists:product_variants,uuid',
-            'quantity'            => 'required|integer|not_in:0',
-            'bin_location'        => 'nullable|string|max:60',
+            'product_uuid' => 'required|exists:products,uuid',
+            'variant_uuid' => 'nullable|exists:product_variants,uuid',
+            'quantity' => 'required|integer|not_in:0',
+            'bin_location' => 'nullable|string|max:60',
             'low_stock_threshold' => 'nullable|integer|min:0',
-            'notes'               => 'nullable|string|max:500',
+            'notes' => 'nullable|string|max:500',
         ]);
 
         $product = Product::where('uuid', $validated['product_uuid'])

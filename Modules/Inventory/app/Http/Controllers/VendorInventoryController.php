@@ -84,33 +84,33 @@ class VendorInventoryController
             $available = $rows->isNotEmpty() ? max(0, $onHand - $reserved) : (int) $p->stock_quantity;
 
             return [
-                'id'                   => $p->id,
-                'uuid'                 => $p->uuid,
-                'product_uuid'         => $p->uuid,
-                'name'                 => $p->name,
-                'sku'                  => $p->sku,
-                'type'                 => $p->type,
-                'price'                => (float) $p->current_price,
-                'thumbnail'            => $p->thumbnail,
-                'thumbnail_url'        => $p->thumbnail_url,
-                'low_stock_threshold'  => (int) ($p->low_stock_threshold ?? 5),
-                'stock_quantity'       => $available,
-                'on_hand_quantity'     => $onHand,
-                'reserved_quantity'    => $reserved,
-                'available_quantity'   => $available,
-                'stock_status'         => $available <= 0 ? 'out_of_stock' : ($available <= ($p->low_stock_threshold ?? 5) ? 'low_stock' : 'in_stock'),
-                'filtered_warehouse'   => $warehouseFilter?->uuid,
-                'variants'             => $p->variants,
-                'warehouse_stocks'     => $rows->map(fn (WarehouseStock $r) => [
-                    'uuid'               => $r->uuid,
-                    'warehouse_uuid'     => $r->warehouse?->uuid,
-                    'warehouse_name'     => $r->warehouse?->name,
-                    'warehouse_code'     => $r->warehouse?->code,
-                    'variant_id'         => $r->variant_id,
-                    'on_hand_quantity'   => (int) $r->on_hand_quantity,
-                    'reserved_quantity'  => (int) $r->reserved_quantity,
+                'id' => $p->id,
+                'uuid' => $p->uuid,
+                'product_uuid' => $p->uuid,
+                'name' => $p->name,
+                'sku' => $p->sku,
+                'type' => $p->type,
+                'price' => (float) $p->current_price,
+                'thumbnail' => $p->thumbnail,
+                'thumbnail_url' => $p->thumbnail_url,
+                'low_stock_threshold' => (int) ($p->low_stock_threshold ?? 5),
+                'stock_quantity' => $available,
+                'on_hand_quantity' => $onHand,
+                'reserved_quantity' => $reserved,
+                'available_quantity' => $available,
+                'stock_status' => $available <= 0 ? 'out_of_stock' : ($available <= ($p->low_stock_threshold ?? 5) ? 'low_stock' : 'in_stock'),
+                'filtered_warehouse' => $warehouseFilter?->uuid,
+                'variants' => $p->variants,
+                'warehouse_stocks' => $rows->map(fn (WarehouseStock $r) => [
+                    'uuid' => $r->uuid,
+                    'warehouse_uuid' => $r->warehouse?->uuid,
+                    'warehouse_name' => $r->warehouse?->name,
+                    'warehouse_code' => $r->warehouse?->code,
+                    'variant_id' => $r->variant_id,
+                    'on_hand_quantity' => (int) $r->on_hand_quantity,
+                    'reserved_quantity' => (int) $r->reserved_quantity,
                     'available_quantity' => $r->available_quantity,
-                    'bin_location'       => $r->bin_location,
+                    'bin_location' => $r->bin_location,
                 ])->values(),
             ];
         });
@@ -142,18 +142,18 @@ class VendorInventoryController
         $totalReserved = (int) ($whStats?->reserved ?? 0);
 
         return $this->successResponse([
-            'total_products'     => $totalProducts,
-            'product_count'      => $totalProducts,
-            'in_stock'           => $inStock,
-            'in_stock_count'     => $inStock,
-            'low_stock'          => $lowStock,
-            'low_stock_count'    => $lowStock,
-            'out_of_stock'       => $outOfStock,
+            'total_products' => $totalProducts,
+            'product_count' => $totalProducts,
+            'in_stock' => $inStock,
+            'in_stock_count' => $inStock,
+            'low_stock' => $lowStock,
+            'low_stock_count' => $lowStock,
+            'out_of_stock' => $outOfStock,
             'out_of_stock_count' => $outOfStock,
-            'total_on_hand'      => $totalOnHand,
-            'total_reserved'     => $totalReserved,
-            'total_available'    => max(0, $totalOnHand - $totalReserved),
-            'warehouses_count'   => Warehouse::byVendor($vendor->id)->active()->count(),
+            'total_on_hand' => $totalOnHand,
+            'total_reserved' => $totalReserved,
+            'total_available' => max(0, $totalOnHand - $totalReserved),
+            'warehouses_count' => Warehouse::byVendor($vendor->id)->active()->count(),
         ]);
     }
 
@@ -189,13 +189,13 @@ class VendorInventoryController
         }
 
         $validated = $request->validate([
-            'warehouse_uuid'      => 'nullable|exists:warehouses,uuid',
-            'product_uuid'        => 'required_without:vendor_product_uuid|exists:products,uuid',
-            'variant_uuid'        => 'nullable|exists:product_variants,uuid',
+            'warehouse_uuid' => 'nullable|exists:warehouses,uuid',
+            'product_uuid' => 'required_without:vendor_product_uuid|exists:products,uuid',
+            'variant_uuid' => 'nullable|exists:product_variants,uuid',
             'vendor_product_uuid' => 'nullable|exists:vendor_product_prices,uuid',
-            'quantity'            => 'required|integer|not_in:0',
-            'bin_location'        => 'nullable|string|max:60',
-            'notes'               => 'nullable|string|max:500',
+            'quantity' => 'required|integer|not_in:0',
+            'bin_location' => 'nullable|string|max:60',
+            'notes' => 'nullable|string|max:500',
         ]);
 
         $warehouse = ! empty($validated['warehouse_uuid'])

@@ -53,13 +53,13 @@ class WarehouseStockService
             : 0;
 
         return WarehouseStock::create([
-            'warehouse_id'        => $warehouse->id,
-            'vendor_id'           => $resolvedVendorId,
-            'product_id'          => $product->id,
-            'variant_id'          => $variant?->id,
-            'variant_key'         => $variantKey,
-            'on_hand_quantity'    => $seedQty,
-            'reserved_quantity'   => 0,
+            'warehouse_id' => $warehouse->id,
+            'vendor_id' => $resolvedVendorId,
+            'product_id' => $product->id,
+            'variant_id' => $variant?->id,
+            'variant_key' => $variantKey,
+            'on_hand_quantity' => $seedQty,
+            'reserved_quantity' => 0,
             'low_stock_threshold' => (int) ($product->low_stock_threshold ?? 5),
         ]);
     }
@@ -114,18 +114,18 @@ class WarehouseStockService
             $row->update($updates);
 
             InventoryLog::create([
-                'product_id'     => $product->id,
-                'variant_id'     => $variant?->id,
-                'vendor_id'      => $warehouse->vendor_id ?? $product->vendor_id,
-                'warehouse_id'   => $warehouse->id,
-                'type'           => $type,
-                'quantity'       => $delta,
-                'stock_before'   => $before,
-                'stock_after'    => $row->on_hand_quantity,
+                'product_id' => $product->id,
+                'variant_id' => $variant?->id,
+                'vendor_id' => $warehouse->vendor_id ?? $product->vendor_id,
+                'warehouse_id' => $warehouse->id,
+                'type' => $type,
+                'quantity' => $delta,
+                'stock_before' => $before,
+                'stock_after' => $row->on_hand_quantity,
                 'reference_type' => $referenceType,
-                'reference_id'   => $referenceId,
-                'notes'          => $notes,
-                'created_by'     => $actor?->id,
+                'reference_id' => $referenceId,
+                'notes' => $notes,
+                'created_by' => $actor?->id,
             ]);
 
             $this->syncCatalogTotals($product, $variant);
@@ -187,18 +187,18 @@ class WarehouseStockService
         $availableAfter = max(0, $availableBefore - $quantity);
 
         $log = InventoryLog::create([
-            'product_id'     => $product->id,
-            'variant_id'     => $variant?->id,
-            'vendor_id'      => $vendorId ?? $warehouse->vendor_id ?? $product->vendor_id,
-            'warehouse_id'   => $warehouse->id,
-            'type'           => 'reserved',
-            'quantity'       => -$quantity,
-            'stock_before'   => $availableBefore,
-            'stock_after'    => $availableAfter,
+            'product_id' => $product->id,
+            'variant_id' => $variant?->id,
+            'vendor_id' => $vendorId ?? $warehouse->vendor_id ?? $product->vendor_id,
+            'warehouse_id' => $warehouse->id,
+            'type' => 'reserved',
+            'quantity' => -$quantity,
+            'stock_before' => $availableBefore,
+            'stock_after' => $availableAfter,
             'reference_type' => $orderId ? Order::class : null,
-            'reference_id'   => $orderId,
-            'notes'          => "Reserved {$quantity} unit(s) at {$warehouse->name} during checkout.",
-            'created_by'     => $actor?->id,
+            'reference_id' => $orderId,
+            'notes' => "Reserved {$quantity} unit(s) at {$warehouse->name} during checkout.",
+            'created_by' => $actor?->id,
         ]);
 
         if ($syncTotals) {
@@ -207,7 +207,7 @@ class WarehouseStockService
 
         return [
             'stock' => $row->fresh(),
-            'log'   => $log,
+            'log' => $log,
         ];
     }
 
@@ -243,23 +243,23 @@ class WarehouseStockService
             $newReserved = max(0, (int) $row->reserved_quantity - $deductReserve);
 
             $row->update([
-                'on_hand_quantity'  => $newOnHand,
+                'on_hand_quantity' => $newOnHand,
                 'reserved_quantity' => $newReserved,
             ]);
 
             InventoryLog::create([
-                'product_id'     => $item->product_id,
-                'variant_id'     => $item->product_variant_id,
-                'vendor_id'      => $order->vendor_id,
-                'warehouse_id'   => $warehouse->id,
-                'type'           => 'order_placed',
-                'quantity'       => -$item->quantity,
-                'stock_before'   => $beforeOnHand,
-                'stock_after'    => $newOnHand,
+                'product_id' => $item->product_id,
+                'variant_id' => $item->product_variant_id,
+                'vendor_id' => $order->vendor_id,
+                'warehouse_id' => $warehouse->id,
+                'type' => 'order_placed',
+                'quantity' => -$item->quantity,
+                'stock_before' => $beforeOnHand,
+                'stock_after' => $newOnHand,
                 'reference_type' => Order::class,
-                'reference_id'   => $order->id,
-                'notes'          => "Committed reserved stock for Order #{$order->order_number}.",
-                'created_by'     => $actor?->id,
+                'reference_id' => $order->id,
+                'notes' => "Committed reserved stock for Order #{$order->order_number}.",
+                'created_by' => $actor?->id,
             ]);
 
             $this->syncCatalogTotals($item->product, $item->variant);
@@ -299,18 +299,18 @@ class WarehouseStockService
                     $afterAvailable = $row->fresh()->available_quantity;
 
                     InventoryLog::create([
-                        'product_id'     => $product->id,
-                        'variant_id'     => $item->product_variant_id,
-                        'vendor_id'      => $order->vendor_id,
-                        'warehouse_id'   => $warehouse->id,
-                        'type'           => 'order_cancelled',
-                        'quantity'       => $releaseQty,
-                        'stock_before'   => $beforeAvailable,
-                        'stock_after'    => $afterAvailable,
+                        'product_id' => $product->id,
+                        'variant_id' => $item->product_variant_id,
+                        'vendor_id' => $order->vendor_id,
+                        'warehouse_id' => $warehouse->id,
+                        'type' => 'order_cancelled',
+                        'quantity' => $releaseQty,
+                        'stock_before' => $beforeAvailable,
+                        'stock_after' => $afterAvailable,
                         'reference_type' => Order::class,
-                        'reference_id'   => $order->id,
-                        'notes'          => $reason ?: "Released reservation for cancelled Order #{$order->order_number}.",
-                        'created_by'     => $actor?->id,
+                        'reference_id' => $order->id,
+                        'notes' => $reason ?: "Released reservation for cancelled Order #{$order->order_number}.",
+                        'created_by' => $actor?->id,
                     ]);
                 } else {
                     $beforeOnHand = (int) $row->on_hand_quantity;
@@ -318,18 +318,18 @@ class WarehouseStockService
                     $afterOnHand = $beforeOnHand + (int) $item->quantity;
 
                     InventoryLog::create([
-                        'product_id'     => $product->id,
-                        'variant_id'     => $item->product_variant_id,
-                        'vendor_id'      => $order->vendor_id,
-                        'warehouse_id'   => $warehouse->id,
-                        'type'           => 'order_cancelled',
-                        'quantity'       => $item->quantity,
-                        'stock_before'   => $beforeOnHand,
-                        'stock_after'    => $afterOnHand,
+                        'product_id' => $product->id,
+                        'variant_id' => $item->product_variant_id,
+                        'vendor_id' => $order->vendor_id,
+                        'warehouse_id' => $warehouse->id,
+                        'type' => 'order_cancelled',
+                        'quantity' => $item->quantity,
+                        'stock_before' => $beforeOnHand,
+                        'stock_after' => $afterOnHand,
                         'reference_type' => Order::class,
-                        'reference_id'   => $order->id,
-                        'notes'          => $reason ?: "Restored committed stock for cancelled Order #{$order->order_number}.",
-                        'created_by'     => $actor?->id,
+                        'reference_id' => $order->id,
+                        'notes' => $reason ?: "Restored committed stock for cancelled Order #{$order->order_number}.",
+                        'created_by' => $actor?->id,
                     ]);
                 }
 
@@ -346,18 +346,18 @@ class WarehouseStockService
                 }
 
                 InventoryLog::create([
-                    'product_id'     => $product->id,
-                    'variant_id'     => $item->product_variant_id,
-                    'vendor_id'      => $order->vendor_id,
-                    'warehouse_id'   => $warehouse?->id,
-                    'type'           => 'order_cancelled',
-                    'quantity'       => $item->quantity,
-                    'stock_before'   => $before,
-                    'stock_after'    => $before + (int) $item->quantity,
+                    'product_id' => $product->id,
+                    'variant_id' => $item->product_variant_id,
+                    'vendor_id' => $order->vendor_id,
+                    'warehouse_id' => $warehouse?->id,
+                    'type' => 'order_cancelled',
+                    'quantity' => $item->quantity,
+                    'stock_before' => $before,
+                    'stock_after' => $before + (int) $item->quantity,
                     'reference_type' => Order::class,
-                    'reference_id'   => $order->id,
-                    'notes'          => $reason ?: "Order #{$order->order_number} cancelled.",
-                    'created_by'     => $actor?->id,
+                    'reference_id' => $order->id,
+                    'notes' => $reason ?: "Order #{$order->order_number} cancelled.",
+                    'created_by' => $actor?->id,
                 ]);
             }
 
@@ -391,13 +391,13 @@ class WarehouseStockService
 
         return DB::transaction(function () use ($fromWarehouse, $toWarehouse, $items, $actor, $notes, $dispatchNow) {
             $transfer = StockTransfer::create([
-                'transfer_number'   => StockTransfer::generateTransferNumber(),
-                'vendor_id'         => $fromWarehouse->vendor_id ?? $toWarehouse->vendor_id,
+                'transfer_number' => StockTransfer::generateTransferNumber(),
+                'vendor_id' => $fromWarehouse->vendor_id ?? $toWarehouse->vendor_id,
                 'from_warehouse_id' => $fromWarehouse->id,
-                'to_warehouse_id'   => $toWarehouse->id,
-                'status'            => StockTransfer::STATUS_DRAFT,
-                'notes'             => $notes,
-                'created_by'        => $actor?->id,
+                'to_warehouse_id' => $toWarehouse->id,
+                'status' => StockTransfer::STATUS_DRAFT,
+                'notes' => $notes,
+                'created_by' => $actor?->id,
             ]);
 
             foreach ($items as $entry) {
@@ -408,7 +408,7 @@ class WarehouseStockService
                 $transfer->items()->create([
                     'product_id' => $product->id,
                     'variant_id' => $variant?->id,
-                    'quantity'   => $qty,
+                    'quantity' => $qty,
                 ]);
             }
 
@@ -444,25 +444,25 @@ class WarehouseStockService
                 $row->decrement('on_hand_quantity', $item->quantity);
 
                 InventoryLog::create([
-                    'product_id'     => $item->product_id,
-                    'variant_id'     => $item->variant_id,
-                    'vendor_id'      => $locked->fromWarehouse->vendor_id,
-                    'warehouse_id'   => $locked->fromWarehouse->id,
-                    'type'           => 'transfer_out',
-                    'quantity'       => -$item->quantity,
-                    'stock_before'   => $before,
-                    'stock_after'    => $before - $item->quantity,
+                    'product_id' => $item->product_id,
+                    'variant_id' => $item->variant_id,
+                    'vendor_id' => $locked->fromWarehouse->vendor_id,
+                    'warehouse_id' => $locked->fromWarehouse->id,
+                    'type' => 'transfer_out',
+                    'quantity' => -$item->quantity,
+                    'stock_before' => $before,
+                    'stock_after' => $before - $item->quantity,
                     'reference_type' => StockTransfer::class,
-                    'reference_id'   => $locked->id,
-                    'notes'          => "Transfer {$locked->transfer_number} dispatched to {$locked->toWarehouse?->name}.",
-                    'created_by'     => $actor?->id,
+                    'reference_id' => $locked->id,
+                    'notes' => "Transfer {$locked->transfer_number} dispatched to {$locked->toWarehouse?->name}.",
+                    'created_by' => $actor?->id,
                 ]);
 
                 $this->syncCatalogTotals($item->product, $item->variant);
             }
 
             $locked->update([
-                'status'        => StockTransfer::STATUS_IN_TRANSIT,
+                'status' => StockTransfer::STATUS_IN_TRANSIT,
                 'dispatched_at' => now(),
             ]);
 
@@ -489,25 +489,25 @@ class WarehouseStockService
                 $item->update(['received_quantity' => $item->quantity]);
 
                 InventoryLog::create([
-                    'product_id'     => $item->product_id,
-                    'variant_id'     => $item->variant_id,
-                    'vendor_id'      => $locked->toWarehouse->vendor_id,
-                    'warehouse_id'   => $locked->toWarehouse->id,
-                    'type'           => 'transfer_in',
-                    'quantity'       => $item->quantity,
-                    'stock_before'   => $before,
-                    'stock_after'    => $before + $item->quantity,
+                    'product_id' => $item->product_id,
+                    'variant_id' => $item->variant_id,
+                    'vendor_id' => $locked->toWarehouse->vendor_id,
+                    'warehouse_id' => $locked->toWarehouse->id,
+                    'type' => 'transfer_in',
+                    'quantity' => $item->quantity,
+                    'stock_before' => $before,
+                    'stock_after' => $before + $item->quantity,
                     'reference_type' => StockTransfer::class,
-                    'reference_id'   => $locked->id,
-                    'notes'          => "Transfer {$locked->transfer_number} received from {$locked->fromWarehouse?->name}.",
-                    'created_by'     => $actor?->id,
+                    'reference_id' => $locked->id,
+                    'notes' => "Transfer {$locked->transfer_number} received from {$locked->fromWarehouse?->name}.",
+                    'created_by' => $actor?->id,
                 ]);
 
                 $this->syncCatalogTotals($item->product, $item->variant);
             }
 
             $locked->update([
-                'status'      => StockTransfer::STATUS_RECEIVED,
+                'status' => StockTransfer::STATUS_RECEIVED,
                 'received_at' => now(),
                 'received_by' => $actor?->id,
             ]);
@@ -535,18 +535,18 @@ class WarehouseStockService
                     $row->increment('on_hand_quantity', $item->quantity);
 
                     InventoryLog::create([
-                        'product_id'     => $item->product_id,
-                        'variant_id'     => $item->variant_id,
-                        'vendor_id'      => $locked->fromWarehouse->vendor_id,
-                        'warehouse_id'   => $locked->fromWarehouse->id,
-                        'type'           => 'transfer_in',
-                        'quantity'       => $item->quantity,
-                        'stock_before'   => $before,
-                        'stock_after'    => $before + $item->quantity,
+                        'product_id' => $item->product_id,
+                        'variant_id' => $item->variant_id,
+                        'vendor_id' => $locked->fromWarehouse->vendor_id,
+                        'warehouse_id' => $locked->fromWarehouse->id,
+                        'type' => 'transfer_in',
+                        'quantity' => $item->quantity,
+                        'stock_before' => $before,
+                        'stock_after' => $before + $item->quantity,
                         'reference_type' => StockTransfer::class,
-                        'reference_id'   => $locked->id,
-                        'notes'          => "Transfer {$locked->transfer_number} cancelled; returned to {$locked->fromWarehouse->name}.",
-                        'created_by'     => $actor?->id,
+                        'reference_id' => $locked->id,
+                        'notes' => "Transfer {$locked->transfer_number} cancelled; returned to {$locked->fromWarehouse->name}.",
+                        'created_by' => $actor?->id,
                     ]);
 
                     $this->syncCatalogTotals($item->product, $item->variant);
@@ -554,7 +554,7 @@ class WarehouseStockService
             }
 
             $locked->update([
-                'status'       => StockTransfer::STATUS_CANCELLED,
+                'status' => StockTransfer::STATUS_CANCELLED,
                 'cancelled_at' => now(),
             ]);
 
@@ -596,8 +596,8 @@ class WarehouseStockService
 
         $product->update([
             'stock_quantity' => $productTotalAvailable,
-            'total_stock'    => $productTotalAvailable,
-            'stock_status'   => $productTotalAvailable > 0 ? 'in_stock' : 'out_of_stock',
+            'total_stock' => $productTotalAvailable,
+            'stock_status' => $productTotalAvailable > 0 ? 'in_stock' : 'out_of_stock',
         ]);
 
         // Batch-aggregate sellable stock per vendor in a single query (avoids N+1 on multi-vendor offers)
@@ -628,7 +628,7 @@ class WarehouseStockService
             if ($vendorAvailable > 0 || $vendorIdsWithStocks->has($vpp->vendor_id)) {
                 $vpp->update([
                     'stock_quantity' => $vendorAvailable,
-                    'stock_status'   => $vendorAvailable > 0 ? 'in_stock' : 'out_of_stock',
+                    'stock_status' => $vendorAvailable > 0 ? 'in_stock' : 'out_of_stock',
                 ]);
             }
         }

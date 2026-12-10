@@ -2,14 +2,14 @@
 
 namespace Modules\Inventory\Services;
 
-use \Illuminate\Support\Facades\Log;
-use \Modules\Notifications\Notifications\LowStockNotification;
 use App\Models\User;
 use Exception;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Modules\Inventory\Events\StockAdjusted;
 use Modules\Inventory\Models\InventoryLog;
 use Modules\Inventory\Models\Warehouse;
+use Modules\Notifications\Notifications\LowStockNotification;
 use Modules\Product\Models\Product;
 use Modules\Product\Models\ProductVariant;
 use Modules\Product\Models\VendorProductPrice;
@@ -33,28 +33,28 @@ class InventoryService
     ): Product {
         return DB::transaction(function () use ($product, $quantity, $type, $notes, $vendor, $warehouse, $createdBy, $referenceType, $referenceId) {
             $before = $product->stock_quantity;
-            $after  = max(0, $before + $quantity);
+            $after = max(0, $before + $quantity);
 
             // Create inventory log
             InventoryLog::create([
-                'product_id'     => $product->id,
-                'vendor_id'      => $vendor?->id,
-                'warehouse_id'   => $warehouse?->id,
-                'type'           => $type,
-                'quantity'       => $quantity,
-                'stock_before'   => $before,
-                'stock_after'    => $after,
+                'product_id' => $product->id,
+                'vendor_id' => $vendor?->id,
+                'warehouse_id' => $warehouse?->id,
+                'type' => $type,
+                'quantity' => $quantity,
+                'stock_before' => $before,
+                'stock_after' => $after,
                 'reference_type' => $referenceType,
-                'reference_id'   => $referenceId,
-                'notes'          => $notes,
-                'created_by'     => $createdBy?->id,
+                'reference_id' => $referenceId,
+                'notes' => $notes,
+                'created_by' => $createdBy?->id,
             ]);
 
             // Update product stock
             $product->update([
                 'stock_quantity' => $after,
-                'stock_status'   => $after > 0 ? 'in_stock' : 'out_of_stock',
-                'total_sold'     => $quantity < 0 ? $product->total_sold + abs($quantity) : $product->total_sold,
+                'stock_status' => $after > 0 ? 'in_stock' : 'out_of_stock',
+                'total_sold' => $quantity < 0 ? $product->total_sold + abs($quantity) : $product->total_sold,
             ]);
 
             // Dispatch event
@@ -85,21 +85,21 @@ class InventoryService
     ): ProductVariant {
         return DB::transaction(function () use ($variant, $quantity, $type, $notes, $vendor, $warehouse, $createdBy, $referenceType, $referenceId) {
             $before = $variant->stock_quantity;
-            $after  = max(0, $before + $quantity);
+            $after = max(0, $before + $quantity);
 
             InventoryLog::create([
-                'product_id'     => $variant->product_id,
-                'variant_id'     => $variant->id,
-                'vendor_id'      => $vendor?->id,
-                'warehouse_id'   => $warehouse?->id,
-                'type'           => $type,
-                'quantity'       => $quantity,
-                'stock_before'   => $before,
-                'stock_after'    => $after,
+                'product_id' => $variant->product_id,
+                'variant_id' => $variant->id,
+                'vendor_id' => $vendor?->id,
+                'warehouse_id' => $warehouse?->id,
+                'type' => $type,
+                'quantity' => $quantity,
+                'stock_before' => $before,
+                'stock_after' => $after,
                 'reference_type' => $referenceType,
-                'reference_id'   => $referenceId,
-                'notes'          => $notes,
-                'created_by'     => $createdBy?->id,
+                'reference_id' => $referenceId,
+                'notes' => $notes,
+                'created_by' => $createdBy?->id,
             ]);
 
             $variant->update([
@@ -111,7 +111,7 @@ class InventoryService
             $totalVariantStock = $product->variants()->sum('stock_quantity');
             $product->update([
                 'stock_quantity' => $totalVariantStock,
-                'stock_status'   => $totalVariantStock > 0 ? 'in_stock' : 'out_of_stock',
+                'stock_status' => $totalVariantStock > 0 ? 'in_stock' : 'out_of_stock',
             ]);
 
             StockAdjusted::dispatch($variant->product, $quantity, $before, $after, $type, $variant);
@@ -135,25 +135,25 @@ class InventoryService
     ): VendorProductPrice {
         return DB::transaction(function () use ($vendorProduct, $quantity, $type, $notes, $warehouse, $createdBy, $referenceType, $referenceId) {
             $before = $vendorProduct->stock_quantity;
-            $after  = max(0, $before + $quantity);
+            $after = max(0, $before + $quantity);
 
             InventoryLog::create([
-                'product_id'     => $vendorProduct->product_id,
-                'vendor_id'      => $vendorProduct->vendor_id,
-                'warehouse_id'   => $warehouse?->id,
-                'type'           => $type,
-                'quantity'       => $quantity,
-                'stock_before'   => $before,
-                'stock_after'    => $after,
+                'product_id' => $vendorProduct->product_id,
+                'vendor_id' => $vendorProduct->vendor_id,
+                'warehouse_id' => $warehouse?->id,
+                'type' => $type,
+                'quantity' => $quantity,
+                'stock_before' => $before,
+                'stock_after' => $after,
                 'reference_type' => $referenceType,
-                'reference_id'   => $referenceId,
-                'notes'          => $notes,
-                'created_by'     => $createdBy?->id,
+                'reference_id' => $referenceId,
+                'notes' => $notes,
+                'created_by' => $createdBy?->id,
             ]);
 
             $vendorProduct->update([
                 'stock_quantity' => $after,
-                'stock_status'   => $after > 0 ? 'in_stock' : 'out_of_stock',
+                'stock_status' => $after > 0 ? 'in_stock' : 'out_of_stock',
             ]);
 
             return $vendorProduct->fresh();
@@ -174,28 +174,28 @@ class InventoryService
         DB::transaction(function () use ($product, $fromWarehouse, $toWarehouse, $quantity, $createdBy, $notes) {
             // Log transfer out
             InventoryLog::create([
-                'product_id'   => $product->id,
-                'vendor_id'    => $fromWarehouse->vendor_id,
+                'product_id' => $product->id,
+                'vendor_id' => $fromWarehouse->vendor_id,
                 'warehouse_id' => $fromWarehouse->id,
-                'type'         => 'transfer_out',
-                'quantity'     => -$quantity,
+                'type' => 'transfer_out',
+                'quantity' => -$quantity,
                 'stock_before' => 0,
-                'stock_after'  => 0,
-                'notes'        => $notes ?? "Transfer to {$toWarehouse->name}",
-                'created_by'   => $createdBy?->id,
+                'stock_after' => 0,
+                'notes' => $notes ?? "Transfer to {$toWarehouse->name}",
+                'created_by' => $createdBy?->id,
             ]);
 
             // Log transfer in
             InventoryLog::create([
-                'product_id'   => $product->id,
-                'vendor_id'    => $toWarehouse->vendor_id,
+                'product_id' => $product->id,
+                'vendor_id' => $toWarehouse->vendor_id,
                 'warehouse_id' => $toWarehouse->id,
-                'type'         => 'transfer_in',
-                'quantity'     => $quantity,
+                'type' => 'transfer_in',
+                'quantity' => $quantity,
                 'stock_before' => 0,
-                'stock_after'  => 0,
-                'notes'        => $notes ?? "Transfer from {$fromWarehouse->name}",
-                'created_by'   => $createdBy?->id,
+                'stock_after' => 0,
+                'notes' => $notes ?? "Transfer from {$fromWarehouse->name}",
+                'created_by' => $createdBy?->id,
             ]);
         });
     }
@@ -272,9 +272,9 @@ class InventoryService
 
         return [
             'total_products' => $total,
-            'low_stock'      => $lowStock,
-            'out_of_stock'   => $outOfStock,
-            'in_stock'       => $total - $lowStock - $outOfStock,
+            'low_stock' => $lowStock,
+            'out_of_stock' => $outOfStock,
+            'in_stock' => $total - $lowStock - $outOfStock,
         ];
     }
 

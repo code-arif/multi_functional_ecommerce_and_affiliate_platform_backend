@@ -12,11 +12,13 @@ use Modules\Vendor\Models\Vendor;
 
 class Warehouse extends Model
 {
-    use HasUuid;
     use HasFactory, SoftDeletes;
+    use HasUuid;
 
     public const TYPE_VENDOR = 'vendor_warehouse';
+
     public const TYPE_PLATFORM_HUB = 'platform_hub';
+
     public const TYPE_SORTATION_CENTER = 'sortation_center';
 
     protected $fillable = [
@@ -43,12 +45,12 @@ class Warehouse extends Model
     ];
 
     protected $casts = [
-        'priority'       => 'integer',
+        'priority' => 'integer',
         'operating_days' => 'array',
-        'latitude'       => 'decimal:7',
-        'longitude'      => 'decimal:7',
-        'is_active'      => 'boolean',
-        'is_default'     => 'boolean',
+        'latitude' => 'decimal:7',
+        'longitude' => 'decimal:7',
+        'is_active' => 'boolean',
+        'is_default' => 'boolean',
     ];
 
     public function vendor(): BelongsTo

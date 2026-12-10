@@ -2,9 +2,9 @@
 
 namespace Modules\Inventory\Listeners;
 
+use Illuminate\Support\Facades\Log;
 use Modules\Inventory\Events\StockAdjusted;
 use Modules\Notifications\Notifications\LowStockNotification;
-use Illuminate\Support\Facades\Log;
 
 class HandleLowStock
 {

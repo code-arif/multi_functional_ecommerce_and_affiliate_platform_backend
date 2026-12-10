@@ -15,8 +15,8 @@ class StoreInventoryAdjustmentRequest extends FormRequest
     {
         return [
             'vendor_product_uuid' => 'required|exists:vendor_product_prices,uuid',
-            'quantity'          => 'required|integer|not_in:0',
-            'notes'             => 'nullable|string|max:500',
+            'quantity' => 'required|integer|not_in:0',
+            'notes' => 'nullable|string|max:500',
         ];
     }
 
@@ -24,10 +24,10 @@ class StoreInventoryAdjustmentRequest extends FormRequest
     {
         return [
             'vendor_product_id.required' => 'The product is required.',
-            'vendor_product_id.exists'   => 'The selected product does not exist.',
-            'quantity.required'          => 'The adjustment quantity is required.',
-            'quantity.integer'           => 'The quantity must be a whole number.',
-            'quantity.not_in'            => 'The quantity cannot be zero.',
+            'vendor_product_id.exists' => 'The selected product does not exist.',
+            'quantity.required' => 'The adjustment quantity is required.',
+            'quantity.integer' => 'The quantity must be a whole number.',
+            'quantity.not_in' => 'The quantity cannot be zero.',
         ];
     }
 }

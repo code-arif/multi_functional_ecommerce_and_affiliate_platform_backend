@@ -5,7 +5,6 @@ namespace Modules\Inventory\Tests\Feature;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Cart\Models\Cart;
-use Modules\Inventory\Models\InventoryLog;
 use Modules\Inventory\Models\Warehouse;
 use Modules\Inventory\Models\WarehouseStock;
 use Modules\Orders\Models\Order;
@@ -20,9 +19,13 @@ class WarehouseStockEngineTest extends TestCase
     use RefreshDatabase;
 
     private User $vendorUser;
+
     private Vendor $vendor;
+
     private User $customer;
+
     private User $admin;
+
     private Product $product;
 
     protected function setUp(): void
@@ -34,7 +37,7 @@ class WarehouseStockEngineTest extends TestCase
         $this->vendorUser->assignRole($vendorRole);
         $this->vendor = Vendor::factory()->create([
             'user_id' => $this->vendorUser->id,
-            'status'  => 'active',
+            'status' => 'active',
         ]);
 
         $adminRole = Role::firstOrCreate(['name' => 'admin', 'guard_name' => 'web']);
@@ -47,17 +50,17 @@ class WarehouseStockEngineTest extends TestCase
         $this->customer = User::factory()->create(['status' => 'active']);
 
         $this->product = Product::create([
-            'vendor_id'           => $this->vendor->id,
-            'name'                => 'Multi-Warehouse Test SKU',
-            'slug'                => 'multi-wh-sku',
-            'sku'                 => 'MW-SKU-01',
-            'type'                => 'simple',
-            'price'               => 250.00,
-            'stock_quantity'      => 20,
+            'vendor_id' => $this->vendor->id,
+            'name' => 'Multi-Warehouse Test SKU',
+            'slug' => 'multi-wh-sku',
+            'sku' => 'MW-SKU-01',
+            'type' => 'simple',
+            'price' => 250.00,
+            'stock_quantity' => 20,
             'low_stock_threshold' => 3,
-            'manage_stock'        => true,
-            'stock_status'        => 'in_stock',
-            'status'              => 'active',
+            'manage_stock' => true,
+            'stock_status' => 'in_stock',
+            'status' => 'active',
         ]);
     }
 
@@ -65,41 +68,41 @@ class WarehouseStockEngineTest extends TestCase
     {
         // Configure Dhaka Hub warehouse
         $dhakaWh = Warehouse::create([
-            'vendor_id'  => $this->vendor->id,
-            'name'       => 'Dhaka Fulfillment Center',
-            'slug'       => 'dhk-fc-' . $this->vendor->id,
-            'code'       => 'WH-DHK',
-            'city'       => 'Dhaka',
-            'priority'   => 1,
+            'vendor_id' => $this->vendor->id,
+            'name' => 'Dhaka Fulfillment Center',
+            'slug' => 'dhk-fc-'.$this->vendor->id,
+            'code' => 'WH-DHK',
+            'city' => 'Dhaka',
+            'priority' => 1,
             'is_default' => true,
-            'is_active'  => true,
+            'is_active' => true,
         ]);
 
         // Put 20 units in Dhaka Warehouse
         $this->actingAs($this->vendorUser, 'sanctum')
             ->postJson('/api/v1/vendor/inventory/adjust', [
                 'warehouse_uuid' => $dhakaWh->uuid,
-                'product_uuid'   => $this->product->uuid,
-                'quantity'       => 0, // force validation vs nonzero -> use +5 adjust
+                'product_uuid' => $this->product->uuid,
+                'quantity' => 0, // force validation vs nonzero -> use +5 adjust
             ])->assertStatus(422);
 
         // Seed 10 more units (+10 on top of initial 20 catalog seed = 30)
         $this->actingAs($this->vendorUser, 'sanctum')
             ->postJson('/api/v1/vendor/inventory/adjust', [
                 'warehouse_uuid' => $dhakaWh->uuid,
-                'product_uuid'   => $this->product->uuid,
-                'quantity'       => 10,
-                'bin_location'   => 'B-02',
-                'notes'          => 'Initial restock',
+                'product_uuid' => $this->product->uuid,
+                'quantity' => 10,
+                'bin_location' => 'B-02',
+                'notes' => 'Initial restock',
             ])->assertOk();
 
         $this->assertEquals(30, $this->product->fresh()->stock_quantity);
 
         $cart = Cart::create(['user_id' => $this->customer->id]);
         $cart->items()->create([
-            'product_id'  => $this->product->id,
-            'quantity'    => 4,
-            'unit_price'  => 250.00,
+            'product_id' => $this->product->id,
+            'quantity' => 4,
+            'unit_price' => 250.00,
             'total_price' => 1000.00,
         ]);
 
@@ -108,10 +111,10 @@ class WarehouseStockEngineTest extends TestCase
             ->postJson('/api/v1/checkout', [
                 'shipping_address' => [
                     'recipient_name' => 'Buyer',
-                    'phone'          => '01700000000',
-                    'address_line1'  => 'Dhanmondi 27',
-                    'city'           => 'Dhaka',
-                    'country'        => 'Bangladesh',
+                    'phone' => '01700000000',
+                    'address_line1' => 'Dhanmondi 27',
+                    'city' => 'Dhaka',
+                    'country' => 'Bangladesh',
                 ],
                 'payment_method' => 'cod',
             ]);
@@ -128,8 +131,8 @@ class WarehouseStockEngineTest extends TestCase
 
         $this->assertDatabaseHas('inventory_logs', [
             'warehouse_id' => $dhakaWh->id,
-            'product_id'   => $this->product->id,
-            'type'         => 'reserved',
+            'product_id' => $this->product->id,
+            'type' => 'reserved',
             'reference_id' => $order->id,
         ]);
 
@@ -137,7 +140,7 @@ class WarehouseStockEngineTest extends TestCase
         $this->actingAs($this->vendorUser, 'sanctum')
             ->patchJson("/api/v1/vendor/orders/{$order->uuid}/status", [
                 'status' => 'cancelled',
-                'note'   => 'Buyer cancelled',
+                'note' => 'Buyer cancelled',
             ])->assertOk();
 
         $whStock->refresh();
@@ -148,8 +151,8 @@ class WarehouseStockEngineTest extends TestCase
 
         $this->assertDatabaseHas('inventory_logs', [
             'warehouse_id' => $dhakaWh->id,
-            'product_id'   => $this->product->id,
-            'type'         => 'order_cancelled',
+            'product_id' => $this->product->id,
+            'type' => 'order_cancelled',
             'reference_id' => $order->id,
         ]);
     }
@@ -157,20 +160,20 @@ class WarehouseStockEngineTest extends TestCase
     public function test_vendor_warehouse_stock_transfer_and_commit_on_processing(): void
     {
         $wh1 = Warehouse::create([
-            'vendor_id'  => $this->vendor->id,
-            'name'       => 'Warehouse A',
-            'slug'       => 'wh-a-' . $this->vendor->id,
-            'code'       => 'WH-A',
-            'city'       => 'Dhaka',
+            'vendor_id' => $this->vendor->id,
+            'name' => 'Warehouse A',
+            'slug' => 'wh-a-'.$this->vendor->id,
+            'code' => 'WH-A',
+            'city' => 'Dhaka',
             'is_default' => true,
-            'is_active'  => true,
+            'is_active' => true,
         ]);
         $wh2 = Warehouse::create([
             'vendor_id' => $this->vendor->id,
-            'name'      => 'Warehouse B',
-            'slug'      => 'wh-b-' . $this->vendor->id,
-            'code'      => 'WH-B',
-            'city'      => 'Chattogram',
+            'name' => 'Warehouse B',
+            'slug' => 'wh-b-'.$this->vendor->id,
+            'code' => 'WH-B',
+            'city' => 'Chattogram',
             'is_active' => true,
         ]);
 
@@ -178,16 +181,16 @@ class WarehouseStockEngineTest extends TestCase
         $this->actingAs($this->vendorUser, 'sanctum')
             ->postJson("/api/v1/vendor/warehouses/{$wh1->uuid}/stocks/adjust", [
                 'product_uuid' => $this->product->uuid,
-                'quantity'     => 5,
+                'quantity' => 5,
             ])->assertOk();
 
         // Transfer 10 units from WH-A to WH-B
         $trRes = $this->actingAs($this->vendorUser, 'sanctum')
             ->postJson('/api/v1/vendor/inventory/transfers', [
-                'from_warehouse_uuid'  => $wh1->uuid,
-                'to_warehouse_uuid'    => $wh2->uuid,
+                'from_warehouse_uuid' => $wh1->uuid,
+                'to_warehouse_uuid' => $wh2->uuid,
                 'dispatch_immediately' => true,
-                'items'                => [
+                'items' => [
                     ['product_uuid' => $this->product->uuid, 'quantity' => 10],
                 ],
             ]);
@@ -210,9 +213,9 @@ class WarehouseStockEngineTest extends TestCase
         // Checkout targeting Chattogram allocates WH-B
         $cart = Cart::create(['user_id' => $this->customer->id]);
         $cart->items()->create([
-            'product_id'  => $this->product->id,
-            'quantity'    => 3,
-            'unit_price'  => 250.00,
+            'product_id' => $this->product->id,
+            'quantity' => 3,
+            'unit_price' => 250.00,
             'total_price' => 750.00,
         ]);
 
@@ -220,10 +223,10 @@ class WarehouseStockEngineTest extends TestCase
             ->postJson('/api/v1/checkout', [
                 'shipping_address' => [
                     'recipient_name' => 'Ctg Buyer',
-                    'phone'          => '01800000000',
-                    'address_line1'  => 'GEC Circle',
-                    'city'           => 'Chattogram',
-                    'country'        => 'Bangladesh',
+                    'phone' => '01800000000',
+                    'address_line1' => 'GEC Circle',
+                    'city' => 'Chattogram',
+                    'country' => 'Bangladesh',
                 ],
                 'payment_method' => 'cod',
             ])->assertCreated();
@@ -244,9 +247,9 @@ class WarehouseStockEngineTest extends TestCase
         // Admin creates a platform hub
         $this->actingAs($this->admin, 'sanctum')
             ->postJson('/api/v1/admin/inventory/warehouses', [
-                'name'             => 'National Hub 01',
+                'name' => 'National Hub 01',
                 'fulfillment_type' => 'platform_hub',
-                'city'             => 'Dhaka',
+                'city' => 'Dhaka',
             ])->assertCreated();
 
         $this->actingAs($this->admin, 'sanctum')

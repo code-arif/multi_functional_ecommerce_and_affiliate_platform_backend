@@ -13,6 +13,7 @@ use Modules\Vendor\Models\Vendor;
 class InventoryLog extends Model
 {
     use HasUuid;
+
     protected $fillable = [
         'product_id',
         'variant_id',
@@ -29,9 +30,9 @@ class InventoryLog extends Model
     ];
 
     protected $casts = [
-        'quantity'     => 'integer',
+        'quantity' => 'integer',
         'stock_before' => 'integer',
-        'stock_after'  => 'integer',
+        'stock_after' => 'integer',
     ];
 
     public function product(): BelongsTo
