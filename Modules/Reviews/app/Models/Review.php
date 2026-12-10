@@ -2,15 +2,14 @@
 
 namespace Modules\Reviews\Models;
 
-use Modules\Reviews\Models\ReviewHelpfulVote;
 use App\Models\User;
-use Modules\Product\Models\Product;;
-use Modules\Orders\Models\Order;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Modules\Core\Traits\HasUuid;
+use Modules\Orders\Models\Order;
+use Modules\Product\Models\Product;
 
 class Review extends Model
 {
@@ -34,10 +33,10 @@ class Review extends Model
     ];
 
     protected $casts = [
-        'rating'               => 'integer',
-        'images'               => 'array',
+        'rating' => 'integer',
+        'images' => 'array',
         'is_verified_purchase' => 'boolean',
-        'vendor_responded_at'  => 'datetime',
+        'vendor_responded_at' => 'datetime',
     ];
 
     /**
@@ -143,7 +142,9 @@ class Review extends Model
      */
     public function getIsHelpfulAttribute(): bool
     {
-        if (!auth()->check()) return false;
+        if (! auth()->check()) {
+            return false;
+        }
 
         return $this->relationLoaded('helpfulVotes')
             ? $this->helpfulVotes->contains('user_id', auth()->id())
@@ -152,7 +153,7 @@ class Review extends Model
 
     public function getHasVendorResponseAttribute(): bool
     {
-        return !is_null($this->vendor_response);
+        return ! is_null($this->vendor_response);
     }
 
     /**
@@ -160,10 +161,12 @@ class Review extends Model
      */
     public function getImageUrlsAttribute(): array
     {
-        if (empty($this->images)) return [];
+        if (empty($this->images)) {
+            return [];
+        }
 
         return array_map(function ($img) {
-            return str_starts_with($img, 'http') ? $img : asset('storage/' . $img);
+            return str_starts_with($img, 'http') ? $img : asset('storage/'.$img);
         }, (array) $this->images);
     }
 

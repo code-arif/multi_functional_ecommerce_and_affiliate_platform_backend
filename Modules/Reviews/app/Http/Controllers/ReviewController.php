@@ -2,14 +2,13 @@
 
 namespace Modules\Reviews\Http\Controllers;
 
-use Modules\Reviews\Services\ReviewService;
-use Modules\Reviews\Models\Review;
-use Modules\Reviews\Http\Resources\ReviewResource;
-use Modules\Product\Models\Product;;
-use Modules\Core\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Storage;
+use Modules\Core\Traits\ApiResponse;
+use Modules\Product\Models\Product;
+use Modules\Reviews\Http\Resources\ReviewResource;
+use Modules\Reviews\Models\Review;
+use Modules\Reviews\Services\ReviewService;
 
 class ReviewController
 {
@@ -51,12 +50,12 @@ class ReviewController
     {
         $validated = $request->validate([
             'product_uuid' => 'required|exists:products,uuid',
-            'order_uuid'   => 'nullable|exists:orders,uuid',
-            'rating'     => 'required|integer|min:1|max:5',
-            'title'      => 'nullable|string|max:100',
-            'body'       => 'required|string|max:5000',
-            'images'     => 'nullable|array',
-            'images.*'   => 'image|mimes:jpg,jpeg,png,webp|max:2048',
+            'order_uuid' => 'nullable|exists:orders,uuid',
+            'rating' => 'required|integer|min:1|max:5',
+            'title' => 'nullable|string|max:100',
+            'body' => 'required|string|max:5000',
+            'images' => 'nullable|array',
+            'images.*' => 'image|mimes:jpg,jpeg,png,webp|max:2048',
         ]);
 
         // Handle image uploads
@@ -96,8 +95,8 @@ class ReviewController
     {
         $validated = $request->validate([
             'rating' => 'nullable|integer|min:1|max:5',
-            'title'  => 'nullable|string|max:100',
-            'body'   => 'nullable|string|max:5000',
+            'title' => 'nullable|string|max:100',
+            'body' => 'nullable|string|max:5000',
             'images' => 'nullable|array',
         ]);
 

@@ -46,10 +46,14 @@ class ReviewPolicy
     {
         // Vendor who owns the product can respond
         $vendor = $user->vendor;
-        if (!$vendor) return false;
+        if (! $vendor) {
+            return false;
+        }
 
         $product = $review->product;
-        if (!$product) return false;
+        if (! $product) {
+            return false;
+        }
 
         return $product->vendor_id === $vendor->id;
     }

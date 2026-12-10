@@ -31,7 +31,7 @@ class OrderReviewVerificationObserver
             // A badge refresh must never break the delivery transition itself.
             Log::warning('Failed to mark reviews verified on delivery', [
                 'order_id' => $order->id,
-                'error'    => $e->getMessage(),
+                'error' => $e->getMessage(),
             ]);
         }
     }

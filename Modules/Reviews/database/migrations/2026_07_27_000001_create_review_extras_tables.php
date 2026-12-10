@@ -10,19 +10,19 @@ return new class extends Migration
     {
         // Add columns to existing reviews table
         Schema::table('reviews', function (Blueprint $table) {
-            if (!Schema::hasColumn('reviews', 'vendor_response')) {
+            if (! Schema::hasColumn('reviews', 'vendor_response')) {
                 $table->text('vendor_response')->nullable()->after('status');
             }
-            if (!Schema::hasColumn('reviews', 'vendor_responded_at')) {
+            if (! Schema::hasColumn('reviews', 'vendor_responded_at')) {
                 $table->timestamp('vendor_responded_at')->nullable()->after('vendor_response');
             }
-            if (!Schema::hasColumn('reviews', 'helpful_count')) {
+            if (! Schema::hasColumn('reviews', 'helpful_count')) {
                 $table->integer('helpful_count')->default(0)->after('vendor_responded_at');
             }
         });
 
         // Create review helpful votes table
-        if (!Schema::hasTable('review_helpful_votes')) {
+        if (! Schema::hasTable('review_helpful_votes')) {
             Schema::create('review_helpful_votes', function (Blueprint $table) {
                 $table->id();
                 $table->uuid('uuid')->unique();

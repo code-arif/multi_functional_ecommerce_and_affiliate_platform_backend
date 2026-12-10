@@ -3,6 +3,7 @@
 namespace Modules\Reviews\Tests\Feature;
 
 use App\Models\User;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Modules\Catalog\Models\Category;
@@ -26,8 +27,11 @@ class ReviewIntegrityTest extends TestCase
     use RefreshDatabase;
 
     private User $customer;
+
     private User $otherCustomer;
+
     private Product $product;
+
     private Product $otherProduct;
 
     protected function setUp(): void
@@ -39,10 +43,10 @@ class ReviewIntegrityTest extends TestCase
 
         $vendorUser = User::factory()->create(['status' => 'active']);
         $vendor = Vendor::factory()->create([
-            'user_id'   => $vendorUser->id,
+            'user_id' => $vendorUser->id,
             'shop_name' => 'Integrity Shop',
-            'slug'      => 'integrity-shop',
-            'status'    => 'active',
+            'slug' => 'integrity-shop',
+            'status' => 'active',
         ]);
 
         $category = Category::factory()->create([
@@ -51,21 +55,21 @@ class ReviewIntegrityTest extends TestCase
         ]);
 
         $this->product = Product::factory()->create([
-            'vendor_id'   => $vendor->id,
+            'vendor_id' => $vendor->id,
             'category_id' => $category->id,
-            'name'        => 'Reviewed Product',
-            'slug'        => 'reviewed-product',
-            'price'       => 100.00,
-            'status'      => 'active',
+            'name' => 'Reviewed Product',
+            'slug' => 'reviewed-product',
+            'price' => 100.00,
+            'status' => 'active',
         ]);
 
         $this->otherProduct = Product::factory()->create([
-            'vendor_id'   => $vendor->id,
+            'vendor_id' => $vendor->id,
             'category_id' => $category->id,
-            'name'        => 'Other Product',
-            'slug'        => 'other-product',
-            'price'       => 50.00,
-            'status'      => 'active',
+            'name' => 'Other Product',
+            'slug' => 'other-product',
+            'price' => 50.00,
+            'status' => 'active',
         ]);
     }
 
@@ -74,20 +78,20 @@ class ReviewIntegrityTest extends TestCase
         $product = $product ?? $this->product;
 
         $order = Order::factory()->create([
-            'user_id'    => $user->id,
-            'vendor_id'  => null,
-            'status'     => $status,
+            'user_id' => $user->id,
+            'vendor_id' => null,
+            'status' => $status,
             'delivered_at' => $status === 'delivered' ? now() : null,
         ]);
 
         OrderItem::create([
-            'order_id'     => $order->id,
-            'product_id'   => $product->id,
+            'order_id' => $order->id,
+            'product_id' => $product->id,
             'product_name' => $product->name,
-            'product_sku'  => $product->sku,
-            'unit_price'   => 100.00,
-            'quantity'     => 1,
-            'subtotal'     => 100.00,
+            'product_sku' => $product->sku,
+            'unit_price' => 100.00,
+            'quantity' => 1,
+            'subtotal' => 100.00,
         ]);
 
         return $order;
@@ -98,7 +102,7 @@ class ReviewIntegrityTest extends TestCase
         return $this->actingAs($this->customer, 'sanctum')
             ->postJson('/api/v1/reviews', $payload + [
                 'rating' => 5,
-                'body'   => 'A perfectly honest review body.',
+                'body' => 'A perfectly honest review body.',
             ]);
     }
 
@@ -138,7 +142,7 @@ class ReviewIntegrityTest extends TestCase
 
         $this->postReview([
             'product_uuid' => $this->product->uuid,
-            'order_uuid'   => $foreignOrder->uuid,
+            'order_uuid' => $foreignOrder->uuid,
         ])
             ->assertStatus(422)
             ->assertJsonPath('errors.order_uuid.0', 'You can only review an order you placed.');
@@ -152,7 +156,7 @@ class ReviewIntegrityTest extends TestCase
 
         $this->postReview([
             'product_uuid' => $this->product->uuid,
-            'order_uuid'   => $order->uuid,
+            'order_uuid' => $order->uuid,
         ])
             ->assertStatus(422)
             ->assertJsonPath('errors.order_uuid.0', 'That order does not contain this product.');
@@ -166,7 +170,7 @@ class ReviewIntegrityTest extends TestCase
 
         $this->postReview([
             'product_uuid' => $this->product->uuid,
-            'order_uuid'   => $order->uuid,
+            'order_uuid' => $order->uuid,
         ])
             ->assertStatus(422)
             ->assertJsonPath('errors.order_uuid.0', 'You can review a product once its order has been delivered.');
@@ -206,21 +210,21 @@ class ReviewIntegrityTest extends TestCase
     public function test_the_database_index_is_the_real_guard_against_order_less_duplicates(): void
     {
         Review::create([
-            'user_id'    => $this->customer->id,
+            'user_id' => $this->customer->id,
             'product_id' => $this->product->id,
-            'rating'     => 4,
-            'body'       => 'First.',
-            'status'     => 'pending',
+            'rating' => 4,
+            'body' => 'First.',
+            'status' => 'pending',
         ]);
 
-        $this->expectException(\Illuminate\Database\QueryException::class);
+        $this->expectException(QueryException::class);
 
         Review::create([
-            'user_id'    => $this->customer->id,
+            'user_id' => $this->customer->id,
             'product_id' => $this->product->id,
-            'rating'     => 5,
-            'body'       => 'Second.',
-            'status'     => 'pending',
+            'rating' => 5,
+            'body' => 'Second.',
+            'status' => 'pending',
         ]);
     }
 
@@ -234,8 +238,8 @@ class ReviewIntegrityTest extends TestCase
 
         $this->postReview([
             'product_uuid' => $this->product->uuid,
-            'rating'       => 2,
-            'body'         => 'Changed my mind after a week.',
+            'rating' => 2,
+            'body' => 'Changed my mind after a week.',
         ])->assertStatus(201);
 
         $review = Review::firstOrFail();
@@ -252,12 +256,12 @@ class ReviewIntegrityTest extends TestCase
 
         // A review written before delivery (legacy/unverified path).
         $review = Review::create([
-            'user_id'    => $this->customer->id,
+            'user_id' => $this->customer->id,
             'product_id' => $this->product->id,
-            'order_id'   => $order->id,
-            'rating'     => 5,
-            'body'       => 'Written while in transit.',
-            'status'     => 'approved',
+            'order_id' => $order->id,
+            'rating' => 5,
+            'body' => 'Written while in transit.',
+            'status' => 'approved',
         ]);
 
         $this->assertFalse($review->fresh()->is_verified_purchase);

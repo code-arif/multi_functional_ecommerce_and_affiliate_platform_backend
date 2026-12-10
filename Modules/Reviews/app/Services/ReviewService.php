@@ -2,15 +2,15 @@
 
 namespace Modules\Reviews\Services;
 
-use Modules\Reviews\Models\Review;
-use Modules\Reviews\Models\ReviewHelpfulVote;
-use Modules\Product\Models\Product;;
 use App\Models\User;
-use Modules\Orders\Enums\OrderStatus;
-use Modules\Orders\Models\Order;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
+use Modules\Orders\Enums\OrderStatus;
+use Modules\Orders\Models\Order;
+use Modules\Product\Models\Product;
+use Modules\Reviews\Models\Review;
+use Modules\Reviews\Models\ReviewHelpfulVote;
 
 class ReviewService
 {
@@ -38,15 +38,15 @@ class ReviewService
         }
 
         $attributes = [
-            'order_id'    => $order?->id,
-            'rating'      => $data['rating'],
-            'title'       => $data['title'] ?? null,
-            'body'        => $data['body'],
-            'images'      => $data['images'] ?? [],
+            'order_id' => $order?->id,
+            'rating' => $data['rating'],
+            'title' => $data['title'] ?? null,
+            'body' => $data['body'],
+            'images' => $data['images'] ?? [],
             // A resolved order is, by construction, this customer's delivered order
             // containing this product.
             'is_verified_purchase' => $order !== null,
-            'status'      => config('ecommerce.features.review_auto_approve', false) ? 'approved' : 'pending',
+            'status' => config('ecommerce.features.review_auto_approve', false) ? 'approved' : 'pending',
         ];
 
         if ($existing) {
@@ -55,7 +55,7 @@ class ReviewService
             $review = $existing->fresh();
         } else {
             $review = Review::create($attributes + [
-                'user_id'    => $user->id,
+                'user_id' => $user->id,
                 'product_id' => $product->id,
             ]);
         }
@@ -77,7 +77,7 @@ class ReviewService
      */
     private function resolveReviewOrder(User $user, Product $product, ?string $orderUuid): ?Order
     {
-        if (!empty($orderUuid)) {
+        if (! empty($orderUuid)) {
             $order = Order::findByUuidOrFail($orderUuid);
 
             if ((int) $order->user_id !== (int) $user->id) {
@@ -86,7 +86,7 @@ class ReviewService
                 ]);
             }
 
-            if (!$order->items()->where('product_id', $product->id)->exists()) {
+            if (! $order->items()->where('product_id', $product->id)->exists()) {
                 throw ValidationException::withMessages([
                     'order_uuid' => 'That order does not contain this product.',
                 ]);
@@ -108,7 +108,7 @@ class ReviewService
             ->orderByDesc('id')
             ->first();
 
-        if (!$delivered && config('ecommerce.features.reviews_require_purchase', false)) {
+        if (! $delivered && config('ecommerce.features.reviews_require_purchase', false)) {
             throw ValidationException::withMessages([
                 'product_uuid' => 'You can only review a product you have received.',
             ]);
@@ -128,10 +128,10 @@ class ReviewService
         }
 
         $review->update([
-            'rating'  => $data['rating'] ?? $review->rating,
-            'title'   => $data['title'] ?? $review->title,
-            'body'    => $data['body'] ?? $review->body,
-            'images'  => $data['images'] ?? $review->images,
+            'rating' => $data['rating'] ?? $review->rating,
+            'title' => $data['title'] ?? $review->title,
+            'body' => $data['body'] ?? $review->body,
+            'images' => $data['images'] ?? $review->images,
         ]);
 
         return $review->fresh();
@@ -139,7 +139,7 @@ class ReviewService
 
     public function deleteReview(Review $review, User $user): void
     {
-        if ($review->user_id !== $user->id && !$user->hasPermission('reviews.moderate')) {
+        if ($review->user_id !== $user->id && ! $user->hasPermission('reviews.moderate')) {
             abort(403, 'You can only delete your own reviews.');
         }
 
@@ -161,16 +161,16 @@ class ReviewService
 
         if ($existing) {
             return [
-                'action'  => 'already_voted',
+                'action' => 'already_voted',
                 'helpful' => true,
-                'count'   => $review->helpful_count,
+                'count' => $review->helpful_count,
             ];
         }
 
         DB::transaction(function () use ($review, $user) {
             ReviewHelpfulVote::create([
                 'review_id' => $review->id,
-                'user_id'   => $user->id,
+                'user_id' => $user->id,
             ]);
 
             $review->increment('helpful_count');
@@ -178,13 +178,13 @@ class ReviewService
 
         Log::info('Review marked helpful', [
             'review_id' => $review->id,
-            'user_id'   => $user->id,
+            'user_id' => $user->id,
         ]);
 
         return [
-            'action'  => 'voted',
+            'action' => 'voted',
             'helpful' => true,
-            'count'   => $review->fresh()->helpful_count,
+            'count' => $review->fresh()->helpful_count,
         ];
     }
 
@@ -194,11 +194,11 @@ class ReviewService
             ->where('user_id', $user->id)
             ->first();
 
-        if (!$existing) {
+        if (! $existing) {
             return [
-                'action'  => 'not_voted',
+                'action' => 'not_voted',
                 'helpful' => false,
-                'count'   => $review->helpful_count,
+                'count' => $review->helpful_count,
             ];
         }
 
@@ -208,9 +208,9 @@ class ReviewService
         });
 
         return [
-            'action'  => 'unvoted',
+            'action' => 'unvoted',
             'helpful' => false,
-            'count'   => $review->fresh()->helpful_count,
+            'count' => $review->fresh()->helpful_count,
         ];
     }
 
@@ -219,17 +219,17 @@ class ReviewService
     public function respondToReview(Review $review, User $vendorUser, string $response): Review
     {
         $vendor = $vendorUser->vendor;
-        if (!$vendor) {
+        if (! $vendor) {
             abort(403, 'Only vendors can respond to reviews.');
         }
 
         $product = $review->product;
-        if (!$product || $product->vendor_id !== $vendor->id) {
+        if (! $product || $product->vendor_id !== $vendor->id) {
             abort(403, 'You can only respond to reviews for your own products.');
         }
 
         $review->update([
-            'vendor_response'     => $response,
+            'vendor_response' => $response,
             'vendor_responded_at' => now(),
         ]);
 
@@ -248,7 +248,7 @@ class ReviewService
         $query = Review::with('product')
             ->where('user_id', $user->id);
 
-        if (!empty($filters['status'])) {
+        if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);
         }
 
@@ -260,33 +260,33 @@ class ReviewService
         $query = $product->reviews()->with('user');
 
         // Apply filters
-        if (!empty($filters['rating'])) {
+        if (! empty($filters['rating'])) {
             $query->where('rating', $filters['rating']);
         }
-        if (!empty($filters['status'])) {
+        if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);
         }
-        if (!empty($filters['has_images'])) {
+        if (! empty($filters['has_images'])) {
             $query->where(function ($q) {
                 $q->whereNotNull('images')->where('images', '!=', '[]');
             });
         }
-        if (!empty($filters['verified_only'])) {
+        if (! empty($filters['verified_only'])) {
             $query->where('is_verified_purchase', true);
         }
-        if (!empty($filters['has_vendor_response'])) {
+        if (! empty($filters['has_vendor_response'])) {
             $query->whereNotNull('vendor_response');
         }
 
         // Sorting
         $sort = $filters['sort'] ?? 'newest';
         match ($sort) {
-            'newest'          => $query->latest(),
-            'oldest'          => $query->oldest(),
-            'highest'         => $query->orderBy('rating', 'desc'),
-            'lowest'          => $query->orderBy('rating', 'asc'),
-            'most_helpful'    => $query->orderBy('helpful_count', 'desc'),
-            default           => $query->latest(),
+            'newest' => $query->latest(),
+            'oldest' => $query->oldest(),
+            'highest' => $query->orderBy('rating', 'desc'),
+            'lowest' => $query->orderBy('rating', 'asc'),
+            'most_helpful' => $query->orderBy('helpful_count', 'desc'),
+            default => $query->latest(),
         };
 
         return $query->paginate($filters['per_page'] ?? 10);
@@ -302,7 +302,7 @@ class ReviewService
         for ($i = 5; $i >= 1; $i--) {
             $count = $approved->where('rating', $i)->count();
             $distribution[$i] = [
-                'count'  => $count,
+                'count' => $count,
                 'percent' => $approved->count() > 0
                     ? round(($count / $approved->count()) * 100, 1)
                     : 0,
@@ -310,14 +310,14 @@ class ReviewService
         }
 
         return [
-            'average_rating'     => (float) $product->average_rating,
-            'total_reviews'      => (int) $product->total_reviews,
-            'total_pending'      => $allReviews->where('status', 'pending')->count(),
-            'total_rejected'     => $allReviews->where('status', 'rejected')->count(),
-            'verified_count'     => $approved->where('is_verified_purchase', true)->count(),
-            'with_images_count'  => $allReviews->where('status', 'approved')
-                ->filter(fn($r) => !empty($r->images))->count(),
-            'distribution'       => $distribution,
+            'average_rating' => (float) $product->average_rating,
+            'total_reviews' => (int) $product->total_reviews,
+            'total_pending' => $allReviews->where('status', 'pending')->count(),
+            'total_rejected' => $allReviews->where('status', 'rejected')->count(),
+            'verified_count' => $approved->where('is_verified_purchase', true)->count(),
+            'with_images_count' => $allReviews->where('status', 'approved')
+                ->filter(fn ($r) => ! empty($r->images))->count(),
+            'distribution' => $distribution,
         ];
     }
 
@@ -329,12 +329,14 @@ class ReviewService
         if ($review->product) {
             $review->product->recalculateRating();
         }
+
         return $review->fresh();
     }
 
     public function rejectReview(Review $review): Review
     {
         $review->update(['status' => 'rejected']);
+
         return $review->fresh();
     }
 

@@ -36,8 +36,8 @@ return new class extends Migration
 
         if ($duplicates->isNotEmpty()) {
             throw new RuntimeException(
-                'reviews contains ' . $duplicates->count() . ' duplicate (product, user, order) group(s); '
-                . 'merge them before running this migration.'
+                'reviews contains '.$duplicates->count().' duplicate (product, user, order) group(s); '
+                .'merge them before running this migration.'
             );
         }
 

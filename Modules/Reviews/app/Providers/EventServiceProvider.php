@@ -2,11 +2,11 @@
 
 namespace Modules\Reviews\Providers;
 
+use Illuminate\Foundation\Support\Providers\EventServiceProvider as ServiceProvider;
 use Modules\Orders\Models\Order;
 use Modules\Reviews\Models\Review;
 use Modules\Reviews\Observers\OrderReviewVerificationObserver;
 use Modules\Reviews\Policies\ReviewPolicy;
-use Illuminate\Foundation\Support\Providers\EventServiceProvider as ServiceProvider;
 
 class EventServiceProvider extends ServiceProvider
 {

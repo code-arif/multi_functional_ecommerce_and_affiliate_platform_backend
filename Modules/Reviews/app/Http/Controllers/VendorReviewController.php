@@ -2,13 +2,13 @@
 
 namespace Modules\Reviews\Http\Controllers;
 
-use Modules\Reviews\Services\ReviewService;
-use Modules\Reviews\Models\Review;
-use Modules\Reviews\Http\Resources\ReviewResource;
-use Modules\Product\Models\Product;;
-use Modules\Core\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Modules\Core\Traits\ApiResponse;
+use Modules\Product\Models\Product;
+use Modules\Reviews\Http\Resources\ReviewResource;
+use Modules\Reviews\Models\Review;
+use Modules\Reviews\Services\ReviewService;
 
 class VendorReviewController
 {
@@ -23,7 +23,9 @@ class VendorReviewController
     public function index(Request $request): JsonResponse
     {
         $vendor = $request->user()->vendor;
-        if (!$vendor) return $this->errorResponse('Not a vendor.', null, 403);
+        if (! $vendor) {
+            return $this->errorResponse('Not a vendor.', null, 403);
+        }
 
         $productIds = Product::where('vendor_id', $vendor->id)->pluck('id');
 
