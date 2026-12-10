@@ -2,10 +2,10 @@
 
 namespace Modules\Auth\Http\Controllers;
 
-use Modules\Auth\Services\PasswordResetService;
-use Modules\Core\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Modules\Auth\Services\PasswordResetService;
+use Modules\Core\Traits\ApiResponse;
 
 class PasswordResetController
 {
@@ -38,9 +38,9 @@ class PasswordResetController
     public function reset(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'email'                 => 'required|email',
-            'code'                  => 'required|string|size:6',
-            'password'              => 'required|string|min:8|confirmed',
+            'email' => 'required|email',
+            'code' => 'required|string|size:6',
+            'password' => 'required|string|min:8|confirmed',
             'password_confirmation' => 'required|string',
         ]);
 
@@ -50,7 +50,7 @@ class PasswordResetController
             $validated['password']
         );
 
-        if (!$result['success']) {
+        if (! $result['success']) {
             return $this->errorResponse($result['message'], null, 422);
         }
 
@@ -64,8 +64,8 @@ class PasswordResetController
     public function change(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'current_password'      => 'required|string',
-            'password'              => 'required|string|min:8|confirmed',
+            'current_password' => 'required|string',
+            'password' => 'required|string|min:8|confirmed',
             'password_confirmation' => 'required|string',
         ]);
 
@@ -75,7 +75,7 @@ class PasswordResetController
             $validated['password']
         );
 
-        if (!$result['success']) {
+        if (! $result['success']) {
             return $this->errorResponse($result['message'], null, 422);
         }
 

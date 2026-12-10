@@ -9,6 +9,7 @@ use Modules\Core\Traits\HasUuid;
 class Device extends Model
 {
     use HasUuid;
+
     protected $fillable = [
         'user_id',
         'device_name',
@@ -24,7 +25,7 @@ class Device extends Model
 
     protected $casts = [
         'last_active_at' => 'datetime',
-        'is_trusted'     => 'boolean',
+        'is_trusted' => 'boolean',
     ];
 
     public function user()

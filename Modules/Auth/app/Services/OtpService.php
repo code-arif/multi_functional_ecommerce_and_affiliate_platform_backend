@@ -2,10 +2,10 @@
 
 namespace Modules\Auth\Services;
 
-use Modules\Auth\Models\OtpCode;
 use App\Models\User;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Str;
+use Modules\Auth\Models\OtpCode;
 
 class OtpService
 {
@@ -21,12 +21,12 @@ class OtpService
         $destination = $destination ?? $user->email;
 
         $otp = OtpCode::create([
-            'user_id'     => $user->id,
-            'code'        => $code,
-            'type'        => $type,
-            'channel'     => $channel,
+            'user_id' => $user->id,
+            'code' => $code,
+            'type' => $type,
+            'channel' => $channel,
             'destination' => $destination,
-            'expires_at'  => now()->addMinutes(10),
+            'expires_at' => now()->addMinutes(10),
         ]);
 
         $this->send($otp, $user);
@@ -44,7 +44,7 @@ class OtpService
             ->latest()
             ->first();
 
-        if (!$otp) {
+        if (! $otp) {
             return false;
         }
 
@@ -63,7 +63,7 @@ class OtpService
             ->latest()
             ->first();
 
-        if (!$otp) {
+        if (! $otp) {
             return null;
         }
 
@@ -83,17 +83,17 @@ class OtpService
                             ->subject("Your {$otp->type} code");
                     }
                 );
-                \Illuminate\Support\Facades\Log::info("OTP sent to {$user->email}: {$otp->code} (type: {$otp->type})");
+                Log::info("OTP sent to {$user->email}: {$otp->code} (type: {$otp->type})");
             } catch (\Exception $e) {
-                \Illuminate\Support\Facades\Log::error('Failed to send OTP email', [
+                Log::error('Failed to send OTP email', [
                     'user_id' => $user->id,
-                    'email'   => $user->email,
-                    'type'    => $otp->type,
-                    'error'   => $e->getMessage(),
+                    'email' => $user->email,
+                    'type' => $otp->type,
+                    'error' => $e->getMessage(),
                 ]);
             }
         } else {
-            \Illuminate\Support\Facades\Log::info("SMS OTP for {$user->phone}: {$otp->code} (type: {$otp->type})");
+            Log::info("SMS OTP for {$user->phone}: {$otp->code} (type: {$otp->type})");
         }
     }
 }

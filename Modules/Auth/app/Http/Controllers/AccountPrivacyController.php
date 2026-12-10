@@ -12,9 +12,7 @@ class AccountPrivacyController
 {
     use ApiResponse;
 
-    public function __construct(private PrivacyService $privacy)
-    {
-    }
+    public function __construct(private PrivacyService $privacy) {}
 
     /**
      * GET /api/v1/auth/data-export

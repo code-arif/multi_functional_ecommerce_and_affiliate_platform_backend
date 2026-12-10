@@ -25,8 +25,9 @@ class AuthController
     public function register(RegisterRequest $request): JsonResponse
     {
         $result = $this->authService->register($request->validated());
+
         return $this->createdResponse([
-            'user'  => new UserResource($result['user']),
+            'user' => new UserResource($result['user']),
             'token' => $result['token'],
         ], 'Registration successful.');
     }
@@ -37,10 +38,10 @@ class AuthController
         $result = $this->authService->vendorRegister($request->validated());
 
         return $this->createdResponse([
-            'user'   => new UserResource($result['user']),
-            'shop'   => new VendorResource($result['vendor']->load('profile')),
+            'user' => new UserResource($result['user']),
+            'shop' => new VendorResource($result['vendor']->load('profile')),
             'vendor' => new VendorResource($result['vendor']->load('profile')),
-            'token'  => $result['token'],
+            'token' => $result['token'],
             'status' => 'pending',
         ], 'Vendor registration submitted successfully. Your shop is pending approval.');
     }
@@ -53,8 +54,9 @@ class AuthController
             $request->device_name ?? 'api',
             $request->ip()
         );
+
         return $this->successResponse([
-            'user'  => new UserResource($result['user']->load('roles', 'vendor')),
+            'user' => new UserResource($result['user']->load('roles', 'vendor')),
             'token' => $result['token'],
         ], 'Login successful.');
     }
@@ -66,11 +68,12 @@ class AuthController
             $request->only('email', 'password'),
             $request->ip()
         );
+
         return $this->successResponse([
             'user' => new UserResource($result['user']),
             'token' => $result['token'],
             'permissions' => $result['user']->roles
-                ->flatMap(fn($r) => $r->permissions)
+                ->flatMap(fn ($r) => $r->permissions)
                 ->pluck('name')
                 ->unique()
                 ->values(),
@@ -86,12 +89,12 @@ class AuthController
         );
 
         return $this->successResponse([
-            'user'        => new UserResource($result['user']),
-            'token'       => $result['token'],
-            'shop'        => new VendorResource($result['vendor']->load(['profile', 'addresses'])),
+            'user' => new UserResource($result['user']),
+            'token' => $result['token'],
+            'shop' => new VendorResource($result['vendor']->load(['profile', 'addresses'])),
             // What the panel may show: `['*']` for the owner, the grant otherwise.
             'permissions' => $result['permissions'] ?? [],
-            'is_owner'    => $result['is_owner'] ?? true,
+            'is_owner' => $result['is_owner'] ?? true,
         ], 'Vendor login successful.');
     }
 
@@ -99,6 +102,7 @@ class AuthController
     public function logout(Request $request): JsonResponse
     {
         $this->authService->logout($request->user());
+
         return $this->noContentResponse('Logged out successfully.');
     }
 
@@ -106,6 +110,7 @@ class AuthController
     public function logoutAll(Request $request): JsonResponse
     {
         $this->authService->logoutAll($request->user());
+
         return $this->noContentResponse('Logged out from all devices.');
     }
 
@@ -136,7 +141,7 @@ class AuthController
         ]);
 
         if ($request->has('password')) {
-            if (!password_verify($request->current_password, $request->user()->password)) {
+            if (! password_verify($request->current_password, $request->user()->password)) {
                 return $this->errorResponse('Current password is incorrect.', null, 422);
             }
         }

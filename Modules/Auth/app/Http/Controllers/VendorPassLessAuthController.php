@@ -1,4 +1,5 @@
 <?php
+
 namespace Modules\Auth\Http\Controllers;
 
 use App\Http\Controllers\Controller;
@@ -8,8 +9,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Modules\Auth\Services\PasswordlessAuthService;
 use Modules\Auth\Transformers\UserResource;
-use Modules\Vendor\Transformers\VendorResource;
 use Modules\Core\Traits\ApiResponse;
+use Modules\Vendor\Transformers\VendorResource;
 
 class VendorPassLessAuthController extends Controller
 {

@@ -25,9 +25,8 @@ class PasswordlessAuthService
     /**
      * Step 1: Send a 6-digit OTP to the user's email.
      *
-     * @param  User   $user  The user to send the OTP to
-     * @param  string $type  OTP type (e.g. 'admin_passwordless', 'vendor_passwordless')
-     * @return OtpCode
+     * @param  User  $user  The user to send the OTP to
+     * @param  string  $type  OTP type (e.g. 'admin_passwordless', 'vendor_passwordless')
      */
     public function sendOtp(User $user, string $type): OtpCode
     {
@@ -60,9 +59,9 @@ class PasswordlessAuthService
     /**
      * Step 2: Verify the OTP and create an authenticated session.
      *
-     * @param  User   $user  The user attempting to log in
-     * @param  string $code  The 6-digit OTP code
-     * @param  string $type  OTP type (must match the type used in sendOtp)
+     * @param  User  $user  The user attempting to log in
+     * @param  string  $code  The 6-digit OTP code
+     * @param  string  $type  OTP type (must match the type used in sendOtp)
      * @return array{success: bool, message: string, user?: User, token?: string, permissions?: array}
      */
     public function verifyOtp(User $user, string $code, string $type): array
@@ -75,7 +74,7 @@ class PasswordlessAuthService
             ->latest()
             ->first();
 
-        if (!$otp) {
+        if (! $otp) {
             return [
                 'success' => false,
                 'message' => 'Invalid or expired OTP code.',
@@ -96,17 +95,17 @@ class PasswordlessAuthService
 
         // Resolve permissions from Spatie roles
         $permissions = $user->roles
-            ->flatMap(fn($r) => $r->permissions)
+            ->flatMap(fn ($r) => $r->permissions)
             ->pluck('name')
             ->unique()
             ->values()
             ->toArray();
 
         return [
-            'success'     => true,
-            'message'     => 'Login successful.',
-            'user'        => $user,
-            'token'       => $token,
+            'success' => true,
+            'message' => 'Login successful.',
+            'user' => $user,
+            'token' => $token,
             'permissions' => $permissions,
         ];
     }
@@ -127,9 +126,9 @@ class PasswordlessAuthService
         } catch (\Exception $e) {
             Log::error('Failed to send passwordless OTP email', [
                 'user_id' => $user->id,
-                'email'   => $user->email,
-                'type'    => $otp->type,
-                'error'   => $e->getMessage(),
+                'email' => $user->email,
+                'type' => $otp->type,
+                'error' => $e->getMessage(),
             ]);
         }
     }
@@ -140,9 +139,9 @@ class PasswordlessAuthService
     private function buildEmailSubject(OtpCode $otp): string
     {
         return match ($otp->type) {
-            'admin_passwordless'  => 'Your Admin Login Verification Code',
+            'admin_passwordless' => 'Your Admin Login Verification Code',
             'vendor_passwordless' => 'Your Vendor Login Verification Code',
-            default               => 'Your Login Verification Code',
+            default => 'Your Login Verification Code',
         };
     }
 
@@ -152,18 +151,18 @@ class PasswordlessAuthService
     private function buildEmailBody(User $user, OtpCode $otp): string
     {
         $greeting = match ($otp->type) {
-            'admin_passwordless'  => 'Hello Admin,',
+            'admin_passwordless' => 'Hello Admin,',
             'vendor_passwordless' => 'Hello Vendor,',
-            default               => 'Hello ' . ($user->name ?? 'User') . ',',
+            default => 'Hello '.($user->name ?? 'User').',',
         };
 
         return implode("\n\n", [
             $greeting,
             "Your verification code is: {$otp->code}",
-            "This code expires in 10 minutes.",
-            "If you did not request this code, please ignore this email.",
-            "---",
-            "This is an automated message. Please do not reply.",
+            'This code expires in 10 minutes.',
+            'If you did not request this code, please ignore this email.',
+            '---',
+            'This is an automated message. Please do not reply.',
         ]);
     }
 }

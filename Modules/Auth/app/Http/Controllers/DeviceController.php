@@ -2,10 +2,10 @@
 
 namespace Modules\Auth\Http\Controllers;
 
-use Modules\Auth\Services\DeviceService;
-use Modules\Core\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Modules\Auth\Services\DeviceService;
+use Modules\Core\Traits\ApiResponse;
 
 class DeviceController
 {
@@ -20,6 +20,7 @@ class DeviceController
     public function index(Request $request): JsonResponse
     {
         $devices = $this->deviceService->getUserDevices($request->user());
+
         return $this->successResponse($devices);
     }
 
@@ -31,7 +32,7 @@ class DeviceController
     {
         $revoked = $this->deviceService->revokeDevice($request->user(), $device);
 
-        if (!$revoked) {
+        if (! $revoked) {
             return $this->errorResponse('Device not found.', null, 404);
         }
 
@@ -59,7 +60,7 @@ class DeviceController
     {
         $trusted = $this->deviceService->trustDevice($request->user(), $device);
 
-        if (!$trusted) {
+        if (! $trusted) {
             return $this->errorResponse('Device not found.', null, 404);
         }
 

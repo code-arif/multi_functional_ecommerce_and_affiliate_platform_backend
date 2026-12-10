@@ -2,11 +2,11 @@
 
 namespace Modules\Auth\Http\Controllers;
 
-use Modules\Auth\Services\OtpService;
 use App\Models\User;
-use Modules\Core\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Modules\Auth\Services\OtpService;
+use Modules\Core\Traits\ApiResponse;
 
 class OtpController
 {
@@ -21,14 +21,14 @@ class OtpController
     public function send(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'type'    => 'required|string|in:email_verification,password_reset,login',
+            'type' => 'required|string|in:email_verification,password_reset,login',
             'channel' => 'nullable|string|in:email,sms',
-            'email'   => 'nullable|email|exists:users,email',
+            'email' => 'nullable|email|exists:users,email',
         ]);
 
         $user = $request->user() ?? User::where('email', $validated['email'] ?? $request->email)->first();
 
-        if (!$user) {
+        if (! $user) {
             return $this->successResponse(null, 'If the account exists, an OTP has been sent.');
         }
 
@@ -58,7 +58,7 @@ class OtpController
 
         $user = $request->user() ?? User::where('email', $request->email)->first();
 
-        if (!$user) {
+        if (! $user) {
             return $this->errorResponse('Invalid request.', null, 400);
         }
 
@@ -68,7 +68,7 @@ class OtpController
             $validated['type']
         );
 
-        if (!$verified) {
+        if (! $verified) {
             return $this->errorResponse('Invalid or expired OTP code.', null, 422);
         }
 
@@ -79,7 +79,7 @@ class OtpController
 
         return $this->successResponse([
             'verified' => true,
-            'type'     => $validated['type'],
+            'type' => $validated['type'],
         ], 'OTP verified successfully.');
     }
 }

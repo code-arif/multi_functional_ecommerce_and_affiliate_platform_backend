@@ -3,8 +3,8 @@
 namespace Modules\Auth\Models;
 
 use App\Models\User;
-use Modules\Core\Traits\HasUuid;
 use Illuminate\Database\Eloquent\Model;
+use Modules\Core\Traits\HasUuid;
 
 class OtpCode extends Model
 {
@@ -22,7 +22,7 @@ class OtpCode extends Model
 
     protected $casts = [
         'expires_at' => 'datetime',
-        'used_at'    => 'datetime',
+        'used_at' => 'datetime',
     ];
 
     public function user()
@@ -53,11 +53,11 @@ class OtpCode extends Model
 
     public function getIsUsedAttribute(): bool
     {
-        return !is_null($this->used_at);
+        return ! is_null($this->used_at);
     }
 
     public function getIsValidAttribute(): bool
     {
-        return !$this->is_used && !$this->is_expired;
+        return ! $this->is_used && ! $this->is_expired;
     }
 }

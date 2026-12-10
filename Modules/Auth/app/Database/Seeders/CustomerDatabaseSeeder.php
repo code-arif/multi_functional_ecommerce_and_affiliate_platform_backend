@@ -22,10 +22,10 @@ class CustomerDatabaseSeeder extends Seeder
         $customer = User::firstOrCreate(
             ['email' => 'customer@zshop.test'],
             [
-                'name'              => 'Demo Customer',
-                'phone'             => '01700000099',
-                'password'          => Hash::make('12345678'),
-                'status'            => 'active',
+                'name' => 'Demo Customer',
+                'phone' => '01700000099',
+                'password' => Hash::make('12345678'),
+                'status' => 'active',
                 'email_verified_at' => now(),
             ]
         );
@@ -37,15 +37,15 @@ class CustomerDatabaseSeeder extends Seeder
         Address::firstOrCreate(
             ['user_id' => $customer->id, 'is_default' => true],
             [
-                'label'          => 'home',
+                'label' => 'home',
                 'recipient_name' => 'Demo Customer',
-                'phone'          => '01700000099',
-                'email'          => 'customer@zshop.test',
-                'address_line1'  => 'House 12, Road 5, Dhanmondi',
-                'city'           => 'Dhaka',
-                'state'          => 'Dhaka',
-                'postal_code'    => '1205',
-                'country'        => 'Bangladesh',
+                'phone' => '01700000099',
+                'email' => 'customer@zshop.test',
+                'address_line1' => 'House 12, Road 5, Dhanmondi',
+                'city' => 'Dhaka',
+                'state' => 'Dhaka',
+                'postal_code' => '1205',
+                'country' => 'Bangladesh',
             ]
         );
     }

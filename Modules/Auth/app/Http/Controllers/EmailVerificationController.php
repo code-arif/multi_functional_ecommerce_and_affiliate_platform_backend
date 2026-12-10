@@ -2,11 +2,10 @@
 
 namespace Modules\Auth\Http\Controllers;
 
-use App\Models\User;
-use Modules\Auth\Services\OtpService;
-use Modules\Core\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Modules\Auth\Services\OtpService;
+use Modules\Core\Traits\ApiResponse;
 
 class EmailVerificationController
 {
@@ -49,7 +48,7 @@ class EmailVerificationController
 
         $verified = $this->otpService->verify($user, $validated['code'], 'email_verification');
 
-        if (!$verified) {
+        if (! $verified) {
             return $this->errorResponse('Invalid or expired verification code.', null, 422);
         }
 
@@ -65,9 +64,9 @@ class EmailVerificationController
     public function status(Request $request): JsonResponse
     {
         return $this->successResponse([
-            'email'          => $request->user()->email,
-            'is_verified'    => $request->user()->hasVerifiedEmail(),
-            'verified_at'    => $request->user()->email_verified_at,
+            'email' => $request->user()->email,
+            'is_verified' => $request->user()->hasVerifiedEmail(),
+            'verified_at' => $request->user()->email_verified_at,
         ]);
     }
 }

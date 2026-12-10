@@ -34,11 +34,11 @@ class TwoFactorStepUpTest extends TestCase
     private function admin(): User
     {
         $user = User::create([
-            'name'     => 'Admin ' . uniqid(),
-            'email'    => 'admin-' . uniqid() . '@example.com',
-            'phone'    => '+88017' . mt_rand(10000000, 99999999),
+            'name' => 'Admin '.uniqid(),
+            'email' => 'admin-'.uniqid().'@example.com',
+            'phone' => '+88017'.mt_rand(10000000, 99999999),
             'password' => Hash::make('password'),
-            'status'   => 'active',
+            'status' => 'active',
         ]);
         $user->assignRole('super-admin');
 

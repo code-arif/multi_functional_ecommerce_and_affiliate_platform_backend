@@ -38,7 +38,7 @@ class TwoFactorService
     public function code(string $secret, ?int $timestamp = null): string
     {
         $counter = intdiv($timestamp ?? time(), self::PERIOD);
-        $binary = pack('N*', 0) . pack('N*', $counter);
+        $binary = pack('N*', 0).pack('N*', $counter);
         $hash = hash_hmac('sha1', $binary, $this->base32Decode($secret), true);
 
         $offset = ord($hash[19]) & 0x0F;
@@ -77,7 +77,7 @@ class TwoFactorService
     public function provisioningUri(User $user, string $secret): string
     {
         $issuer = config('app.name', 'Zenvex');
-        $label = rawurlencode($issuer . ':' . $user->email);
+        $label = rawurlencode($issuer.':'.$user->email);
 
         return sprintf(
             'otpauth://totp/%s?secret=%s&issuer=%s&algorithm=SHA1&digits=%d&period=%d',
@@ -207,7 +207,7 @@ class TwoFactorService
         $codes = [];
 
         for ($i = 0; $i < self::RECOVERY_CODE_COUNT; $i++) {
-            $codes[] = strtoupper(Str::random(4) . '-' . Str::random(4));
+            $codes[] = strtoupper(Str::random(4).'-'.Str::random(4));
         }
 
         return $codes;

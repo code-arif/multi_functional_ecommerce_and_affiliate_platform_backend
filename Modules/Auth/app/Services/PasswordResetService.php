@@ -5,7 +5,6 @@ namespace Modules\Auth\Services;
 use App\Models\User;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Password;
-use Illuminate\Support\Str;
 
 class PasswordResetService
 {
@@ -18,7 +17,7 @@ class PasswordResetService
     {
         $user = User::where('email', $email)->first();
 
-        if (!$user) {
+        if (! $user) {
             return Password::RESET_LINK_SENT; // Don't reveal if user exists
         }
 
@@ -35,13 +34,13 @@ class PasswordResetService
     {
         $user = User::where('email', $email)->first();
 
-        if (!$user) {
+        if (! $user) {
             return ['success' => false, 'message' => 'Invalid request.'];
         }
 
         $verified = $this->otpService->verify($user, $code, 'password_reset');
 
-        if (!$verified) {
+        if (! $verified) {
             return ['success' => false, 'message' => 'Invalid or expired OTP code.'];
         }
 
@@ -60,7 +59,7 @@ class PasswordResetService
      */
     public function changePassword(User $user, string $currentPassword, string $newPassword): array
     {
-        if (!Hash::check($currentPassword, $user->password)) {
+        if (! Hash::check($currentPassword, $user->password)) {
             return ['success' => false, 'message' => 'Current password is incorrect.'];
         }
 
