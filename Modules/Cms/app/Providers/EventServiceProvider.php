@@ -13,7 +13,7 @@ class EventServiceProvider extends ServiceProvider
 {
     protected $policies = [
         CmsPage::class => CmsPolicy::class,
-        Banner::class  => BannerPolicy::class,
+        Banner::class => BannerPolicy::class,
     ];
 
     protected $observers = [

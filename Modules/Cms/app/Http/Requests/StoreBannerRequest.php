@@ -15,7 +15,7 @@ class StoreBannerRequest extends FormRequest
 
     protected function prepareForValidation(): void
     {
-        if (!$this->has('ends_at') && $this->filled('expires_at')) {
+        if (! $this->has('ends_at') && $this->filled('expires_at')) {
             $this->merge(['ends_at' => $this->input('expires_at')]);
         }
 
@@ -33,20 +33,20 @@ class StoreBannerRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'title'        => 'required|string|max:200',
-            'subtitle'     => 'nullable|string|max:500',
-            'description'  => 'nullable|string',
-            'badge'        => 'nullable|string|max:100',
-            'price_note'   => 'nullable|string|max:150',
-            'image'        => 'required|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
+            'title' => 'required|string|max:200',
+            'subtitle' => 'nullable|string|max:500',
+            'description' => 'nullable|string',
+            'badge' => 'nullable|string|max:100',
+            'price_note' => 'nullable|string|max:150',
+            'image' => 'required|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
             'mobile_image' => 'nullable|image|mimes:jpg,jpeg,png,webp,gif|max:5120',
-            'link'         => 'nullable|string|max:500',
-            'button_text'  => 'nullable|string|max:100',
-            'position'     => ['required', 'string', 'max:60', Rule::in(Banner::POSITIONS)],
-            'sort_order'   => 'nullable|integer|min:0',
-            'is_active'    => 'nullable|boolean',
-            'starts_at'    => 'nullable|date',
-            'ends_at'      => 'nullable|date|after_or_equal:starts_at',
+            'link' => 'nullable|string|max:500',
+            'button_text' => 'nullable|string|max:100',
+            'position' => ['required', 'string', 'max:60', Rule::in(Banner::POSITIONS)],
+            'sort_order' => 'nullable|integer|min:0',
+            'is_active' => 'nullable|boolean',
+            'starts_at' => 'nullable|date',
+            'ends_at' => 'nullable|date|after_or_equal:starts_at',
         ];
     }
 }

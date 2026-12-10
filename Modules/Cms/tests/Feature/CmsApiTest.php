@@ -3,6 +3,7 @@
 namespace Modules\Cms\Tests\Feature;
 
 use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Modules\Cms\Models\Banner;
@@ -11,14 +12,15 @@ use Modules\Cms\Models\CmsMenu;
 use Modules\Cms\Models\CmsPage;
 use Modules\RBAC\Database\Seeders\RBACSeeder;
 use Tests\TestCase;
-use Illuminate\Foundation\Testing\RefreshDatabase;
 
 class CmsApiTest extends TestCase
 {
     use RefreshDatabase;
 
     private CmsPage $publishedPage;
+
     private CmsBlock $block;
+
     private CmsMenu $menu;
 
     protected function setUp(): void
@@ -26,37 +28,37 @@ class CmsApiTest extends TestCase
         parent::setUp();
 
         $this->publishedPage = CmsPage::create([
-            'title'       => 'About Us',
-            'slug'        => 'about-us',
-            'content'     => 'About our company',
-            'excerpt'     => 'Learn about us',
+            'title' => 'About Us',
+            'slug' => 'about-us',
+            'content' => 'About our company',
+            'excerpt' => 'Learn about us',
             'is_published' => true,
             'published_at' => now()->subDay(),
-            'order'       => 1,
+            'order' => 1,
         ]);
 
         CmsPage::create([
-            'title'       => 'Draft Page',
-            'slug'        => 'draft',
-            'content'     => 'Not published',
+            'title' => 'Draft Page',
+            'slug' => 'draft',
+            'content' => 'Not published',
             'is_published' => false,
-            'order'       => 2,
+            'order' => 2,
         ]);
 
         $this->block = CmsBlock::create([
-            'name'      => 'Footer About',
-            'slug'      => 'footer-about',
-            'type'      => 'html',
-            'content'   => '<p>About us footer content</p>',
+            'name' => 'Footer About',
+            'slug' => 'footer-about',
+            'type' => 'html',
+            'content' => '<p>About us footer content</p>',
             'is_active' => true,
-            'order'     => 1,
+            'order' => 1,
         ]);
 
         $this->menu = CmsMenu::create([
-            'name'     => 'Main Header',
-            'slug'     => 'main-header',
+            'name' => 'Main Header',
+            'slug' => 'main-header',
             'location' => 'header',
-            'items'    => [
+            'items' => [
                 ['label' => 'Home', 'url' => '/', 'children' => []],
                 ['label' => 'Shop', 'url' => '/shop', 'children' => []],
             ],
@@ -64,7 +66,7 @@ class CmsApiTest extends TestCase
         ]);
     }
 
-        public function test_public_can_list_published_pages(): void
+    public function test_public_can_list_published_pages(): void
     {
         $response = $this->getJson('/api/v1/cms/pages');
 
@@ -73,7 +75,7 @@ class CmsApiTest extends TestCase
             ->assertJsonPath('data.0.slug', 'about-us');
     }
 
-        public function test_public_can_view_page(): void
+    public function test_public_can_view_page(): void
     {
         $response = $this->getJson('/api/v1/cms/pages/about-us');
 
@@ -82,14 +84,14 @@ class CmsApiTest extends TestCase
             ->assertJsonPath('data.slug', 'about-us');
     }
 
-        public function test_public_cannot_view_draft_page(): void
+    public function test_public_cannot_view_draft_page(): void
     {
         $response = $this->getJson('/api/v1/cms/pages/draft');
 
         $response->assertStatus(404);
     }
 
-        public function test_public_can_list_active_blocks(): void
+    public function test_public_can_list_active_blocks(): void
     {
         $response = $this->getJson('/api/v1/cms/blocks');
 
@@ -98,7 +100,7 @@ class CmsApiTest extends TestCase
             ->assertJsonPath('data.0.slug', 'footer-about');
     }
 
-        public function test_public_can_view_block_by_slug(): void
+    public function test_public_can_view_block_by_slug(): void
     {
         $response = $this->getJson('/api/v1/cms/blocks/footer-about');
 
@@ -106,7 +108,7 @@ class CmsApiTest extends TestCase
             ->assertJsonPath('data.type', 'html');
     }
 
-        public function test_public_can_list_menus(): void
+    public function test_public_can_list_menus(): void
     {
         $response = $this->getJson('/api/v1/cms/menus');
 
@@ -114,7 +116,7 @@ class CmsApiTest extends TestCase
             ->assertJsonCount(1, 'data');
     }
 
-        public function test_public_can_view_menu_by_location(): void
+    public function test_public_can_view_menu_by_location(): void
     {
         $response = $this->getJson('/api/v1/cms/menus/header');
 
@@ -123,31 +125,31 @@ class CmsApiTest extends TestCase
             ->assertJsonCount(2, 'data.items');
     }
 
-        public function test_public_returns_404_for_nonexistent_block(): void
+    public function test_public_returns_404_for_nonexistent_block(): void
     {
         $response = $this->getJson('/api/v1/cms/blocks/nonexistent');
 
         $response->assertStatus(404);
     }
 
-        public function test_public_returns_404_for_nonexistent_menu_location(): void
+    public function test_public_returns_404_for_nonexistent_menu_location(): void
     {
         $response = $this->getJson('/api/v1/cms/menus/nonexistent');
 
         $response->assertStatus(404);
     }
 
-        public function test_public_can_view_homepage(): void
+    public function test_public_can_view_homepage(): void
     {
         Banner::create([
-            'title'      => 'Hero Drone Deal',
-            'subtitle'   => 'Save big today',
-            'badge'      => 'Exclusive Deal',
-            'image'      => 'https://example.com/hero.jpg',
-            'link'       => '/shop',
-            'position'   => 'hero_slider',
+            'title' => 'Hero Drone Deal',
+            'subtitle' => 'Save big today',
+            'badge' => 'Exclusive Deal',
+            'image' => 'https://example.com/hero.jpg',
+            'link' => '/shop',
+            'position' => 'hero_slider',
             'sort_order' => 1,
-            'is_active'  => true,
+            'is_active' => true,
         ]);
 
         $response = $this->getJson('/api/v1/cms/homepage');
@@ -158,31 +160,31 @@ class CmsApiTest extends TestCase
             ->assertJsonPath('data.banners.hero_slider.0.title', 'Hero Drone Deal');
     }
 
-        public function test_public_can_fetch_active_banners_by_position_and_filters_inactive_or_expired(): void
+    public function test_public_can_fetch_active_banners_by_position_and_filters_inactive_or_expired(): void
     {
         Banner::create([
-            'title'      => 'Active Mid Banner',
-            'image'      => 'https://example.com/mid.jpg',
-            'position'   => 'homepage_middle',
+            'title' => 'Active Mid Banner',
+            'image' => 'https://example.com/mid.jpg',
+            'position' => 'homepage_middle',
             'sort_order' => 1,
-            'is_active'  => true,
+            'is_active' => true,
         ]);
 
         Banner::create([
-            'title'      => 'Expired Mid Banner',
-            'image'      => 'https://example.com/expired.jpg',
-            'position'   => 'homepage_middle',
+            'title' => 'Expired Mid Banner',
+            'image' => 'https://example.com/expired.jpg',
+            'position' => 'homepage_middle',
             'sort_order' => 2,
-            'is_active'  => true,
-            'ends_at'    => now()->subDay(),
+            'is_active' => true,
+            'ends_at' => now()->subDay(),
         ]);
 
         Banner::create([
-            'title'      => 'Inactive Mid Banner',
-            'image'      => 'https://example.com/inactive.jpg',
-            'position'   => 'homepage_middle',
+            'title' => 'Inactive Mid Banner',
+            'image' => 'https://example.com/inactive.jpg',
+            'position' => 'homepage_middle',
             'sort_order' => 3,
-            'is_active'  => false,
+            'is_active' => false,
         ]);
 
         $response = $this->getJson('/api/v1/cms/banners/homepage_middle');
@@ -192,7 +194,7 @@ class CmsApiTest extends TestCase
             ->assertJsonPath('data.0.title', 'Active Mid Banner');
     }
 
-        public function test_admin_can_manage_banners(): void
+    public function test_admin_can_manage_banners(): void
     {
         Storage::fake('public');
 
@@ -203,16 +205,16 @@ class CmsApiTest extends TestCase
         $file = UploadedFile::fake()->image('hero.jpg', 1200, 450);
 
         $createResponse = $this->actingAs($admin)->post('/api/v1/admin/banners', [
-            'title'       => 'Summer Electronics Sale',
-            'subtitle'    => 'Up to 30% off selected laptops',
-            'badge'       => 'Hot Offer',
-            'price_note'  => 'Starting at $499',
-            'position'    => 'home_top_left',
-            'link'        => '/shop?category=laptops',
+            'title' => 'Summer Electronics Sale',
+            'subtitle' => 'Up to 30% off selected laptops',
+            'badge' => 'Hot Offer',
+            'price_note' => 'Starting at $499',
+            'position' => 'home_top_left',
+            'link' => '/shop?category=laptops',
             'button_text' => 'Shop Now',
-            'sort_order'  => 1,
-            'is_active'   => true,
-            'image'       => $file,
+            'sort_order' => 1,
+            'is_active' => true,
+            'image' => $file,
         ]);
 
         $createResponse->assertCreated()
@@ -235,7 +237,7 @@ class CmsApiTest extends TestCase
 
         $this->actingAs($admin)
             ->postJson('/api/v1/admin/banners/bulk-status', [
-                'ids'       => [$bannerUuid],
+                'ids' => [$bannerUuid],
                 'is_active' => true,
             ])
             ->assertOk()
@@ -247,7 +249,7 @@ class CmsApiTest extends TestCase
             ->assertOk();
     }
 
-        public function test_public_can_view_settings(): void
+    public function test_public_can_view_settings(): void
     {
         $response = $this->getJson('/api/v1/cms/settings');
 

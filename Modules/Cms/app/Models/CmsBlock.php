@@ -22,9 +22,9 @@ class CmsBlock extends Model
     ];
 
     protected $casts = [
-        'data'      => 'array',
+        'data' => 'array',
         'is_active' => 'boolean',
-        'order'     => 'integer',
+        'order' => 'integer',
     ];
 
     public function resolveRouteBinding($value, $field = null)

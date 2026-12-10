@@ -29,7 +29,7 @@ class CmsPage extends Model
     protected $casts = [
         'is_published' => 'boolean',
         'published_at' => 'datetime',
-        'order'        => 'integer',
+        'order' => 'integer',
     ];
 
     public function resolveRouteBinding($value, $field = null)
@@ -85,16 +85,24 @@ class CmsPage extends Model
 
     public function getOgImageUrlAttribute(): ?string
     {
-        if (!$this->og_image) return null;
+        if (! $this->og_image) {
+            return null;
+        }
+
         return str_starts_with($this->og_image, 'http')
             ? $this->og_image
-            : asset('storage/' . $this->og_image);
+            : asset('storage/'.$this->og_image);
     }
 
     public function getStatusLabelAttribute(): string
     {
-        if ($this->is_scheduled) return 'scheduled';
-        if ($this->is_published) return 'published';
+        if ($this->is_scheduled) {
+            return 'scheduled';
+        }
+        if ($this->is_published) {
+            return 'published';
+        }
+
         return 'draft';
     }
 }

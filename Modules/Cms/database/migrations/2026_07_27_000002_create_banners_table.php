@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        if (!Schema::hasTable('banners')) {
+        if (! Schema::hasTable('banners')) {
             Schema::create('banners', function (Blueprint $table) {
                 $table->id();
                 $table->uuid('uuid')->unique();
@@ -35,19 +35,19 @@ return new class extends Migration
             });
         } else {
             Schema::table('banners', function (Blueprint $table) {
-                if (!Schema::hasColumn('banners', 'description')) {
+                if (! Schema::hasColumn('banners', 'description')) {
                     $table->text('description')->nullable()->after('subtitle');
                 }
-                if (!Schema::hasColumn('banners', 'badge')) {
+                if (! Schema::hasColumn('banners', 'badge')) {
                     $table->string('badge', 100)->nullable()->after('description');
                 }
-                if (!Schema::hasColumn('banners', 'price_note')) {
+                if (! Schema::hasColumn('banners', 'price_note')) {
                     $table->string('price_note', 150)->nullable()->after('badge');
                 }
-                if (!Schema::hasColumn('banners', 'button_text')) {
+                if (! Schema::hasColumn('banners', 'button_text')) {
                     $table->string('button_text', 100)->nullable()->after('link');
                 }
-                if (!Schema::hasColumn('banners', 'ends_at')) {
+                if (! Schema::hasColumn('banners', 'ends_at')) {
                     $table->timestamp('ends_at')->nullable()->after('starts_at');
                 }
                 if (Schema::hasColumn('banners', 'position')) {

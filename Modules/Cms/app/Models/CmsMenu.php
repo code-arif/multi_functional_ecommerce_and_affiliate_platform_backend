@@ -20,7 +20,7 @@ class CmsMenu extends Model
     ];
 
     protected $casts = [
-        'items'     => 'array',
+        'items' => 'array',
         'is_active' => 'boolean',
     ];
 
@@ -54,6 +54,7 @@ class CmsMenu extends Model
     {
         $result = [];
         $this->flattenItems($this->items ?? [], $result);
+
         return $result;
     }
 
@@ -62,7 +63,7 @@ class CmsMenu extends Model
         foreach ($items as $item) {
             $item['depth'] = $depth;
             $result[] = $item;
-            if (!empty($item['children'])) {
+            if (! empty($item['children'])) {
                 $this->flattenItems($item['children'], $result, $depth + 1);
             }
         }

@@ -5,6 +5,7 @@ namespace Modules\Cms\Http\Controllers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Modules\Cms\Http\Requests\StoreCmsPageRequest;
 use Modules\Cms\Http\Requests\UpdateCmsPageRequest;
 use Modules\Cms\Http\Resources\CmsPageResource;
@@ -17,7 +18,7 @@ class AdminCmsPageController
 
     public function index(Request $request): JsonResponse
     {
-        $pages = CmsPage::when($request->search, fn($q) => $q->where('title', 'like', "%{$request->search}%"))
+        $pages = CmsPage::when($request->search, fn ($q) => $q->where('title', 'like', "%{$request->search}%"))
             ->orderBy(DB::raw('`cms_pages`.`order`'))
             ->paginate($request->per_page ?? 20);
 
@@ -34,7 +35,7 @@ class AdminCmsPageController
         $data = $request->validated();
 
         if (empty($data['slug'])) {
-            $data['slug'] = \Illuminate\Support\Str::slug($data['title']);
+            $data['slug'] = Str::slug($data['title']);
         }
         if (($data['is_published'] ?? false) && empty($data['published_at'])) {
             $data['published_at'] = now();
@@ -63,10 +64,10 @@ class AdminCmsPageController
 
     public function toggle(CmsPage $page): JsonResponse
     {
-        $nextState = !$page->is_published;
+        $nextState = ! $page->is_published;
         $page->update([
             'is_published' => $nextState,
-            'published_at' => $nextState && !$page->published_at ? now() : $page->published_at,
+            'published_at' => $nextState && ! $page->published_at ? now() : $page->published_at,
         ]);
 
         return $this->successResponse(
@@ -78,24 +79,24 @@ class AdminCmsPageController
     public function bulkStatus(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'ids'          => 'required|array|min:1',
-            'ids.*'        => 'required',
-            'is_active'    => 'required_without:is_published|boolean',
+            'ids' => 'required|array|min:1',
+            'ids.*' => 'required',
+            'is_active' => 'required_without:is_published|boolean',
             'is_published' => 'required_without:is_active|boolean',
         ]);
 
         $isPublished = (bool) ($data['is_published'] ?? $data['is_active']);
 
         $ids = collect($data['ids']);
-        $numericIds = $ids->filter(fn($v) => is_numeric($v))->map(fn($v) => (int) $v)->all();
-        $uuids = $ids->reject(fn($v) => is_numeric($v))->map(fn($v) => (string) $v)->all();
+        $numericIds = $ids->filter(fn ($v) => is_numeric($v))->map(fn ($v) => (int) $v)->all();
+        $uuids = $ids->reject(fn ($v) => is_numeric($v))->map(fn ($v) => (string) $v)->all();
 
         $pages = CmsPage::query()
             ->where(function ($q) use ($numericIds, $uuids) {
-                if (!empty($numericIds)) {
+                if (! empty($numericIds)) {
                     $q->orWhereIn('id', $numericIds);
                 }
-                if (!empty($uuids)) {
+                if (! empty($uuids)) {
                     $q->orWhereIn('uuid', $uuids);
                 }
             })
@@ -117,7 +118,7 @@ class AdminCmsPageController
         return $this->successResponse(
             [
                 'updated_count' => $updatedCount,
-                'is_published'  => $isPublished,
+                'is_published' => $isPublished,
             ],
             $isPublished
                 ? "{$updatedCount} page(s) activated."
@@ -128,6 +129,7 @@ class AdminCmsPageController
     public function destroy(CmsPage $page): JsonResponse
     {
         $page->delete();
+
         return $this->noContentResponse('Page deleted.');
     }
 }

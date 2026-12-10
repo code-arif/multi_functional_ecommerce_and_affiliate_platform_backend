@@ -2,11 +2,11 @@
 
 namespace Modules\Cms\Services;
 
-use Modules\Cms\Models\CmsPage;
-use Modules\Cms\Models\CmsBlock;
-use Modules\Cms\Models\CmsMenu;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
+use Modules\Cms\Models\CmsBlock;
+use Modules\Cms\Models\CmsMenu;
+use Modules\Cms\Models\CmsPage;
 
 class CmsService
 {
@@ -30,12 +30,14 @@ class CmsService
         if (empty($data['published_at']) && $data['is_published'] ?? false) {
             $data['published_at'] = now();
         }
+
         return CmsPage::create($data);
     }
 
     public function updatePage(CmsPage $page, array $data): CmsPage
     {
         $page->update($data);
+
         return $page->fresh();
     }
 
@@ -71,6 +73,7 @@ class CmsService
             $data['slug'] = Str::slug($data['name']);
         }
         $this->flushTags(['cms.blocks'], ['cms.blocks.active', "cms.block.{$data['slug']}"]);
+
         return CmsBlock::create($data);
     }
 
@@ -78,6 +81,7 @@ class CmsService
     {
         $block->update($data);
         $this->flushTags(['cms.blocks'], ['cms.blocks.active', "cms.block.{$block->slug}"]);
+
         return $block->fresh();
     }
 
@@ -112,6 +116,7 @@ class CmsService
         }
         $location = $data['location'] ?? 'header';
         $this->flushTags(['cms.menus'], ["cms.menu.{$location}"]);
+
         return CmsMenu::create($data);
     }
 
@@ -120,6 +125,7 @@ class CmsService
         $oldLocation = $menu->location;
         $menu->update($data);
         $this->flushTags(['cms.menus'], ["cms.menu.{$oldLocation}", "cms.menu.{$menu->location}"]);
+
         return $menu->fresh();
     }
 

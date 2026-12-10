@@ -32,8 +32,8 @@ class AdminBannerController
             $term = $request->string('search');
             $query->where(function ($q) use ($term) {
                 $q->where('title', 'like', "%{$term}%")
-                  ->orWhere('subtitle', 'like', "%{$term}%")
-                  ->orWhere('position', 'like', "%{$term}%");
+                    ->orWhere('subtitle', 'like', "%{$term}%")
+                    ->orWhere('position', 'like', "%{$term}%");
             });
         }
 
@@ -71,13 +71,13 @@ class AdminBannerController
         $data = $request->validated();
 
         if ($request->hasFile('image')) {
-            if ($banner->image && !str_starts_with($banner->image, 'http')) {
+            if ($banner->image && ! str_starts_with($banner->image, 'http')) {
                 Storage::disk('public')->delete($banner->image);
             }
             $data['image'] = $request->file('image')->store('banners', 'public');
         }
         if ($request->hasFile('mobile_image')) {
-            if ($banner->mobile_image && !str_starts_with($banner->mobile_image, 'http')) {
+            if ($banner->mobile_image && ! str_starts_with($banner->mobile_image, 'http')) {
                 Storage::disk('public')->delete($banner->mobile_image);
             }
             $data['mobile_image'] = $request->file('mobile_image')->store('banners/mobile', 'public');
@@ -90,7 +90,7 @@ class AdminBannerController
 
     public function toggle(Banner $banner): JsonResponse
     {
-        $banner->update(['is_active' => !$banner->is_active]);
+        $banner->update(['is_active' => ! $banner->is_active]);
 
         return $this->successResponse(
             new BannerResource($banner->fresh()),
@@ -101,21 +101,21 @@ class AdminBannerController
     public function bulkStatus(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'ids'       => 'required|array|min:1',
-            'ids.*'     => 'required',
+            'ids' => 'required|array|min:1',
+            'ids.*' => 'required',
             'is_active' => 'required|boolean',
         ]);
 
         $ids = collect($data['ids']);
-        $numericIds = $ids->filter(fn($v) => is_numeric($v))->map(fn($v) => (int) $v)->all();
-        $uuids = $ids->reject(fn($v) => is_numeric($v))->map(fn($v) => (string) $v)->all();
+        $numericIds = $ids->filter(fn ($v) => is_numeric($v))->map(fn ($v) => (int) $v)->all();
+        $uuids = $ids->reject(fn ($v) => is_numeric($v))->map(fn ($v) => (string) $v)->all();
 
         $banners = Banner::query()
             ->where(function ($q) use ($numericIds, $uuids) {
-                if (!empty($numericIds)) {
+                if (! empty($numericIds)) {
                     $q->orWhereIn('id', $numericIds);
                 }
-                if (!empty($uuids)) {
+                if (! empty($uuids)) {
                     $q->orWhereIn('uuid', $uuids);
                 }
             })
@@ -141,7 +141,7 @@ class AdminBannerController
         return $this->successResponse(
             [
                 'updated_count' => $updatedCount,
-                'is_active'     => $isActive,
+                'is_active' => $isActive,
             ],
             $isActive
                 ? "{$updatedCount} banner(s) activated."

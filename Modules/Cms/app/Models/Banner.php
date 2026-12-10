@@ -48,10 +48,10 @@ class Banner extends Model
     ];
 
     protected $casts = [
-        'is_active'  => 'boolean',
+        'is_active' => 'boolean',
         'sort_order' => 'integer',
-        'starts_at'  => 'datetime',
-        'ends_at'    => 'datetime',
+        'starts_at' => 'datetime',
+        'ends_at' => 'datetime',
     ];
 
     public function resolveRouteBinding($value, $field = null)
@@ -90,7 +90,7 @@ class Banner extends Model
 
     public function getImageUrlAttribute(): ?string
     {
-        if (!$this->image) {
+        if (! $this->image) {
             return null;
         }
 
@@ -98,12 +98,12 @@ class Banner extends Model
             return $this->image;
         }
 
-        return asset('storage/' . $this->image);
+        return asset('storage/'.$this->image);
     }
 
     public function getMobileImageUrlAttribute(): ?string
     {
-        if (!$this->mobile_image) {
+        if (! $this->mobile_image) {
             return null;
         }
 
@@ -111,6 +111,6 @@ class Banner extends Model
             return $this->mobile_image;
         }
 
-        return asset('storage/' . $this->mobile_image);
+        return asset('storage/'.$this->mobile_image);
     }
 }
