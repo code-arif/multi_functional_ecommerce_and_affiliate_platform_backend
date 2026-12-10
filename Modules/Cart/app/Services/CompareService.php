@@ -2,9 +2,8 @@
 
 namespace Modules\Cart\Services;
 
-use Modules\Cart\Models\CompareList;
-use Modules\Cart\Models\CompareListItem;
 use App\Models\User;
+use Modules\Cart\Models\CompareList;
 use Modules\Product\Models\Product;
 
 class CompareService
@@ -30,7 +29,7 @@ class CompareService
      */
     public function add(CompareList $list, string $productUuid): array
     {
-        $product = \Modules\Product\Models\Product::findByUuidOrFail($productUuid);
+        $product = Product::findByUuidOrFail($productUuid);
         $productId = $product->id;
 
         if ($list->items()->where('product_id', $productId)->exists()) {
@@ -52,7 +51,7 @@ class CompareService
      */
     public function remove(CompareList $list, string $productUuid): array
     {
-        $productId = \Modules\Product\Models\Product::findByUuidOrFail($productUuid)->id;
+        $productId = Product::findByUuidOrFail($productUuid)->id;
         $list->items()->where('product_id', $productId)->delete();
 
         return ['success' => true, 'message' => 'Removed from compare list.'];
@@ -80,12 +79,14 @@ class CompareService
     public function mergeSessionIntoUser(string $sessionId, User $user): void
     {
         $guestList = CompareList::where('session_id', $sessionId)->whereNull('user_id')->first();
-        if (!$guestList) return;
+        if (! $guestList) {
+            return;
+        }
 
         $userList = CompareList::firstOrCreate(['user_id' => $user->id]);
 
         foreach ($guestList->items as $item) {
-            if (!$userList->items()->where('product_id', $item->product_id)->exists()) {
+            if (! $userList->items()->where('product_id', $item->product_id)->exists()) {
                 $userList->items()->create(['product_id' => $item->product_id]);
             }
         }

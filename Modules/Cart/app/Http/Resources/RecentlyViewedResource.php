@@ -10,16 +10,16 @@ class RecentlyViewedResource extends JsonResource
     {
         return [
             'uuid' => $this->uuid,
-            'product_uuid'        => optional($this->product)?->uuid,
-            'product'        => $this->whenLoaded('product', fn() => [
+            'product_uuid' => optional($this->product)?->uuid,
+            'product' => $this->whenLoaded('product', fn () => [
                 'uuid' => $this->product?->uuid,
-                'name'       => $this->product->name,
-                'slug'       => $this->product->slug,
-                'thumbnail'  => $this->product->thumbnail_url,
-                'price'      => (float) $this->product->current_price,
-                'rating'     => (float) $this->product->average_rating,
+                'name' => $this->product->name,
+                'slug' => $this->product->slug,
+                'thumbnail' => $this->product->thumbnail_url,
+                'price' => (float) $this->product->current_price,
+                'rating' => (float) $this->product->average_rating,
             ]),
-            'viewed_at'      => $this->created_at,
+            'viewed_at' => $this->created_at,
         ];
     }
 }

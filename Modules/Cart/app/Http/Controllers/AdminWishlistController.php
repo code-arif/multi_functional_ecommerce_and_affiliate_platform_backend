@@ -16,6 +16,7 @@ use Modules\Vendor\Models\Vendor;
 class AdminWishlistController extends Controller
 {
     use ApiResponse;
+
     public function __construct(
         private readonly WishlistService $wishlistService,
         private readonly NotificationDispatchService $notificationDispatchService
@@ -92,15 +93,15 @@ class AdminWishlistController extends Controller
             $query->whereNull('products.vendor_id');
         }
 
-        if (!empty($vendorUuid)) {
+        if (! empty($vendorUuid)) {
             $query->where('vendors.uuid', $vendorUuid);
         }
 
-        if (!empty($userUuid)) {
+        if (! empty($userUuid)) {
             $query->where('users.uuid', $userUuid);
         }
 
-        if (!empty($productUuid)) {
+        if (! empty($productUuid)) {
             $query->where('products.uuid', $productUuid);
         }
 
@@ -120,11 +121,11 @@ class AdminWishlistController extends Controller
         }
 
         match ($sort) {
-            'oldest'     => $query->orderBy('wishlists.created_at'),
-            'popular'    => $query->orderByDesc('products.wishlist_count')->orderByDesc('wishlists.created_at'),
+            'oldest' => $query->orderBy('wishlists.created_at'),
+            'popular' => $query->orderByDesc('products.wishlist_count')->orderByDesc('wishlists.created_at'),
             'price_desc' => $query->orderByDesc('products.effective_price')->orderByDesc('wishlists.created_at'),
-            'price_asc'  => $query->orderBy('products.effective_price')->orderByDesc('wishlists.created_at'),
-            default      => $query->orderByDesc('wishlists.created_at'),
+            'price_asc' => $query->orderBy('products.effective_price')->orderByDesc('wishlists.created_at'),
+            default => $query->orderByDesc('wishlists.created_at'),
         };
 
         $wishlists = $query->paginate($perPage);
@@ -136,11 +137,11 @@ class AdminWishlistController extends Controller
             ->whereNull('products.deleted_at');
 
         $summary = [
-            'total_wishlists'           => (clone $baseActive)->count(),
-            'unique_customers'          => (clone $baseActive)->distinct('wishlists.user_id')->count('wishlists.user_id'),
-            'unique_products'           => (clone $baseActive)->distinct('wishlists.product_id')->count('wishlists.product_id'),
-            'vendor_product_wishlists'  => (clone $baseActive)->whereNotNull('products.vendor_id')->count(),
-            'platform_product_wishlists'=> (clone $baseActive)->whereNull('products.vendor_id')->count(),
+            'total_wishlists' => (clone $baseActive)->count(),
+            'unique_customers' => (clone $baseActive)->distinct('wishlists.user_id')->count('wishlists.user_id'),
+            'unique_products' => (clone $baseActive)->distinct('wishlists.product_id')->count('wishlists.product_id'),
+            'vendor_product_wishlists' => (clone $baseActive)->whereNotNull('products.vendor_id')->count(),
+            'platform_product_wishlists' => (clone $baseActive)->whereNull('products.vendor_id')->count(),
         ];
 
         $vendorOptions = Vendor::query()
@@ -154,42 +155,42 @@ class AdminWishlistController extends Controller
             $user = $item->user;
 
             return [
-                'uuid'     => $item->uuid,
+                'uuid' => $item->uuid,
                 'added_at' => $item->created_at?->toISOString(),
-                'user'     => $user ? [
-                    'uuid'       => $user->uuid,
-                    'name'       => $user->name,
-                    'email'      => $user->email,
-                    'phone'      => $user->phone,
+                'user' => $user ? [
+                    'uuid' => $user->uuid,
+                    'name' => $user->name,
+                    'email' => $user->email,
+                    'phone' => $user->phone,
                     'avatar_url' => $user->avatar_url,
-                    'status'     => $user->status,
+                    'status' => $user->status,
                 ] : null,
-                'product'  => $product ? [
-                    'uuid'           => $product->uuid,
-                    'name'           => $product->name,
-                    'slug'           => $product->slug,
-                    'sku'            => $product->sku,
-                    'thumbnail_url'  => $product->thumbnail_url,
-                    'price'          => (float) $product->price,
-                    'sale_price'     => $product->sale_price !== null ? (float) $product->sale_price : null,
-                    'current_price'  => (float) $product->current_price,
+                'product' => $product ? [
+                    'uuid' => $product->uuid,
+                    'name' => $product->name,
+                    'slug' => $product->slug,
+                    'sku' => $product->sku,
+                    'thumbnail_url' => $product->thumbnail_url,
+                    'price' => (float) $product->price,
+                    'sale_price' => $product->sale_price !== null ? (float) $product->sale_price : null,
+                    'current_price' => (float) $product->current_price,
                     'stock_quantity' => (int) ($product->total_stock ?: $product->stock_quantity),
-                    'stock_status'   => $product->stock_status,
-                    'is_in_stock'    => (bool) $product->is_in_stock,
-                    'is_low_stock'   => (bool) $product->is_low_stock,
+                    'stock_status' => $product->stock_status,
+                    'is_in_stock' => (bool) $product->is_in_stock,
+                    'is_low_stock' => (bool) $product->is_low_stock,
                     'wishlist_count' => (int) $product->wishlist_count,
-                    'status'         => $product->status,
-                    'owner_type'     => $product->isPlatformProduct() ? 'platform' : 'vendor',
-                    'category_name'  => $product->category?->name,
-                    'brand_name'     => $product->brand?->name,
+                    'status' => $product->status,
+                    'owner_type' => $product->isPlatformProduct() ? 'platform' : 'vendor',
+                    'category_name' => $product->category?->name,
+                    'brand_name' => $product->brand?->name,
                 ] : null,
-                'vendor'   => $vendor ? [
-                    'uuid'      => $vendor->uuid,
+                'vendor' => $vendor ? [
+                    'uuid' => $vendor->uuid,
                     'shop_name' => $vendor->shop_name,
-                    'slug'      => $vendor->slug,
-                    'email'     => $vendor->email,
-                    'phone'     => $vendor->phone,
-                    'status'    => $vendor->status,
+                    'slug' => $vendor->slug,
+                    'email' => $vendor->email,
+                    'phone' => $vendor->phone,
+                    'status' => $vendor->status,
                 ] : null,
             ];
         })->values();
@@ -197,14 +198,14 @@ class AdminWishlistController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Admin wishlists fetched successfully.',
-            'data'    => $rows,
+            'data' => $rows,
             'summary' => $summary,
             'vendors' => $vendorOptions,
-            'meta'    => [
+            'meta' => [
                 'current_page' => $wishlists->currentPage(),
-                'last_page'    => $wishlists->lastPage(),
-                'per_page'     => $wishlists->perPage(),
-                'total'        => $wishlists->total(),
+                'last_page' => $wishlists->lastPage(),
+                'per_page' => $wishlists->perPage(),
+                'total' => $wishlists->total(),
             ],
         ]);
     }
@@ -218,15 +219,15 @@ class AdminWishlistController extends Controller
             ->where('uuid', $uuid)
             ->first();
 
-        if (!$wishlist || !$wishlist->user) {
+        if (! $wishlist || ! $wishlist->user) {
             return $this->errorResponse('Wishlist entry or customer not found.', null, 404);
         }
 
         $validated = $request->validate([
-            'channel'    => 'required|in:in_app,email,both',
-            'title'      => 'required|string|max:160',
-            'message'    => 'required|string|max:2000',
-            'type'       => 'nullable|string|in:wishlist,promotion,stock,system',
+            'channel' => 'required|in:in_app,email,both',
+            'title' => 'required|string|max:160',
+            'message' => 'required|string|max:2000',
+            'type' => 'nullable|string|in:wishlist,promotion,stock,system',
             'action_url' => 'nullable|string|max:255',
         ]);
 
@@ -235,16 +236,16 @@ class AdminWishlistController extends Controller
         $log = $this->notificationDispatchService->sendToCustomer(
             recipient: $wishlist->user,
             payload: [
-                'channel'    => $validated['channel'],
-                'title'      => $validated['title'],
-                'message'    => $validated['message'],
-                'type'       => $validated['type'] ?? 'wishlist',
+                'channel' => $validated['channel'],
+                'title' => $validated['title'],
+                'message' => $validated['message'],
+                'type' => $validated['type'] ?? 'wishlist',
                 'action_url' => $validated['action_url'] ?? ($product ? "/products/{$product->slug}" : null),
-                'meta'       => [
+                'meta' => [
                     'wishlist_uuid' => $wishlist->uuid,
-                    'vendor_uuid'   => $product?->vendor?->uuid,
-                    'vendor_name'   => $product?->vendor?->shop_name,
-                    'owner_type'    => $product?->isPlatformProduct() ? 'platform' : 'vendor',
+                    'vendor_uuid' => $product?->vendor?->uuid,
+                    'vendor_name' => $product?->vendor?->shop_name,
+                    'owner_type' => $product?->isPlatformProduct() ? 'platform' : 'vendor',
                 ],
             ],
             sender: $request->user(),
@@ -253,12 +254,12 @@ class AdminWishlistController extends Controller
         );
 
         return $this->successResponse([
-            'uuid'        => $log->uuid,
-            'channel'     => $log->channel,
-            'status'      => $log->status,
+            'uuid' => $log->uuid,
+            'channel' => $log->channel,
+            'status' => $log->status,
             'in_app_sent' => $log->in_app_sent,
-            'email_sent'  => $log->email_sent,
-            'sent_at'     => $log->sent_at?->toISOString(),
+            'email_sent' => $log->email_sent,
+            'sent_at' => $log->sent_at?->toISOString(),
         ], 'Customer notification sent successfully.', 201);
     }
 
@@ -269,7 +270,7 @@ class AdminWishlistController extends Controller
     {
         $wishlist = Wishlist::where('uuid', $uuid)->first();
 
-        if (!$wishlist) {
+        if (! $wishlist) {
             return $this->errorResponse('Wishlist entry not found.', null, 404);
         }
 

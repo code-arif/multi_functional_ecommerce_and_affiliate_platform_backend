@@ -63,7 +63,7 @@ class AdminCartController extends Controller
             $query->whereRaw('COALESCE(last_activity_at, updated_at) < ?', [$cutoff24h]);
         }
 
-        if (!empty($vendorUuid)) {
+        if (! empty($vendorUuid)) {
             $vendorId = Vendor::where('uuid', $vendorUuid)->value('id');
             if ($vendorId) {
                 $query->whereHas('items.product', function ($pq) use ($vendorId) {
@@ -96,47 +96,49 @@ class AdminCartController extends Controller
             'highest_value' => $query->withSum('items as items_total_sum', 'total_price')
                 ->orderByDesc('items_total_sum')
                 ->orderByDesc('updated_at'),
-            'most_items'    => $query->withSum('items as items_qty_sum', 'quantity')
+            'most_items' => $query->withSum('items as items_qty_sum', 'quantity')
                 ->orderByDesc('items_qty_sum')
                 ->orderByDesc('updated_at'),
-            'oldest'        => $query->orderByRaw('COALESCE(last_activity_at, updated_at) ASC'),
-            default         => $query->orderByRaw('COALESCE(last_activity_at, updated_at) DESC'),
+            'oldest' => $query->orderByRaw('COALESCE(last_activity_at, updated_at) ASC'),
+            default => $query->orderByRaw('COALESCE(last_activity_at, updated_at) DESC'),
         };
 
         $paginator = $query->paginate($perPage);
 
         $rows = collect($paginator->items())->map(function (Cart $cart) use ($cutoff1h, $cutoff24h) {
             $activityAt = $cart->last_activity_at ?? $cart->updated_at;
+
             return [
-                'uuid'             => $cart->uuid,
-                'is_guest'         => $cart->user_id === null,
-                'session_id'       => $cart->session_id,
-                'coupon_code'      => $cart->coupon_code,
-                'discount_amount'  => (float) $cart->discount_amount,
-                'subtotal'         => (float) $cart->subtotal,
-                'total'            => (float) $cart->total,
-                'item_count'       => (int) $cart->item_count,
-                'is_abandoned_1h'  => $activityAt ? $activityAt->lt($cutoff1h) : false,
+                'uuid' => $cart->uuid,
+                'is_guest' => $cart->user_id === null,
+                'session_id' => $cart->session_id,
+                'coupon_code' => $cart->coupon_code,
+                'discount_amount' => (float) $cart->discount_amount,
+                'subtotal' => (float) $cart->subtotal,
+                'total' => (float) $cart->total,
+                'item_count' => (int) $cart->item_count,
+                'is_abandoned_1h' => $activityAt ? $activityAt->lt($cutoff1h) : false,
                 'is_abandoned_24h' => $activityAt ? $activityAt->lt($cutoff24h) : false,
                 'last_activity_at' => $activityAt?->toIso8601String(),
-                'user'             => $cart->user ? [
-                    'uuid'  => $cart->user->uuid,
-                    'name'  => $cart->user->name,
+                'user' => $cart->user ? [
+                    'uuid' => $cart->user->uuid,
+                    'name' => $cart->user->name,
                     'email' => $cart->user->email,
                     'phone' => $cart->user->phone,
                 ] : null,
-                'items'            => $cart->items->map(function ($item) {
+                'items' => $cart->items->map(function ($item) {
                     $vendor = $item->product?->vendor ?? $item->product?->vendors?->first();
+
                     return [
-                        'uuid'         => $item->uuid,
-                        'quantity'     => (int) $item->quantity,
-                        'unit_price'   => (float) $item->unit_price,
-                        'total_price'  => (float) ($item->total_price ?? $item->total),
+                        'uuid' => $item->uuid,
+                        'quantity' => (int) $item->quantity,
+                        'unit_price' => (float) $item->unit_price,
+                        'total_price' => (float) ($item->total_price ?? $item->total),
                         'product_name' => $item->product?->name ?? 'Unavailable Product',
-                        'product_sku'  => $item->variant?->sku ?? $item->product?->sku,
+                        'product_sku' => $item->variant?->sku ?? $item->product?->sku,
                         'variant_name' => $item->variant?->name,
-                        'thumbnail'    => $item->product?->thumbnail_url,
-                        'vendor_name'  => $vendor?->shop_name ?? 'Platform Catalog',
+                        'thumbnail' => $item->product?->thumbnail_url,
+                        'vendor_name' => $vendor?->shop_name ?? 'Platform Catalog',
                     ];
                 })->values(),
             ];
@@ -145,14 +147,14 @@ class AdminCartController extends Controller
         // Single aggregate pass over non-empty carts for dashboard KPI cards
         $agg = DB::table('carts')
             ->join('cart_items', 'carts.id', '=', 'cart_items.cart_id')
-            ->selectRaw("
+            ->selectRaw('
                 COUNT(DISTINCT carts.id) as active_carts,
                 COUNT(DISTINCT CASE WHEN carts.user_id IS NOT NULL THEN carts.id END) as customer_carts,
                 COUNT(DISTINCT CASE WHEN carts.user_id IS NULL THEN carts.id END) as guest_carts,
                 COUNT(DISTINCT CASE WHEN COALESCE(carts.last_activity_at, carts.updated_at) < ? THEN carts.id END) as abandoned_24h_count,
                 COALESCE(SUM(cart_items.total_price), 0) as potential_revenue,
                 COALESCE(SUM(CASE WHEN COALESCE(carts.last_activity_at, carts.updated_at) < ? THEN cart_items.total_price ELSE 0 END), 0) as abandoned_revenue
-            ", [$cutoff24h, $cutoff24h])
+            ', [$cutoff24h, $cutoff24h])
             ->first();
 
         $vendors = Vendor::query()->select(['uuid', 'shop_name'])->orderBy('shop_name')->get();
@@ -160,21 +162,21 @@ class AdminCartController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Admin carts retrieved successfully.',
-            'data'    => $rows,
+            'data' => $rows,
             'summary' => [
-                'active_carts'        => (int) ($agg->active_carts ?? 0),
-                'customer_carts'      => (int) ($agg->customer_carts ?? 0),
-                'guest_carts'         => (int) ($agg->guest_carts ?? 0),
+                'active_carts' => (int) ($agg->active_carts ?? 0),
+                'customer_carts' => (int) ($agg->customer_carts ?? 0),
+                'guest_carts' => (int) ($agg->guest_carts ?? 0),
                 'abandoned_24h_count' => (int) ($agg->abandoned_24h_count ?? 0),
-                'potential_revenue'   => round((float) ($agg->potential_revenue ?? 0), 2),
-                'abandoned_revenue'   => round((float) ($agg->abandoned_revenue ?? 0), 2),
+                'potential_revenue' => round((float) ($agg->potential_revenue ?? 0), 2),
+                'abandoned_revenue' => round((float) ($agg->abandoned_revenue ?? 0), 2),
             ],
             'vendors' => $vendors,
-            'meta'    => [
+            'meta' => [
                 'current_page' => $paginator->currentPage(),
-                'last_page'    => $paginator->lastPage(),
-                'per_page'     => $paginator->perPage(),
-                'total'        => $paginator->total(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
             ],
         ]);
     }
@@ -186,17 +188,17 @@ class AdminCartController extends Controller
     public function notifyCustomer(Request $request, string $uuid): JsonResponse
     {
         $cart = Cart::with('user', 'items.product')->where('uuid', $uuid)->first();
-        if (!$cart) {
+        if (! $cart) {
             return $this->errorResponse('Cart not found.', null, 404);
         }
 
-        if (!$cart->user) {
+        if (! $cart->user) {
             return $this->errorResponse('Guest carts without a customer account cannot receive reminders.', null, 422);
         }
 
         $validated = $request->validate([
             'channel' => 'nullable|in:in_app,email,both',
-            'title'   => 'required|string|max:160',
+            'title' => 'required|string|max:160',
             'message' => 'required|string|max:2000',
         ]);
 
@@ -211,10 +213,10 @@ class AdminCartController extends Controller
         );
 
         return $this->successResponse([
-            'log_uuid'    => $log->uuid,
-            'status'      => $log->status,
+            'log_uuid' => $log->uuid,
+            'status' => $log->status,
             'in_app_sent' => (bool) $log->in_app_sent,
-            'email_sent'  => (bool) $log->email_sent,
+            'email_sent' => (bool) $log->email_sent,
         ], 'Cart recovery notification sent to customer.');
     }
 
@@ -225,11 +227,11 @@ class AdminCartController extends Controller
     public function bulkNotify(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'cart_uuids'   => 'required|array|min:1|max:200',
+            'cart_uuids' => 'required|array|min:1|max:200',
             'cart_uuids.*' => 'required|string',
-            'channel'      => 'nullable|in:in_app,email,both',
-            'title'        => 'required|string|max:160',
-            'message'      => 'required|string|max:2000',
+            'channel' => 'nullable|in:in_app,email,both',
+            'title' => 'required|string|max:160',
+            'message' => 'required|string|max:2000',
         ]);
 
         $channel = $validated['channel'] ?? 'both';
@@ -250,8 +252,9 @@ class AdminCartController extends Controller
         $failedCount = 0;
 
         foreach ($carts as $cart) {
-            if (!$cart->user) {
+            if (! $cart->user) {
                 $skippedGuestCount++;
+
                 continue;
             }
 
@@ -285,12 +288,12 @@ class AdminCartController extends Controller
         }
 
         return $this->successResponse([
-            'sent_count'          => $sentCount,
-            'in_app_count'        => $inAppCount,
-            'email_count'         => $emailCount,
+            'sent_count' => $sentCount,
+            'in_app_count' => $inAppCount,
+            'email_count' => $emailCount,
             'skipped_guest_count' => $skippedGuestCount,
-            'failed_count'        => $failedCount,
-            'channel'             => $channel,
+            'failed_count' => $failedCount,
+            'channel' => $channel,
         ], "Cart recovery reminder dispatched to {$sentCount} customer(s).");
     }
 
@@ -303,7 +306,7 @@ class AdminCartController extends Controller
     ): NotificationLog {
         $firstProduct = $cart->items->first()?->product;
         $replacements = [
-            '{name}'  => $cart->user->name ?: 'Customer',
+            '{name}' => $cart->user->name ?: 'Customer',
             '{count}' => (string) $cart->item_count,
             '{total}' => number_format((float) $cart->total, 2),
         ];
@@ -314,16 +317,16 @@ class AdminCartController extends Controller
         return $this->notificationDispatchService->sendToCustomer(
             recipient: $cart->user,
             payload: [
-                'title'      => $title,
-                'message'    => $message,
-                'channel'    => $channel,
-                'type'       => 'cart',
+                'title' => $title,
+                'message' => $message,
+                'channel' => $channel,
+                'type' => 'cart',
                 'action_url' => '/cart',
-                'meta'       => [
-                    'cart_uuid'  => $cart->uuid,
+                'meta' => [
+                    'cart_uuid' => $cart->uuid,
                     'item_count' => $cart->item_count,
-                    'subtotal'   => $cart->subtotal,
-                    'total'      => $cart->total,
+                    'subtotal' => $cart->subtotal,
+                    'total' => $cart->total,
                 ],
             ],
             sender: $sender,
@@ -339,7 +342,7 @@ class AdminCartController extends Controller
     public function destroy(string $uuid): JsonResponse
     {
         $cart = Cart::where('uuid', $uuid)->first();
-        if (!$cart) {
+        if (! $cart) {
             return $this->errorResponse('Cart not found.', null, 404);
         }
 
@@ -356,7 +359,7 @@ class AdminCartController extends Controller
     public function bulkDestroy(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'cart_uuids'   => 'required|array|min:1|max:200',
+            'cart_uuids' => 'required|array|min:1|max:200',
             'cart_uuids.*' => 'required|string',
         ]);
 
@@ -369,6 +372,7 @@ class AdminCartController extends Controller
 
         $deletedCount = DB::transaction(function () use ($cartIds) {
             CartItem::whereIn('cart_id', $cartIds)->delete();
+
             return Cart::whereIn('id', $cartIds)->delete();
         });
 

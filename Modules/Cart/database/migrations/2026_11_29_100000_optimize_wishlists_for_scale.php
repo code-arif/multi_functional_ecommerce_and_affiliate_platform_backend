@@ -15,7 +15,7 @@ return new class extends Migration
         });
 
         Schema::table('products', function (Blueprint $table) {
-            if (!Schema::hasColumn('products', 'wishlist_count')) {
+            if (! Schema::hasColumn('products', 'wishlist_count')) {
                 $table->unsignedInteger('wishlist_count')->default(0)->after('total_sold');
             }
             $table->index(['vendor_id', 'wishlist_count'], 'products_vendor_wishlist_idx');

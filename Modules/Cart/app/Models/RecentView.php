@@ -11,6 +11,7 @@ use Modules\Product\Models\Product;
 class RecentView extends Model
 {
     use HasUuid;
+
     protected $table = 'recent_views';
 
     protected $fillable = [

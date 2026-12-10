@@ -13,12 +13,11 @@ use Modules\Product\Models\ProductVariant;
 use Modules\Promotions\Exceptions\FlashSaleException;
 use Modules\Promotions\Models\Coupon;
 use Modules\Promotions\Services\FlashSaleService;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class CartService
 {
-    public function __construct(private FlashSaleService $flashSales)
-    {
-    }
+    public function __construct(private FlashSaleService $flashSales) {}
 
     public function loadCartRelations(Cart $cart): Cart
     {
@@ -40,7 +39,7 @@ class CartService
             $cart = Cart::firstOrCreate(
                 ['user_id' => $user->id],
                 [
-                    'session_id'       => $cleanSessionId ?: Str::random(40),
+                    'session_id' => $cleanSessionId ?: Str::random(40),
                     'last_activity_at' => now(),
                 ]
             );
@@ -51,7 +50,7 @@ class CartService
             );
         } else {
             $cart = Cart::create([
-                'session_id'       => Str::random(40),
+                'session_id' => Str::random(40),
                 'last_activity_at' => now(),
             ]);
         }
@@ -69,8 +68,8 @@ class CartService
             abort(400, 'This product is not available for purchase.');
         }
 
-        $variant = !empty($data['variant_uuid']) ? ProductVariant::findByUuidOrFail($data['variant_uuid']) : null;
-        if ($variant && ($variant->product_id !== $product->id || !$variant->is_active)) {
+        $variant = ! empty($data['variant_uuid']) ? ProductVariant::findByUuidOrFail($data['variant_uuid']) : null;
+        if ($variant && ($variant->product_id !== $product->id || ! $variant->is_active)) {
             abort(400, 'Invalid product variant selected.');
         }
 
@@ -101,17 +100,17 @@ class CartService
 
             if ($existing) {
                 $existing->update([
-                    'quantity'    => $newQty,
-                    'unit_price'  => $unitPrice,
+                    'quantity' => $newQty,
+                    'unit_price' => $unitPrice,
                     'total_price' => round($unitPrice * $newQty, 2),
                 ]);
                 $savedItem = $existing->fresh();
             } else {
                 $savedItem = $cart->items()->create([
-                    'product_id'  => $product->id,
-                    'variant_id'  => $variant?->id,
-                    'quantity'    => $requestedQty,
-                    'unit_price'  => $unitPrice,
+                    'product_id' => $product->id,
+                    'variant_id' => $variant?->id,
+                    'quantity' => $requestedQty,
+                    'unit_price' => $unitPrice,
                     'total_price' => round($unitPrice * $requestedQty, 2),
                 ]);
             }
@@ -140,6 +139,7 @@ class CartService
             $item->delete();
             $this->touchAndRecalculate($cart);
             CartUpdated::dispatch($cart);
+
             return $item;
         }
 
@@ -150,7 +150,7 @@ class CartService
 
         $updated = DB::transaction(function () use ($item, $quantity) {
             $lockedItem = CartItem::with(['product', 'variant'])->whereKey($item->id)->lockForUpdate()->firstOrFail();
-            if (!$lockedItem->product || $lockedItem->product->status !== 'active') {
+            if (! $lockedItem->product || $lockedItem->product->status !== 'active') {
                 abort(400, 'This product is no longer available.');
             }
 
@@ -158,8 +158,8 @@ class CartService
             $unitPrice = $this->resolveUnitPrice($lockedItem->product, $lockedItem->variant);
 
             $lockedItem->update([
-                'quantity'    => $quantity,
-                'unit_price'  => $unitPrice,
+                'quantity' => $quantity,
+                'unit_price' => $unitPrice,
                 'total_price' => round($unitPrice * $quantity, 2),
             ]);
 
@@ -191,9 +191,9 @@ class CartService
         $this->flashSales->releaseForCart($cart);
         $cart->items()->delete();
         $cart->update([
-            'coupon_id'        => null,
-            'coupon_code'      => null,
-            'discount_amount'  => 0,
+            'coupon_id' => null,
+            'coupon_code' => null,
+            'discount_amount' => 0,
             'last_activity_at' => now(),
         ]);
         CartUpdated::dispatch($cart);
@@ -211,7 +211,7 @@ class CartService
             ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>=', now()))
             ->first();
 
-        if (!$coupon) {
+        if (! $coupon) {
             abort(422, 'Invalid or expired coupon code.');
         }
 
@@ -232,9 +232,9 @@ class CartService
         $discount = $this->calculateCouponDiscount($coupon, $subtotal);
 
         $cart->update([
-            'coupon_id'        => $coupon->id,
-            'coupon_code'      => $coupon->code,
-            'discount_amount'  => $discount,
+            'coupon_id' => $coupon->id,
+            'coupon_code' => $coupon->code,
+            'discount_amount' => $discount,
             'last_activity_at' => now(),
         ]);
 
@@ -246,9 +246,9 @@ class CartService
     public function removeCoupon(Cart $cart): Cart
     {
         $cart->update([
-            'coupon_id'        => null,
-            'coupon_code'      => null,
-            'discount_amount'  => 0,
+            'coupon_id' => null,
+            'coupon_code' => null,
+            'discount_amount' => 0,
             'last_activity_at' => now(),
         ]);
 
@@ -272,14 +272,14 @@ class CartService
             $vendorKey = $vendor?->uuid ?? 'platform';
             $vendorName = $vendor?->shop_name ?? 'Platform Catalog';
 
-            if (!isset($groups[$vendorKey])) {
+            if (! isset($groups[$vendorKey])) {
                 $groups[$vendorKey] = [
-                    'vendor_id'   => $vendorId,
+                    'vendor_id' => $vendorId,
                     'vendor_uuid' => $vendor?->uuid,
                     'vendor_name' => $vendorName,
                     'vendor_slug' => $vendor?->slug,
-                    'items'       => [],
-                    'subtotal'    => 0.0,
+                    'items' => [],
+                    'subtotal' => 0.0,
                 ];
             }
 
@@ -305,8 +305,9 @@ class CartService
     public function mergeGuestCartWithReport(string $sessionId, User $user): array
     {
         $cleanSessionId = $this->sanitizeSessionId($sessionId);
-        if (!$cleanSessionId) {
+        if (! $cleanSessionId) {
             $userCart = $this->getCart($user, null);
+
             return ['cart' => $userCart, 'merged_count' => 0, 'warnings' => []];
         }
 
@@ -325,7 +326,7 @@ class CartService
                 ['session_id' => Str::random(40), 'last_activity_at' => now()]
             );
 
-            if (!$guestCart || $guestCart->id === $userCart->id) {
+            if (! $guestCart || $guestCart->id === $userCart->id) {
                 return $userCart;
             }
 
@@ -335,9 +336,10 @@ class CartService
                 $product = $guestItem->product;
                 $variant = $guestItem->variant;
 
-                if (!$product || $product->status !== 'active' || ($variant && !$variant->is_active)) {
-                    $warnings[] = ($product?->name ?? 'An unavailable item') . ' was removed during cart sync.';
+                if (! $product || $product->status !== 'active' || ($variant && ! $variant->is_active)) {
+                    $warnings[] = ($product?->name ?? 'An unavailable item').' was removed during cart sync.';
                     $guestItem->delete();
+
                     continue;
                 }
 
@@ -345,6 +347,7 @@ class CartService
                 if ($stockLimit <= 0) {
                     $warnings[] = "{$product->name} is currently out of stock and was skipped.";
                     $guestItem->delete();
+
                     continue;
                 }
 
@@ -362,8 +365,8 @@ class CartService
                         $warnings[] = "Quantity for {$product->name} was capped at {$finalQty} due to stock availability.";
                     }
                     $existing->update([
-                        'quantity'    => $finalQty,
-                        'unit_price'  => $unitPrice,
+                        'quantity' => $finalQty,
+                        'unit_price' => $unitPrice,
                         'total_price' => round($unitPrice * $finalQty, 2),
                     ]);
                     $guestItem->delete();
@@ -374,18 +377,18 @@ class CartService
                         $warnings[] = "Quantity for {$product->name} was adjusted to {$finalQty} due to stock availability.";
                     }
                     $guestItem->update([
-                        'cart_id'     => $userCart->id,
-                        'quantity'    => $finalQty,
-                        'unit_price'  => $unitPrice,
+                        'cart_id' => $userCart->id,
+                        'quantity' => $finalQty,
+                        'unit_price' => $unitPrice,
                         'total_price' => round($unitPrice * $finalQty, 2),
                     ]);
                     $mergedCount++;
                 }
             }
 
-            if (!$userCart->coupon_id && $guestCart->coupon_id) {
+            if (! $userCart->coupon_id && $guestCart->coupon_id) {
                 $userCart->update([
-                    'coupon_id'   => $guestCart->coupon_id,
+                    'coupon_id' => $guestCart->coupon_id,
                     'coupon_code' => $guestCart->coupon_code,
                 ]);
             }
@@ -401,9 +404,9 @@ class CartService
         }
 
         return [
-            'cart'         => $this->loadCartRelations($userCart),
+            'cart' => $this->loadCartRelations($userCart),
             'merged_count' => $mergedCount,
-            'warnings'     => $warnings,
+            'warnings' => $warnings,
         ];
     }
 
@@ -424,6 +427,7 @@ class CartService
             if ($cart->items->isEmpty()) {
                 $valid = false;
                 $warnings[] = 'Your shopping cart is empty.';
+
                 return;
             }
 
@@ -431,10 +435,11 @@ class CartService
                 $product = $item->product;
                 $variant = $item->variant;
 
-                if (!$product || $product->status !== 'active' || ($variant && !$variant->is_active)) {
+                if (! $product || $product->status !== 'active' || ($variant && ! $variant->is_active)) {
                     $valid = false;
-                    $warnings[] = ($product?->name ?? 'An item') . ' is no longer available and was removed.';
+                    $warnings[] = ($product?->name ?? 'An item').' is no longer available and was removed.';
                     $item->delete();
+
                     continue;
                 }
 
@@ -442,6 +447,7 @@ class CartService
                 if ($stockLimit <= 0) {
                     $valid = false;
                     $warnings[] = "{$product->name} is out of stock.";
+
                     continue;
                 }
 
@@ -471,8 +477,8 @@ class CartService
 
                 if ($priceChanged || $newQty !== (int) $item->quantity) {
                     $item->update([
-                        'quantity'    => $newQty,
-                        'unit_price'  => $unitPrice,
+                        'quantity' => $newQty,
+                        'unit_price' => $unitPrice,
                         'total_price' => round($unitPrice * $newQty, 2),
                     ]);
                 }
@@ -482,16 +488,16 @@ class CartService
         });
 
         return [
-            'valid'    => $valid,
+            'valid' => $valid,
             'warnings' => $warnings,
-            'cart'     => $this->loadCartRelations($cart->fresh()),
+            'cart' => $this->loadCartRelations($cart->fresh()),
         ];
     }
 
     /**
      * Align the cart line's flash-sale reservation with its quantity.
      *
-     * @throws \Symfony\Component\HttpKernel\Exception\HttpException 422 when the pool cannot cover it
+     * @throws HttpException 422 when the pool cannot cover it
      */
     private function syncFlashReservation(CartItem $item, int $quantity, ?int $userId): void
     {
@@ -508,6 +514,7 @@ class CartService
             if ($quantity > (int) $variant->stock_quantity) {
                 abort(400, "Only {$variant->stock_quantity} units available for this variant.");
             }
+
             return;
         }
 
@@ -554,7 +561,7 @@ class CartService
     private function touchAndRecalculate(Cart $cart): void
     {
         $freshCart = $cart->fresh(['items', 'coupon']);
-        if (!$freshCart) {
+        if (! $freshCart) {
             return;
         }
 
@@ -565,10 +572,10 @@ class CartService
             $coupon = $freshCart->coupon;
             $valid = $coupon->is_active
                 && $subtotal > 0
-                && (!$coupon->starts_at || $coupon->starts_at->lte(now()))
-                && (!$coupon->expires_at || $coupon->expires_at->gte(now()))
-                && (!$coupon->usage_limit || $coupon->used_count < $coupon->usage_limit)
-                && (!$coupon->minimum_order_amount || $subtotal >= (float) $coupon->minimum_order_amount);
+                && (! $coupon->starts_at || $coupon->starts_at->lte(now()))
+                && (! $coupon->expires_at || $coupon->expires_at->gte(now()))
+                && (! $coupon->usage_limit || $coupon->used_count < $coupon->usage_limit)
+                && (! $coupon->minimum_order_amount || $subtotal >= (float) $coupon->minimum_order_amount);
 
             if ($valid) {
                 $updates['coupon_code'] = $coupon->code;
@@ -589,10 +596,11 @@ class CartService
 
     private function sanitizeSessionId(?string $sessionId): ?string
     {
-        if (!$sessionId) {
+        if (! $sessionId) {
             return null;
         }
         $trimmed = trim($sessionId);
+
         return $trimmed !== '' ? Str::limit($trimmed, 100, '') : null;
     }
 }

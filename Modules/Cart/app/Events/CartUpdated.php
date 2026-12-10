@@ -2,10 +2,10 @@
 
 namespace Modules\Cart\Events;
 
-use Modules\Cart\Models\Cart;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
+use Modules\Cart\Models\Cart;
 
 class CartUpdated
 {

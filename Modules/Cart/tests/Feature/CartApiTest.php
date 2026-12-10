@@ -2,19 +2,22 @@
 
 namespace Modules\Cart\Tests\Feature;
 
-use Tests\TestCase;
 use App\Models\User;
-use Modules\Product\Models\Product;;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Cart\Models\Cart;
 use Modules\Cart\Models\RecentView;
-use Modules\Cart\Models\CompareList;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Modules\Product\Models\Product;
+use Modules\Promotions\Models\Coupon;
+use Modules\Users\Models\Permission;
+use Modules\Users\Models\Role;
+use Tests\TestCase;
 
 class CartApiTest extends TestCase
 {
     use RefreshDatabase;
 
     private User $user;
+
     private Product $product;
 
     protected function setUp(): void
@@ -22,20 +25,20 @@ class CartApiTest extends TestCase
         parent::setUp();
 
         $this->user = User::factory()->create([
-            'name'   => 'Test Customer',
-            'email'  => 'customer-cart@example.com',
+            'name' => 'Test Customer',
+            'email' => 'customer-cart@example.com',
             'status' => 'active',
         ]);
 
         $this->product = Product::factory()->create([
-            'name'           => 'Cart Test Product',
-            'slug'           => 'cart-test-product',
-            'sku'            => 'CART-001',
-            'type'           => 'simple',
-            'price'          => 100.00,
+            'name' => 'Cart Test Product',
+            'slug' => 'cart-test-product',
+            'sku' => 'CART-001',
+            'type' => 'simple',
+            'price' => 100.00,
             'stock_quantity' => 50,
-            'stock_status'   => 'in_stock',
-            'status'         => 'active',
+            'stock_status' => 'in_stock',
+            'status' => 'active',
         ]);
     }
 
@@ -66,7 +69,7 @@ class CartApiTest extends TestCase
         $response = $this->actingAs($this->user, 'sanctum')
             ->postJson('/api/v1/cart/items', [
                 'product_uuid' => $this->product->uuid,
-                'quantity'   => 2,
+                'quantity' => 2,
             ]);
 
         $response->assertCreated()
@@ -79,8 +82,8 @@ class CartApiTest extends TestCase
         $response = $this->actingAs($this->user, 'sanctum')
             ->postJson('/api/v1/cart/items', [
                 'product_uuid' => $this->product->uuid,
-                'quantity'     => 2,
-                'unit_price'   => 0.01,
+                'quantity' => 2,
+                'unit_price' => 0.01,
             ]);
 
         $response->assertCreated();
@@ -97,7 +100,7 @@ class CartApiTest extends TestCase
         $response = $this->actingAs($this->user, 'sanctum')
             ->postJson('/api/v1/cart/items', [
                 'product_uuid' => $this->product->uuid,
-                'quantity'   => 999, // Exceeds stock of 50
+                'quantity' => 999, // Exceeds stock of 50
             ]);
 
         $response->assertStatus(400);
@@ -109,7 +112,7 @@ class CartApiTest extends TestCase
         $this->actingAs($this->user, 'sanctum')
             ->postJson('/api/v1/cart/items', [
                 'product_uuid' => $this->product->uuid,
-                'quantity'   => 1,
+                'quantity' => 1,
             ]);
 
         $cart = Cart::where('user_id', $this->user->id)->first();
@@ -129,7 +132,7 @@ class CartApiTest extends TestCase
         $this->actingAs($this->user, 'sanctum')
             ->postJson('/api/v1/cart/items', [
                 'product_uuid' => $this->product->uuid,
-                'quantity'   => 1,
+                'quantity' => 1,
             ]);
 
         $cart = Cart::where('user_id', $this->user->id)->first();
@@ -147,7 +150,7 @@ class CartApiTest extends TestCase
         $this->actingAs($this->user, 'sanctum')
             ->postJson('/api/v1/cart/items', [
                 'product_uuid' => $this->product->uuid,
-                'quantity'   => 1,
+                'quantity' => 1,
             ]);
 
         $response = $this->actingAs($this->user, 'sanctum')
@@ -176,7 +179,7 @@ class CartApiTest extends TestCase
     public function authenticated_user_can_view_recently_viewed(): void
     {
         RecentView::create([
-            'user_id'    => $this->user->id,
+            'user_id' => $this->user->id,
             'product_uuid' => $this->product->uuid,
         ]);
 
@@ -269,7 +272,7 @@ class CartApiTest extends TestCase
             ->withHeaders(['X-Session-ID' => 'browser-session-xyz'])
             ->postJson('/api/v1/cart/items', [
                 'product_uuid' => $this->product->uuid,
-                'quantity'     => 2,
+                'quantity' => 2,
             ])
             ->assertCreated();
 
@@ -278,7 +281,7 @@ class CartApiTest extends TestCase
         ]);
 
         $this->assertDatabaseMissing('carts', [
-            'user_id'    => null,
+            'user_id' => null,
             'session_id' => 'browser-session-xyz',
         ]);
     }
@@ -291,14 +294,14 @@ class CartApiTest extends TestCase
         $this->withHeaders(['X-Session-ID' => $guestSession])
             ->postJson('/api/v1/cart/items', [
                 'product_uuid' => $this->product->uuid,
-                'quantity'     => 30,
+                'quantity' => 30,
             ])
             ->assertCreated();
 
         $this->actingAs($this->user, 'sanctum')
             ->postJson('/api/v1/cart/items', [
                 'product_uuid' => $this->product->uuid,
-                'quantity'     => 25,
+                'quantity' => 25,
             ])
             ->assertCreated();
 
@@ -316,17 +319,17 @@ class CartApiTest extends TestCase
     /** @test */
     public function coupon_persists_and_recalculates_on_quantity_update(): void
     {
-        \Modules\Promotions\Models\Coupon::create([
-            'code'       => 'SAVE10PCT',
-            'type'       => 'percentage',
-            'value'      => 10,
-            'is_active'  => true,
+        Coupon::create([
+            'code' => 'SAVE10PCT',
+            'type' => 'percentage',
+            'value' => 10,
+            'is_active' => true,
         ]);
 
         $this->actingAs($this->user, 'sanctum')
             ->postJson('/api/v1/cart/items', [
                 'product_uuid' => $this->product->uuid,
-                'quantity'     => 2, // 200 subtotal
+                'quantity' => 2, // 200 subtotal
             ])
             ->assertCreated();
 
@@ -353,13 +356,13 @@ class CartApiTest extends TestCase
         $this->actingAs($this->user, 'sanctum')
             ->postJson('/api/v1/cart/items', [
                 'product_uuid' => $this->product->uuid,
-                'quantity'     => 10,
+                'quantity' => 10,
             ])
             ->assertCreated();
 
         $this->product->update([
             'stock_quantity' => 4,
-            'price'          => 125.00,
+            'price' => 125.00,
         ]);
 
         $res = $this->actingAs($this->user, 'sanctum')
@@ -377,16 +380,16 @@ class CartApiTest extends TestCase
     public function admin_can_monitor_active_and_abandoned_carts(): void
     {
         $admin = User::factory()->create([
-            'name'   => 'Super Admin',
-            'email'  => 'admin-cart-monitor@example.com',
+            'name' => 'Super Admin',
+            'email' => 'admin-cart-monitor@example.com',
             'status' => 'active',
         ]);
-        $perm = \Modules\Users\Models\Permission::firstOrCreate([
-            'name'       => 'products.view',
+        $perm = Permission::firstOrCreate([
+            'name' => 'products.view',
             'guard_name' => 'web',
         ]);
-        $adminRole = \Modules\Users\Models\Role::firstOrCreate([
-            'name'       => 'admin',
+        $adminRole = Role::firstOrCreate([
+            'name' => 'admin',
             'guard_name' => 'web',
         ]);
         $adminRole->givePermissionTo($perm);
@@ -395,7 +398,7 @@ class CartApiTest extends TestCase
         $this->actingAs($this->user, 'sanctum')
             ->postJson('/api/v1/cart/items', [
                 'product_uuid' => $this->product->uuid,
-                'quantity'     => 2,
+                'quantity' => 2,
             ])
             ->assertCreated();
 

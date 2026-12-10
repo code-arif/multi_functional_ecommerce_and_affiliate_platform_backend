@@ -2,16 +2,17 @@
 
 namespace Modules\Cart\Models;
 
-use \Modules\Product\Models\Product;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Modules\Core\Traits\HasUuid;
+use Modules\Product\Models\Product;
 
 class CompareList extends Model
 {
     use HasUuid;
+
     protected $fillable = [
         'user_id',
         'session_id',

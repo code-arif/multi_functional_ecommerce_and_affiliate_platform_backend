@@ -2,8 +2,8 @@
 
 namespace Modules\Cart\Services;
 
-use Modules\Cart\Models\RecentView;
 use App\Models\User;
+use Modules\Cart\Models\RecentView;
 use Modules\Product\Models\Product;
 
 class RecentlyViewedService
@@ -14,21 +14,21 @@ class RecentlyViewedService
     public function track(Product $product, ?User $user = null, ?string $sessionId = null): void
     {
         // Don't track if no identifier
-        if (!$user && !$sessionId) {
+        if (! $user && ! $sessionId) {
             return;
         }
 
         // Remove old entry for this user/product combo
-        RecentView::when($user, fn($q) => $q->where('user_id', $user->id))
-            ->when(!$user && $sessionId, fn($q) => $q->where('session_id', $sessionId))
+        RecentView::when($user, fn ($q) => $q->where('user_id', $user->id))
+            ->when(! $user && $sessionId, fn ($q) => $q->where('session_id', $sessionId))
             ->where('product_id', $product->id)
             ->delete();
 
         // Create new entry
         RecentView::create([
-            'user_id'    => $user?->id,
+            'user_id' => $user?->id,
             'product_id' => $product->id,
-            'session_id' => !$user ? $sessionId : null,
+            'session_id' => ! $user ? $sessionId : null,
         ]);
 
         // Enforce max stored views (keep only latest N)
@@ -41,8 +41,8 @@ class RecentlyViewedService
     public function getRecent(?User $user = null, ?string $sessionId = null, int $limit = 10)
     {
         return RecentView::with('product.primaryImage')
-            ->when($user, fn($q) => $q->where('user_id', $user->id))
-            ->when(!$user && $sessionId, fn($q) => $q->where('session_id', $sessionId))
+            ->when($user, fn ($q) => $q->where('user_id', $user->id))
+            ->when(! $user && $sessionId, fn ($q) => $q->where('session_id', $sessionId))
             ->latest()
             ->limit($limit)
             ->get()
@@ -62,7 +62,7 @@ class RecentlyViewedService
                     ->where('product_id', $view->product_id)
                     ->exists();
 
-                if (!$existing) {
+                if (! $existing) {
                     $view->update(['user_id' => $user->id, 'session_id' => null]);
                 } else {
                     // User already has this product — delete the session one
@@ -76,8 +76,8 @@ class RecentlyViewedService
      */
     private function prune(?User $user, ?string $sessionId, int $max = 50): void
     {
-        $query = RecentView::when($user, fn($q) => $q->where('user_id', $user->id))
-            ->when(!$user && $sessionId, fn($q) => $q->where('session_id', $sessionId));
+        $query = RecentView::when($user, fn ($q) => $q->where('user_id', $user->id))
+            ->when(! $user && $sessionId, fn ($q) => $q->where('session_id', $sessionId));
 
         $count = $query->count();
         if ($count > $max) {

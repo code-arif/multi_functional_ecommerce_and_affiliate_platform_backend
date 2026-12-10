@@ -2,24 +2,26 @@
 
 namespace Modules\Cart\Database\Seeders;
 
-use Illuminate\Database\Seeder;
 use App\Models\User;
+use Illuminate\Database\Seeder;
 use Modules\Cart\Models\CompareList;
-use Modules\Product\Models\Product;;
+use Modules\Product\Models\Product;
 
 class CartDatabaseSeeder extends Seeder
 {
     public function run(): void
     {
         $user = User::where('email', 'customer@example.com')->first();
-        if (!$user) {
+        if (! $user) {
             $this->command->warn('No customer user found. Skipping cart seed.');
+
             return;
         }
 
         $products = Product::active()->take(3)->get();
         if ($products->isEmpty()) {
             $this->command->warn('No products found. Skipping cart seed.');
+
             return;
         }
 

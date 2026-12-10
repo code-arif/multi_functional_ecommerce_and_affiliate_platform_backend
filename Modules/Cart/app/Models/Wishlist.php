@@ -10,6 +10,7 @@ use Modules\Product\Models\Product;
 class Wishlist extends Model
 {
     use HasUuid;
+
     protected $fillable = ['user_id', 'product_id'];
 
     public function user()

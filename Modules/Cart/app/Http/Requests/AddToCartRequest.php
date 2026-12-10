@@ -16,7 +16,7 @@ class AddToCartRequest extends FormRequest
         return [
             'product_uuid' => 'required|exists:products,uuid',
             'variant_uuid' => 'nullable|exists:product_variants,uuid',
-            'quantity'   => 'integer|min:1|max:100',
+            'quantity' => 'integer|min:1|max:100',
         ];
     }
 }

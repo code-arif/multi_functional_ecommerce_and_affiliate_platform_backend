@@ -8,7 +8,6 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Modules\Cart\Models\Wishlist;
 use Modules\Notifications\Emails\CustomerAlertMail;
-use Modules\Notifications\Models\NotificationLog;
 use Modules\Notifications\Notifications\CustomerAlertNotification;
 use Modules\Notifications\Notifications\ProductWishlistedAdminNotification;
 use Modules\Notifications\Notifications\ProductWishlistedVendorNotification;
@@ -56,9 +55,9 @@ class WishlistAdminAndNotificationTest extends TestCase
         $vendorUser = User::factory()->create(['status' => 'active']);
         $vendorUser->assignRole('vendor');
         $vendor = Vendor::factory()->create([
-            'user_id'   => $vendorUser->id,
+            'user_id' => $vendorUser->id,
             'shop_name' => 'TechZone Store',
-            'status'    => 'active',
+            'status' => 'active',
         ]);
 
         $customer = User::factory()->create(['status' => 'active', 'name' => 'Alice Shopper']);
@@ -66,8 +65,8 @@ class WishlistAdminAndNotificationTest extends TestCase
 
         $product = Product::factory()->create([
             'vendor_id' => $vendor->id,
-            'name'      => 'Mechanical Keyboard Pro',
-            'status'    => 'active',
+            'name' => 'Mechanical Keyboard Pro',
+            'status' => 'active',
         ]);
 
         // Add to wishlist -> notifies vendor AND admin
@@ -80,15 +79,15 @@ class WishlistAdminAndNotificationTest extends TestCase
         Notification::assertSentTo($vendorUser, ProductWishlistedVendorNotification::class);
 
         $this->assertDatabaseHas('notification_logs', [
-            'context'         => 'wishlist_admin_alert',
+            'context' => 'wishlist_admin_alert',
             'recipient_group' => 'admins',
-            'product_id'      => $product->id,
+            'product_id' => $product->id,
         ]);
         $this->assertDatabaseHas('notification_logs', [
-            'context'         => 'wishlist_vendor_alert',
+            'context' => 'wishlist_vendor_alert',
             'recipient_group' => 'vendor',
-            'recipient_id'    => $vendorUser->id,
-            'product_id'      => $product->id,
+            'recipient_id' => $vendorUser->id,
+            'product_id' => $product->id,
         ]);
 
         // Removing from wishlist must NOT trigger new notifications
@@ -112,7 +111,7 @@ class WishlistAdminAndNotificationTest extends TestCase
         $unrelatedVendorUser->assignRole('vendor');
         Vendor::factory()->create([
             'user_id' => $unrelatedVendorUser->id,
-            'status'  => 'active',
+            'status' => 'active',
         ]);
 
         $customer = User::factory()->create(['status' => 'active']);
@@ -120,8 +119,8 @@ class WishlistAdminAndNotificationTest extends TestCase
 
         $platformProduct = Product::factory()->create([
             'vendor_id' => null,
-            'name'      => 'Zenvex Official Backpack',
-            'status'    => 'active',
+            'name' => 'Zenvex Official Backpack',
+            'status' => 'active',
         ]);
 
         $this->actingAs($customer, 'sanctum')
@@ -142,34 +141,34 @@ class WishlistAdminAndNotificationTest extends TestCase
         $vendorUser = User::factory()->create(['status' => 'active']);
         $vendorUser->assignRole('vendor');
         $vendor = Vendor::factory()->create([
-            'user_id'   => $vendorUser->id,
+            'user_id' => $vendorUser->id,
             'shop_name' => 'AudioCraftBD',
-            'status'    => 'active',
+            'status' => 'active',
         ]);
 
         $customer = User::factory()->create([
-            'name'   => 'Karim Buyer',
-            'email'  => 'karim@example.com',
+            'name' => 'Karim Buyer',
+            'email' => 'karim@example.com',
             'status' => 'active',
         ]);
         $customer->assignRole('customer');
 
         $vendorProduct = Product::factory()->create([
-            'vendor_id'      => $vendor->id,
-            'name'           => 'Studio Monitor M50',
+            'vendor_id' => $vendor->id,
+            'name' => 'Studio Monitor M50',
             'stock_quantity' => 12,
-            'total_stock'    => 12,
+            'total_stock' => 12,
             'wishlist_count' => 1,
-            'status'         => 'active',
+            'status' => 'active',
         ]);
 
         $platformProduct = Product::factory()->create([
-            'vendor_id'      => null,
-            'name'           => 'Official USB-C Hub',
+            'vendor_id' => null,
+            'name' => 'Official USB-C Hub',
             'stock_quantity' => 0,
-            'total_stock'    => 0,
+            'total_stock' => 0,
             'wishlist_count' => 1,
-            'status'         => 'active',
+            'status' => 'active',
         ]);
 
         Wishlist::create(['user_id' => $customer->id, 'product_id' => $vendorProduct->id]);
@@ -218,19 +217,19 @@ class WishlistAdminAndNotificationTest extends TestCase
         $admin->assignRole('admin');
 
         $customer = User::factory()->create([
-            'name'   => 'Nadia Customer',
-            'email'  => 'nadia@example.com',
+            'name' => 'Nadia Customer',
+            'email' => 'nadia@example.com',
             'status' => 'active',
         ]);
         $customer->assignRole('customer');
 
         $product = Product::factory()->create([
-            'name'   => 'Smart Espresso Maker',
+            'name' => 'Smart Espresso Maker',
             'status' => 'active',
         ]);
 
         $wishlist = Wishlist::create([
-            'user_id'    => $customer->id,
+            'user_id' => $customer->id,
             'product_id' => $product->id,
         ]);
 
@@ -238,9 +237,9 @@ class WishlistAdminAndNotificationTest extends TestCase
         $this->actingAs($admin, 'sanctum')
             ->postJson("/api/v1/admin/wishlists/{$wishlist->uuid}/notify", [
                 'channel' => 'both',
-                'title'   => 'Price Drop on Your Wishlisted Item',
+                'title' => 'Price Drop on Your Wishlisted Item',
                 'message' => 'Good news! Smart Espresso Maker now has a special offer available.',
-                'type'    => 'wishlist',
+                'type' => 'wishlist',
             ])
             ->assertCreated()
             ->assertJsonPath('data.channel', 'both')
@@ -257,10 +256,10 @@ class WishlistAdminAndNotificationTest extends TestCase
         $this->actingAs($admin, 'sanctum')
             ->postJson('/api/v1/admin/notifications/send', [
                 'user_uuid' => $customer->uuid,
-                'channel'   => 'email',
-                'title'     => 'VIP Back-in-Stock Notice',
-                'message'   => 'Check out new stock arrivals waiting for you.',
-                'type'      => 'promotion',
+                'channel' => 'email',
+                'title' => 'VIP Back-in-Stock Notice',
+                'message' => 'Check out new stock arrivals waiting for you.',
+                'type' => 'promotion',
             ])
             ->assertCreated()
             ->assertJsonPath('data.channel', 'email')

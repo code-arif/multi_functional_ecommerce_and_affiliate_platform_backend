@@ -26,12 +26,12 @@ class WishlistController
     public function index(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'search'     => 'nullable|string|max:120',
-            'in_stock'   => 'nullable|boolean',
-            'sort'       => 'nullable|in:newest,price_asc,price_desc',
-            'per_page'   => 'nullable|integer|min:1|max:48',
-            'page'       => 'nullable|integer|min:1',
-            'cursor'     => 'nullable|string',
+            'search' => 'nullable|string|max:120',
+            'in_stock' => 'nullable|boolean',
+            'sort' => 'nullable|in:newest,price_asc,price_desc',
+            'per_page' => 'nullable|integer|min:1|max:48',
+            'page' => 'nullable|integer|min:1',
+            'cursor' => 'nullable|string',
             'pagination' => 'nullable|in:cursor,page',
         ]);
 
@@ -67,7 +67,7 @@ class WishlistController
 
         return $this->successResponse(
             [
-                'wishlisted'     => $result['wishlisted'],
+                'wishlisted' => $result['wishlisted'],
                 'wishlist_count' => $result['wishlist_count'],
             ],
             $result['message']
@@ -112,7 +112,7 @@ class WishlistController
         $validated = $request->validate([
             'product_uuid' => 'required|uuid|exists:products,uuid',
             'variant_uuid' => 'nullable|uuid|exists:product_variants,uuid',
-            'quantity'     => 'nullable|integer|min:1|max:100',
+            'quantity' => 'nullable|integer|min:1|max:100',
         ]);
 
         $user = $request->user();

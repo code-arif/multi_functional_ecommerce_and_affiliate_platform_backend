@@ -30,15 +30,15 @@ class WishlistScaleAndVendorTest extends TestCase
         $customer->assignRole('customer');
 
         $activeProduct = Product::factory()->create([
-            'name'           => 'Flagship Headphones',
-            'status'         => 'active',
-            'price'          => 240.00,
+            'name' => 'Flagship Headphones',
+            'status' => 'active',
+            'price' => 240.00,
             'stock_quantity' => 15,
-            'stock_status'   => 'in_stock',
+            'stock_status' => 'in_stock',
         ]);
 
         $draftProduct = Product::factory()->create([
-            'name'   => 'Unreleased Draft Watch',
+            'name' => 'Unreleased Draft Watch',
             'status' => 'draft',
         ]);
 
@@ -121,13 +121,13 @@ class WishlistScaleAndVendorTest extends TestCase
         // Variable product move-to-cart removes (never re-adds) from wishlist
         $varProduct = Product::factory()->create(['type' => 'variable', 'status' => 'active']);
         $variant = ProductVariant::create([
-            'product_id'     => $varProduct->id,
-            'sku'            => 'VAR-BLUE-L',
-            'name'           => 'Blue / Large',
-            'attributes'     => ['Color' => 'Blue', 'Size' => 'Large'],
-            'price'          => 150.00,
+            'product_id' => $varProduct->id,
+            'sku' => 'VAR-BLUE-L',
+            'name' => 'Blue / Large',
+            'attributes' => ['Color' => 'Blue', 'Size' => 'Large'],
+            'price' => 150.00,
             'stock_quantity' => 8,
-            'is_active'      => true,
+            'is_active' => true,
         ]);
         $varProduct->syncVariantMetrics();
 
@@ -139,7 +139,7 @@ class WishlistScaleAndVendorTest extends TestCase
             ->postJson('/api/v1/wishlist/move-to-cart', [
                 'product_uuid' => $varProduct->uuid,
                 'variant_uuid' => $variant->uuid,
-                'quantity'     => 2,
+                'quantity' => 2,
             ])
             ->assertOk()
             ->assertJsonPath('data.wishlisted', false);
@@ -150,12 +150,12 @@ class WishlistScaleAndVendorTest extends TestCase
         $this->actingAs($customer, 'sanctum')
             ->postJson('/api/v1/wishlist/move-to-cart', [
                 'product_uuid' => $p1->uuid,
-                'quantity'     => 1,
+                'quantity' => 1,
             ])
             ->assertOk();
 
         $this->assertDatabaseMissing('wishlists', [
-            'user_id'    => $customer->id,
+            'user_id' => $customer->id,
             'product_id' => $p1->id,
         ]);
     }
@@ -165,64 +165,64 @@ class WishlistScaleAndVendorTest extends TestCase
         $vendorUserA = User::factory()->create(['status' => 'active']);
         $vendorUserA->assignRole('vendor');
         $vendorA = Vendor::factory()->create([
-            'user_id'   => $vendorUserA->id,
+            'user_id' => $vendorUserA->id,
             'shop_name' => 'Seller Alpha',
-            'slug'      => 'seller-alpha',
-            'status'    => 'active',
+            'slug' => 'seller-alpha',
+            'status' => 'active',
         ]);
 
         $vendorUserB = User::factory()->create(['status' => 'active']);
         $vendorUserB->assignRole('vendor');
         $vendorB = Vendor::factory()->create([
-            'user_id'   => $vendorUserB->id,
+            'user_id' => $vendorUserB->id,
             'shop_name' => 'Seller Beta',
-            'slug'      => 'seller-beta',
-            'status'    => 'active',
+            'slug' => 'seller-beta',
+            'status' => 'active',
         ]);
 
         $customer1 = User::factory()->create([
-            'name'   => 'Rahim Shopper',
-            'email'  => 'rahim@example.com',
-            'phone'  => '01711111111',
+            'name' => 'Rahim Shopper',
+            'email' => 'rahim@example.com',
+            'phone' => '01711111111',
             'status' => 'active',
         ]);
         $customer2 = User::factory()->create([
-            'name'   => 'Karim Buyer',
-            'email'  => 'karim@example.com',
-            'phone'  => '01822222222',
+            'name' => 'Karim Buyer',
+            'email' => 'karim@example.com',
+            'phone' => '01822222222',
             'status' => 'active',
         ]);
         $category = Category::factory()->create();
 
         $alphaProduct = Product::factory()->create([
-            'vendor_id'           => $vendorA->id,
-            'category_id'         => $category->id,
-            'name'                => 'Alpha Studio Mic',
-            'status'              => 'active',
-            'stock_quantity'      => 3,
+            'vendor_id' => $vendorA->id,
+            'category_id' => $category->id,
+            'name' => 'Alpha Studio Mic',
+            'status' => 'active',
+            'stock_quantity' => 3,
             'low_stock_threshold' => 5,
         ]);
 
         $platformLinked = Product::factory()->create([
-            'vendor_id'      => null,
-            'category_id'    => $category->id,
-            'name'           => 'Platform Shared Stand',
-            'status'         => 'active',
+            'vendor_id' => null,
+            'category_id' => $category->id,
+            'name' => 'Platform Shared Stand',
+            'status' => 'active',
             'stock_quantity' => 20,
         ]);
         VendorProductPrice::create([
-            'vendor_id'      => $vendorA->id,
-            'product_id'     => $platformLinked->id,
-            'price'          => 59.00,
+            'vendor_id' => $vendorA->id,
+            'product_id' => $platformLinked->id,
+            'price' => 59.00,
             'stock_quantity' => 20,
-            'is_active'      => true,
+            'is_active' => true,
         ]);
 
         $betaProduct = Product::factory()->create([
-            'vendor_id'   => $vendorB->id,
+            'vendor_id' => $vendorB->id,
             'category_id' => $category->id,
-            'name'        => 'Beta Secret Item',
-            'status'      => 'active',
+            'name' => 'Beta Secret Item',
+            'status' => 'active',
         ]);
 
         // customer1 wishlists 2 vendorA products + 1 vendorB product; customer2 wishlists 1 vendorA product

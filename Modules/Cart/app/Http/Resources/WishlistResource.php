@@ -22,16 +22,16 @@ class WishlistResource extends JsonResource
         }
 
         return [
-            'uuid'       => $this->uuid,
+            'uuid' => $this->uuid,
             'product_id' => $this->product_id,
-            'product'    => $hasProduct ? array_merge(
+            'product' => $hasProduct ? array_merge(
                 (new ProductListResource($this->product))->toArray($request),
                 [
                     // Backward-compatible keys alongside ProductListResource fields
                     'thumbnail' => $primaryUrl,
-                    'price'     => $isVariable ? $this->product->min_variant_price : (float) $this->product->current_price,
-                    'rating'    => (float) $this->product->average_rating,
-                    'in_stock'  => $isVariable ? $this->product->variant_is_in_stock : $this->product->is_in_stock,
+                    'price' => $isVariable ? $this->product->min_variant_price : (float) $this->product->current_price,
+                    'rating' => (float) $this->product->average_rating,
+                    'in_stock' => $isVariable ? $this->product->variant_is_in_stock : $this->product->is_in_stock,
                 ]
             ) : null,
             'created_at' => $this->created_at,

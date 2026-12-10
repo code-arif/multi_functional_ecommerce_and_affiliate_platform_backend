@@ -49,10 +49,10 @@ class CartAdminBulkReminderTest extends TestCase
         $alice->assignRole('customer');
         $cartA = Cart::create(['user_id' => $alice->id, 'last_activity_at' => now()->subHours(26)]);
         CartItem::create([
-            'cart_id'     => $cartA->id,
-            'product_id'  => $product->id,
-            'quantity'    => 2,
-            'unit_price'  => 500,
+            'cart_id' => $cartA->id,
+            'product_id' => $product->id,
+            'quantity' => 2,
+            'unit_price' => 500,
             'total_price' => 1000,
         ]);
 
@@ -60,28 +60,28 @@ class CartAdminBulkReminderTest extends TestCase
         $bob->assignRole('customer');
         $cartB = Cart::create(['user_id' => $bob->id, 'last_activity_at' => now()->subHours(30)]);
         CartItem::create([
-            'cart_id'     => $cartB->id,
-            'product_id'  => $product->id,
-            'quantity'    => 1,
-            'unit_price'  => 500,
+            'cart_id' => $cartB->id,
+            'product_id' => $product->id,
+            'quantity' => 1,
+            'unit_price' => 500,
             'total_price' => 500,
         ]);
 
         $guestCart = Cart::create(['session_id' => 'guest-session-123', 'last_activity_at' => now()->subHours(25)]);
         CartItem::create([
-            'cart_id'     => $guestCart->id,
-            'product_id'  => $product->id,
-            'quantity'    => 1,
-            'unit_price'  => 500,
+            'cart_id' => $guestCart->id,
+            'product_id' => $product->id,
+            'quantity' => 1,
+            'unit_price' => 500,
             'total_price' => 500,
         ]);
 
         $response = $this->actingAs($this->admin, 'sanctum')
             ->postJson('/api/v1/admin/carts/bulk-notify', [
                 'cart_uuids' => [$cartA->uuid, $cartB->uuid, $guestCart->uuid],
-                'channel'    => 'both',
-                'title'      => 'Hi {name}, complete your order',
-                'message'    => 'You have {count} item(s) worth ৳{total} waiting in your cart.',
+                'channel' => 'both',
+                'title' => 'Hi {name}, complete your order',
+                'message' => 'You have {count} item(s) worth ৳{total} waiting in your cart.',
             ]);
 
         $response->assertOk()
@@ -109,19 +109,19 @@ class CartAdminBulkReminderTest extends TestCase
         $product = Product::factory()->create(['status' => 'active', 'price' => 250]);
         $guestCart = Cart::create(['session_id' => 'guest-only-xyz']);
         CartItem::create([
-            'cart_id'     => $guestCart->id,
-            'product_id'  => $product->id,
-            'quantity'    => 1,
-            'unit_price'  => 250,
+            'cart_id' => $guestCart->id,
+            'product_id' => $product->id,
+            'quantity' => 1,
+            'unit_price' => 250,
             'total_price' => 250,
         ]);
 
         $this->actingAs($this->admin, 'sanctum')
             ->postJson('/api/v1/admin/carts/bulk-notify', [
                 'cart_uuids' => [$guestCart->uuid],
-                'channel'    => 'both',
-                'title'      => 'Cart reminder',
-                'message'    => 'Complete checkout now',
+                'channel' => 'both',
+                'title' => 'Cart reminder',
+                'message' => 'Complete checkout now',
             ])
             ->assertStatus(422);
     }
@@ -139,10 +139,10 @@ class CartAdminBulkReminderTest extends TestCase
 
         foreach ([$cart1, $cart2, $cartKeep] as $cart) {
             CartItem::create([
-                'cart_id'     => $cart->id,
-                'product_id'  => $product->id,
-                'quantity'    => 1,
-                'unit_price'  => 300,
+                'cart_id' => $cart->id,
+                'product_id' => $product->id,
+                'quantity' => 1,
+                'unit_price' => 300,
                 'total_price' => 300,
             ]);
         }

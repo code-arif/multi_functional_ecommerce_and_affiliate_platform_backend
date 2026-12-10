@@ -9,13 +9,13 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('carts', function (Blueprint $table) {
-            if (!Schema::hasColumn('carts', 'coupon_code')) {
+            if (! Schema::hasColumn('carts', 'coupon_code')) {
                 $table->string('coupon_code', 64)->nullable()->after('coupon_id');
             }
-            if (!Schema::hasColumn('carts', 'notes')) {
+            if (! Schema::hasColumn('carts', 'notes')) {
                 $table->text('notes')->nullable()->after('discount_amount');
             }
-            if (!Schema::hasColumn('carts', 'last_activity_at')) {
+            if (! Schema::hasColumn('carts', 'last_activity_at')) {
                 $table->timestamp('last_activity_at')->nullable()->after('expires_at');
             }
 
@@ -33,7 +33,7 @@ return new class extends Migration
             $table->dropIndex('carts_last_activity_idx');
 
             $cols = array_filter(['coupon_code', 'notes', 'last_activity_at'], fn ($c) => Schema::hasColumn('carts', $c));
-            if (!empty($cols)) {
+            if (! empty($cols)) {
                 $table->dropColumn($cols);
             }
         });

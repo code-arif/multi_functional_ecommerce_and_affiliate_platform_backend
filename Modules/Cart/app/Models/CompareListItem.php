@@ -2,10 +2,10 @@
 
 namespace Modules\Cart\Models;
 
-use Modules\Product\Models\Product;
-use Modules\Core\Traits\HasUuid;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Modules\Core\Traits\HasUuid;
+use Modules\Product\Models\Product;
 
 class CompareListItem extends Model
 {

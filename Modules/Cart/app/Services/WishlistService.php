@@ -56,7 +56,7 @@ class WishlistService
     {
         $perPage = min(max((int) ($filters['per_page'] ?? 20), 1), 48);
         $search = isset($filters['search']) ? trim((string) $filters['search']) : '';
-        $inStockOnly = !empty($filters['in_stock']);
+        $inStockOnly = ! empty($filters['in_stock']);
         $sort = $filters['sort'] ?? 'newest';
 
         $query = Wishlist::query()
@@ -66,7 +66,7 @@ class WishlistService
             ->where('products.status', 'active')
             ->whereNull('products.deleted_at')
             ->with([
-                'product' => fn($q) => $q->select(Product::LIST_COLUMNS)->with([
+                'product' => fn ($q) => $q->select(Product::LIST_COLUMNS)->with([
                     'primaryImage:id,product_id,image_path,is_primary',
                     'category:id,uuid,name,slug',
                     'brand:id,uuid,name,slug',
@@ -74,18 +74,18 @@ class WishlistService
                 ]),
             ])
             ->when($search !== '', function ($q) use ($search) {
-                $q->where(fn($sq) => $sq->where('products.name', 'like', "%{$search}%")
+                $q->where(fn ($sq) => $sq->where('products.name', 'like', "%{$search}%")
                     ->orWhere('products.sku', 'like', "{$search}%"));
             })
-            ->when($inStockOnly, fn($q) => $q->where('products.stock_status', 'in_stock'));
+            ->when($inStockOnly, fn ($q) => $q->where('products.stock_status', 'in_stock'));
 
         match ($sort) {
-            'price_asc'  => $query->orderBy('products.effective_price')->orderByDesc('wishlists.id'),
+            'price_asc' => $query->orderBy('products.effective_price')->orderByDesc('wishlists.id'),
             'price_desc' => $query->orderByDesc('products.effective_price')->orderByDesc('wishlists.id'),
-            default      => $query->orderByDesc('wishlists.created_at')->orderByDesc('wishlists.id'),
+            default => $query->orderByDesc('wishlists.created_at')->orderByDesc('wishlists.id'),
         };
 
-        return !empty($filters['cursor']) || ($filters['pagination'] ?? null) === 'cursor'
+        return ! empty($filters['cursor']) || ($filters['pagination'] ?? null) === 'cursor'
             ? $query->cursorPaginate($perPage)
             : $query->paginate($perPage);
     }
@@ -116,8 +116,8 @@ class WishlistService
                 $count = (int) Product::where('id', $product->id)->value('wishlist_count');
 
                 return [
-                    'wishlisted'     => false,
-                    'message'        => 'Removed from wishlist.',
+                    'wishlisted' => false,
+                    'message' => 'Removed from wishlist.',
                     'wishlist_count' => $count,
                 ];
             }
@@ -134,7 +134,7 @@ class WishlistService
             $inserted = false;
             try {
                 Wishlist::create([
-                    'user_id'    => $user->id,
+                    'user_id' => $user->id,
                     'product_id' => $product->id,
                 ]);
                 $inserted = true;
@@ -155,8 +155,8 @@ class WishlistService
             $count = (int) Product::where('id', $product->id)->value('wishlist_count');
 
             return [
-                'wishlisted'     => true,
-                'message'        => 'Added to wishlist.',
+                'wishlisted' => true,
+                'message' => 'Added to wishlist.',
                 'wishlist_count' => $count,
             ];
         });
@@ -173,7 +173,7 @@ class WishlistService
     {
         $removed = DB::transaction(function () use ($user, $productUuid) {
             $product = Product::withTrashed()->where('uuid', $productUuid)->first();
-            if (!$product) {
+            if (! $product) {
                 return false;
             }
 
@@ -186,6 +186,7 @@ class WishlistService
                     ->where('id', $product->id)
                     ->where('wishlist_count', '>', 0)
                     ->decrement('wishlist_count');
+
                 return true;
             }
 

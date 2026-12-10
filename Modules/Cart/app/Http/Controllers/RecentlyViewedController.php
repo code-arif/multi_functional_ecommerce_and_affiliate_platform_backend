@@ -2,11 +2,11 @@
 
 namespace Modules\Cart\Http\Controllers;
 
-use Modules\Cart\Services\RecentlyViewedService;
-use Modules\Cart\Http\Resources\RecentlyViewedResource;
-use Modules\Core\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Modules\Cart\Services\RecentlyViewedService;
+use Modules\Core\Traits\ApiResponse;
+use Modules\Product\Models\Product;
 
 class RecentlyViewedController
 {
@@ -35,7 +35,7 @@ class RecentlyViewedController
      */
     public function track(string $product, Request $request): JsonResponse
     {
-        $productModel = \Modules\Product\Models\Product::findByUuidOrFail($product);
+        $productModel = Product::findByUuidOrFail($product);
 
         $this->recentlyViewedService->track(
             $productModel,

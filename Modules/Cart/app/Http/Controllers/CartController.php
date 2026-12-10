@@ -30,7 +30,7 @@ class CartController
         $validated = $request->validate([
             'product_uuid' => 'required|exists:products,uuid',
             'variant_uuid' => 'nullable|exists:product_variants,uuid',
-            'quantity'     => 'integer|min:1|max:' . config('ecommerce.cart.max_quantity', 100),
+            'quantity' => 'integer|min:1|max:'.config('ecommerce.cart.max_quantity', 100),
         ]);
 
         $cart = $this->cartService->getCart(
@@ -49,7 +49,7 @@ class CartController
     public function updateItem(string $item, Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'quantity' => 'required|integer|min:0|max:' . config('ecommerce.cart.max_quantity', 100),
+            'quantity' => 'required|integer|min:0|max:'.config('ecommerce.cart.max_quantity', 100),
         ]);
 
         $cart = $this->cartService->getCart(
@@ -134,26 +134,27 @@ class CartController
         ]);
 
         $user = $this->resolveActor($request);
-        if (!$user) {
+        if (! $user) {
             return $this->errorResponse('Unauthenticated.', null, 401);
         }
 
         $sessionId = $validated['session_id'] ?? $this->resolveSessionId($request);
         if (empty($sessionId)) {
             $cart = $this->cartService->getCart($user, null);
+
             return $this->successResponse([
-                'cart'         => new CartResource($cart),
+                'cart' => new CartResource($cart),
                 'merged_count' => 0,
-                'warnings'     => [],
+                'warnings' => [],
             ], 'Cart retrieved.');
         }
 
         $result = $this->cartService->mergeGuestCartWithReport($sessionId, $user);
 
         return $this->successResponse([
-            'cart'         => new CartResource($result['cart']),
+            'cart' => new CartResource($result['cart']),
             'merged_count' => $result['merged_count'],
-            'warnings'     => $result['warnings'],
+            'warnings' => $result['warnings'],
         ], 'Guest cart merged successfully.');
     }
 
@@ -171,21 +172,23 @@ class CartController
         $report = $this->cartService->validateCartForCheckout($cart);
 
         return $this->successResponse([
-            'valid'    => $report['valid'],
+            'valid' => $report['valid'],
             'warnings' => $report['warnings'],
-            'cart'     => new CartResource($report['cart']),
+            'cart' => new CartResource($report['cart']),
         ], $report['valid'] ? 'Cart is ready for checkout.' : 'Some cart items require attention.');
     }
 
     private function resolveActor(Request $request): ?User
     {
         $user = $request->user('sanctum') ?? $request->user();
+
         return $user instanceof User ? $user : null;
     }
 
     private function resolveSessionId(Request $request): ?string
     {
         $header = $request->header('X-Session-ID');
+
         return is_string($header) && trim($header) !== '' ? trim($header) : null;
     }
 }

@@ -27,8 +27,8 @@ class Cart extends Model
     ];
 
     protected $casts = [
-        'discount_amount'  => 'decimal:2',
-        'expires_at'       => 'datetime',
+        'discount_amount' => 'decimal:2',
+        'expires_at' => 'datetime',
         'last_activity_at' => 'datetime',
     ];
 

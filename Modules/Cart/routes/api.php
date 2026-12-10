@@ -6,7 +6,6 @@ use Modules\Cart\Http\Controllers\AdminWishlistController;
 use Modules\Cart\Http\Controllers\CartController;
 use Modules\Cart\Http\Controllers\WishlistController;
 
-
 /*
 |--------------------------------------------------------------------------
 | Cart Module API Routes

@@ -2,11 +2,11 @@
 
 namespace Modules\Cart\Http\Controllers;
 
-use Modules\Cart\Services\CompareService;
-use Modules\Cart\Http\Resources\CompareListResource;
-use Modules\Core\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Modules\Cart\Http\Resources\CompareListResource;
+use Modules\Cart\Services\CompareService;
+use Modules\Core\Traits\ApiResponse;
 
 class CompareController
 {
@@ -43,7 +43,7 @@ class CompareController
 
         $result = $this->compareService->add($list, $product);
 
-        if (!$result['success']) {
+        if (! $result['success']) {
             return $this->errorResponse($result['message'], null, 400);
         }
 

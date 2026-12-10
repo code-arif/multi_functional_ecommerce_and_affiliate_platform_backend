@@ -2,14 +2,15 @@
 
 namespace Modules\Cart\Models;
 
-use \Modules\Product\Models\Product;
-use \Modules\Product\Models\ProductVariant;
 use Illuminate\Database\Eloquent\Model;
 use Modules\Core\Traits\HasUuid;
+use Modules\Product\Models\Product;
+use Modules\Product\Models\ProductVariant;
 
 class CartItem extends Model
 {
     use HasUuid;
+
     protected $fillable = [
         'cart_id',
         'product_id',
@@ -20,7 +21,7 @@ class CartItem extends Model
     ];
 
     protected $casts = [
-        'unit_price'  => 'decimal:2',
+        'unit_price' => 'decimal:2',
         'total_price' => 'decimal:2',
     ];
 
