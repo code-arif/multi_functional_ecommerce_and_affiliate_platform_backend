@@ -2,15 +2,15 @@
 
 namespace Modules\Affiliate\Http\Controllers;
 
-use Modules\Affiliate\Services\AffiliateService;
-use Modules\Affiliate\Models\AffiliateConversion;
-use Modules\Affiliate\Models\AffiliateEarning;
-use Modules\Affiliate\Http\Resources\AffiliateProductResource;
-use Modules\Affiliate\Http\Resources\AffiliateConversionResource;
-use Modules\Affiliate\Http\Resources\AffiliateEarningResource;
-use Modules\Core\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Modules\Affiliate\Http\Resources\AffiliateConversionResource;
+use Modules\Affiliate\Http\Resources\AffiliateEarningResource;
+use Modules\Affiliate\Models\AffiliateConversion;
+use Modules\Affiliate\Models\AffiliateEarning;
+use Modules\Affiliate\Models\AffiliateProduct;
+use Modules\Affiliate\Services\AffiliateService;
+use Modules\Core\Traits\ApiResponse;
 
 class AdminAffiliateController
 {
@@ -35,11 +35,13 @@ class AdminAffiliateController
      */
     public function conversions(Request $request): JsonResponse
     {
-        $query = \Modules\Affiliate\Models\AffiliateConversion::with(['product', 'user']);
+        $query = AffiliateConversion::with(['product', 'user']);
 
-        if ($request->status) $query->where('status', $request->status);
+        if ($request->status) {
+            $query->where('status', $request->status);
+        }
         if ($request->product_uuid) {
-            $query->where('affiliate_product_id', \Modules\Affiliate\Models\AffiliateProduct::findByUuid($request->product_uuid)?->id);
+            $query->where('affiliate_product_id', AffiliateProduct::findByUuid($request->product_uuid)?->id);
         }
 
         return $this->paginatedResponse(AffiliateConversionResource::collection($query->latest()->paginate($request->per_page ?? 20)));
@@ -75,10 +77,14 @@ class AdminAffiliateController
      */
     public function earnings(Request $request): JsonResponse
     {
-        $query = \Modules\Affiliate\Models\AffiliateEarning::with(['product', 'user']);
+        $query = AffiliateEarning::with(['product', 'user']);
 
-        if ($request->status) $query->where('status', $request->status);
-        if ($request->user_id) $query->where('user_id', $request->user_id);
+        if ($request->status) {
+            $query->where('status', $request->status);
+        }
+        if ($request->user_id) {
+            $query->where('user_id', $request->user_id);
+        }
 
         return $this->paginatedResponse(AffiliateEarningResource::collection($query->latest()->paginate($request->per_page ?? 20)));
     }
@@ -90,7 +96,7 @@ class AdminAffiliateController
     public function markAsPaid(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'earning_uuids'   => 'required|array',
+            'earning_uuids' => 'required|array',
             'earning_uuids.*' => 'exists:affiliate_earnings,uuid',
         ]);
 

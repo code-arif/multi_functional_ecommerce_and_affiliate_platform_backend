@@ -2,14 +2,14 @@
 
 namespace Modules\Affiliate\Services;
 
-use Modules\Affiliate\Models\AffiliateProduct;
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Modules\Affiliate\Models\AffiliateClick;
 use Modules\Affiliate\Models\AffiliateConversion;
 use Modules\Affiliate\Models\AffiliateEarning;
-use App\Models\User;
+use Modules\Affiliate\Models\AffiliateProduct;
 use Modules\Orders\Models\Order;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 
 class AffiliateService
 {
@@ -19,16 +19,16 @@ class AffiliateService
     {
         $query = AffiliateProduct::active()->ordered();
 
-        if (!empty($filters['featured'])) {
+        if (! empty($filters['featured'])) {
             $query->featured();
         }
-        if (!empty($filters['search'])) {
+        if (! empty($filters['search'])) {
             $query->where('title', 'like', "%{$filters['search']}%");
         }
-        if (!empty($filters['platform'])) {
+        if (! empty($filters['platform'])) {
             $query->byPlatform($filters['platform']);
         }
-        if (!empty($filters['category_id'])) {
+        if (! empty($filters['category_id'])) {
             $query->where('category_id', $filters['category_id']);
         }
 
@@ -46,10 +46,10 @@ class AffiliateService
     {
         DB::transaction(function () use ($product, $ip, $userAgent, $referrer, $user) {
             $product->clicks()->create([
-                'user_id'    => $user?->id,
+                'user_id' => $user?->id,
                 'ip_address' => $ip,
                 'user_agent' => $userAgent,
-                'referrer'   => $referrer,
+                'referrer' => $referrer,
             ]);
 
             $product->increment('click_count');
@@ -67,30 +67,30 @@ class AffiliateService
 
         $conversion = AffiliateConversion::create([
             'affiliate_product_id' => $product->id,
-            'user_id'             => $user->id,
-            'order_id'            => $order->id,
-            'order_amount'        => $order->total,
-            'commission_amount'   => $commissionAmount,
-            'status'              => 'pending',
-            'converted_at'        => now(),
+            'user_id' => $user->id,
+            'order_id' => $order->id,
+            'order_amount' => $order->total,
+            'commission_amount' => $commissionAmount,
+            'status' => 'pending',
+            'converted_at' => now(),
         ]);
 
         // Create pending earning record
         AffiliateEarning::create([
-            'user_id'             => $user->id,
+            'user_id' => $user->id,
             'affiliate_product_id' => $product->id,
-            'order_id'            => $order->id,
-            'amount'              => $commissionAmount,
-            'type'                => 'commission',
-            'status'              => 'pending',
-            'notes'               => "Commission for {$product->title} via Order #{$order->order_number}",
+            'order_id' => $order->id,
+            'amount' => $commissionAmount,
+            'type' => 'commission',
+            'status' => 'pending',
+            'notes' => "Commission for {$product->title} via Order #{$order->order_number}",
         ]);
 
         Log::info('Affiliate conversion recorded', [
-            'product_id'       => $product->id,
-            'user_id'          => $user->id,
-            'commission'       => $commissionAmount,
-            'order_id'         => $order->id,
+            'product_id' => $product->id,
+            'user_id' => $user->id,
+            'commission' => $commissionAmount,
+            'order_id' => $order->id,
         ]);
 
         return $conversion;
@@ -109,7 +109,7 @@ class AffiliateService
                 ->where('order_id', $conversion->order_id)
                 ->where('user_id', $conversion->user_id)
                 ->update([
-                    'status'       => 'available',
+                    'status' => 'available',
                     'available_at' => now()->addDays(30), // 30-day cooling period
                 ]);
         });
@@ -141,7 +141,7 @@ class AffiliateService
         return AffiliateEarning::whereIn('uuid', $earningUuids)
             ->where('status', 'available')
             ->update([
-                'status'  => 'paid',
+                'status' => 'paid',
                 'paid_at' => now(),
             ]);
     }
@@ -180,14 +180,14 @@ class AffiliateService
         $earnings = AffiliateEarning::byUser($user->id);
 
         return [
-            'total_clicks'        => $clicks,
-            'total_conversions'   => $conversions,
-            'approved_conversions'  => $approvedConversions,
-            'conversion_rate'     => $clicks > 0 ? round(($approvedConversions / $clicks) * 100, 2) : 0,
-            'available_balance'   => $this->getAvailableBalance($user->id),
-            'lifetime_earnings'   => $this->getLifetimeEarnings($user->id),
-            'pending_earnings'    => (float) $earnings->pending()->sum('amount'),
-            'total_paid'          => (float) $earnings->paid()->sum('amount'),
+            'total_clicks' => $clicks,
+            'total_conversions' => $conversions,
+            'approved_conversions' => $approvedConversions,
+            'conversion_rate' => $clicks > 0 ? round(($approvedConversions / $clicks) * 100, 2) : 0,
+            'available_balance' => $this->getAvailableBalance($user->id),
+            'lifetime_earnings' => $this->getLifetimeEarnings($user->id),
+            'pending_earnings' => (float) $earnings->pending()->sum('amount'),
+            'total_paid' => (float) $earnings->paid()->sum('amount'),
         ];
     }
 
@@ -198,7 +198,7 @@ class AffiliateService
     {
         $query = AffiliateEarning::byUser($userId)->with('product');
 
-        if (!empty($filters['status'])) {
+        if (! empty($filters['status'])) {
             $query->where('status', $filters['status']);
         }
 
@@ -224,11 +224,11 @@ class AffiliateService
             ->orderByDesc('clicks_count')
             ->limit(10)
             ->get()
-            ->map(fn($p) => [
-                'id'            => $p->id,
-                'title'         => $p->title,
-                'clicks'        => (int) $p->clicks_count,
-                'conversions'   => $p->conversions()->count(),
+            ->map(fn ($p) => [
+                'id' => $p->id,
+                'title' => $p->title,
+                'clicks' => (int) $p->clicks_count,
+                'conversions' => $p->conversions()->count(),
                 'conversion_rate' => $p->clicks_count > 0
                     ? round(($p->conversions()->count() / $p->clicks_count) * 100, 2)
                     : 0,
@@ -240,17 +240,17 @@ class AffiliateService
         )->groupBy('source_platform')->get();
 
         return [
-            'total_products'    => $totalProducts,
-            'active_products'   => $activeProducts,
-            'total_clicks'      => $totalClicks,
+            'total_products' => $totalProducts,
+            'active_products' => $activeProducts,
+            'total_clicks' => $totalClicks,
             'total_conversions' => $totalConversions,
             'approved_conversions' => $approvedConversions,
             'overall_conversion_rate' => $totalClicks > 0
                 ? round(($approvedConversions / $totalClicks) * 100, 2) : 0,
             'total_commissions' => (float) $totalCommissions,
-            'total_paid'        => (float) $totalPaid,
-            'top_products'      => $topProducts,
-            'platforms'         => $earningsByPlatform,
+            'total_paid' => (float) $totalPaid,
+            'top_products' => $topProducts,
+            'platforms' => $earningsByPlatform,
         ];
     }
 

@@ -2,20 +2,21 @@
 
 namespace Modules\Affiliate\Tests\Feature;
 
-use Tests\TestCase;
 use App\Models\User;
-use Modules\Affiliate\Models\AffiliateProduct;
-use Modules\Affiliate\Models\AffiliateConversion;
-use Modules\Affiliate\Models\AffiliateEarning;
-use Modules\Affiliate\Models\AffiliateClick;
-use Modules\Orders\Models\Order;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Modules\Affiliate\Models\AffiliateClick;
+use Modules\Affiliate\Models\AffiliateEarning;
+use Modules\Affiliate\Models\AffiliateProduct;
+use Modules\Affiliate\Services\AffiliateService;
+use Modules\Orders\Models\Order;
+use Tests\TestCase;
 
 class AffiliateApiTest extends TestCase
 {
     use RefreshDatabase;
 
     private User $user;
+
     private AffiliateProduct $product;
 
     protected function setUp(): void
@@ -23,20 +24,20 @@ class AffiliateApiTest extends TestCase
         parent::setUp();
 
         $this->user = User::factory()->create([
-            'name'   => 'Affiliate User',
-            'email'  => 'affiliate@example.com',
+            'name' => 'Affiliate User',
+            'email' => 'affiliate@example.com',
             'status' => 'active',
         ]);
 
         $this->product = AffiliateProduct::create([
-            'title'            => 'Test Affiliate Product',
-            'slug'             => 'test-affiliate-product',
-            'affiliate_link'   => 'https://example.com/product',
-            'source_platform'  => 'amazon',
-            'display_price'    => 100.00,
-            'commission_type'  => 'percentage',
+            'title' => 'Test Affiliate Product',
+            'slug' => 'test-affiliate-product',
+            'affiliate_link' => 'https://example.com/product',
+            'source_platform' => 'amazon',
+            'display_price' => 100.00,
+            'commission_type' => 'percentage',
             'commission_value' => 10,
-            'is_active'        => true,
+            'is_active' => true,
         ]);
     }
 
@@ -76,8 +77,8 @@ class AffiliateApiTest extends TestCase
     {
         AffiliateClick::create([
             'affiliate_product_id' => $this->product->id,
-            'user_id'             => $this->user->id,
-            'ip_address'          => '127.0.0.1',
+            'user_id' => $this->user->id,
+            'ip_address' => '127.0.0.1',
         ]);
 
         $response = $this->actingAs($this->user, 'sanctum')
@@ -98,9 +99,9 @@ class AffiliateApiTest extends TestCase
         AffiliateEarning::create([
             'user_id' => $this->user->id,
             'affiliate_product_id' => $this->product->id,
-            'amount'  => 100.00,
-            'type'    => 'commission',
-            'status'  => 'available',
+            'amount' => 100.00,
+            'type' => 'commission',
+            'status' => 'available',
         ]);
 
         $response = $this->actingAs($this->user, 'sanctum')
@@ -112,7 +113,7 @@ class AffiliateApiTest extends TestCase
     /** @test */
     public function commission_calculation_percentage(): void
     {
-        $service = app(\Modules\Affiliate\Services\AffiliateService::class);
+        $service = app(AffiliateService::class);
 
         $commission = $service->calculateCommission($this->product, 200.00);
 
@@ -123,17 +124,17 @@ class AffiliateApiTest extends TestCase
     public function commission_calculation_fixed(): void
     {
         $product = AffiliateProduct::create([
-            'title'            => 'Fixed Commission',
-            'slug'             => 'fixed-commission',
-            'affiliate_link'   => 'https://example.com/fixed',
-            'source_platform'  => 'daraz',
-            'display_price'    => 100.00,
-            'commission_type'  => 'fixed',
+            'title' => 'Fixed Commission',
+            'slug' => 'fixed-commission',
+            'affiliate_link' => 'https://example.com/fixed',
+            'source_platform' => 'daraz',
+            'display_price' => 100.00,
+            'commission_type' => 'fixed',
             'commission_value' => 15,
-            'is_active'        => true,
+            'is_active' => true,
         ]);
 
-        $service = app(\Modules\Affiliate\Services\AffiliateService::class);
+        $service = app(AffiliateService::class);
 
         $commission = $service->calculateCommission($product, 200.00);
 
@@ -143,13 +144,13 @@ class AffiliateApiTest extends TestCase
     /** @test */
     public function conversion_records_earnings(): void
     {
-        $service = app(\Modules\Affiliate\Services\AffiliateService::class);
+        $service = app(AffiliateService::class);
         $order = Order::create([
-            'user_id'       => $this->user->id,
-            'order_number'  => 'ORD-AFF-TEST',
-            'subtotal'      => 200.00,
-            'total'         => 200.00,
-            'status'        => 'delivered',
+            'user_id' => $this->user->id,
+            'order_number' => 'ORD-AFF-TEST',
+            'subtotal' => 200.00,
+            'total' => 200.00,
+            'status' => 'delivered',
             'payment_status' => 'paid',
             'tracking_token' => 'tok-aff-test',
         ]);
@@ -167,13 +168,13 @@ class AffiliateApiTest extends TestCase
     /** @test */
     public function approve_conversion_releases_earnings(): void
     {
-        $service = app(\Modules\Affiliate\Services\AffiliateService::class);
+        $service = app(AffiliateService::class);
         $order = Order::create([
-            'user_id'       => $this->user->id,
-            'order_number'  => 'ORD-AFF-APPROVE',
-            'subtotal'      => 200.00,
-            'total'         => 200.00,
-            'status'        => 'delivered',
+            'user_id' => $this->user->id,
+            'order_number' => 'ORD-AFF-APPROVE',
+            'subtotal' => 200.00,
+            'total' => 200.00,
+            'status' => 'delivered',
             'payment_status' => 'paid',
             'tracking_token' => 'tok-aff-approve',
         ]);
@@ -188,21 +189,21 @@ class AffiliateApiTest extends TestCase
     /** @test */
     public function affiliate_earnings_balance_is_accurate(): void
     {
-        $service = app(\Modules\Affiliate\Services\AffiliateService::class);
+        $service = app(AffiliateService::class);
 
         AffiliateEarning::create([
             'user_id' => $this->user->id,
             'affiliate_product_id' => $this->product->id,
-            'amount'  => 50.00,
-            'type'    => 'commission',
-            'status'  => 'available',
+            'amount' => 50.00,
+            'type' => 'commission',
+            'status' => 'available',
         ]);
         AffiliateEarning::create([
             'user_id' => $this->user->id,
             'affiliate_product_id' => $this->product->id,
-            'amount'  => 30.00,
-            'type'    => 'commission',
-            'status'  => 'available',
+            'amount' => 30.00,
+            'type' => 'commission',
+            'status' => 'available',
         ]);
 
         $balance = $service->getAvailableBalance($this->user->id);

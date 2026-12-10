@@ -11,19 +11,19 @@ return new class extends Migration
         // Add missing columns to affiliate_products (model expects these)
         if (Schema::hasTable('affiliate_products')) {
             Schema::table('affiliate_products', function (Blueprint $table) {
-                if (!Schema::hasColumn('affiliate_products', 'commission_type')) {
+                if (! Schema::hasColumn('affiliate_products', 'commission_type')) {
                     $table->enum('commission_type', ['percentage', 'fixed'])
                         ->default('percentage')->after('affiliate_link');
                 }
-                if (!Schema::hasColumn('affiliate_products', 'commission_value')) {
+                if (! Schema::hasColumn('affiliate_products', 'commission_value')) {
                     $table->decimal('commission_value', 10, 2)->default(0)
                         ->after('commission_type');
                 }
-                if (!Schema::hasColumn('affiliate_products', 'is_featured')) {
+                if (! Schema::hasColumn('affiliate_products', 'is_featured')) {
                     $table->boolean('is_featured')->default(false)
                         ->after('click_count');
                 }
-                if (!Schema::hasColumn('affiliate_products', 'sort_order')) {
+                if (! Schema::hasColumn('affiliate_products', 'sort_order')) {
                     $table->integer('sort_order')->default(0)
                         ->after('is_featured');
                 }
@@ -31,7 +31,7 @@ return new class extends Migration
         }
 
         // Create affiliate_conversions table
-        if (!Schema::hasTable('affiliate_conversions')) {
+        if (! Schema::hasTable('affiliate_conversions')) {
             Schema::create('affiliate_conversions', function (Blueprint $table) {
                 $table->id();
                 $table->uuid('uuid')->unique();
@@ -62,7 +62,7 @@ return new class extends Migration
         }
 
         // Create affiliate_earnings table
-        if (!Schema::hasTable('affiliate_earnings')) {
+        if (! Schema::hasTable('affiliate_earnings')) {
             Schema::create('affiliate_earnings', function (Blueprint $table) {
                 $table->id();
                 $table->uuid('uuid')->unique();

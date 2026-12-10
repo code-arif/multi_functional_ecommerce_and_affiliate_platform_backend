@@ -2,16 +2,16 @@
 
 namespace Modules\Affiliate\Models;
 
-use Modules\Affiliate\Models\AffiliateProduct;
 use App\Models\User;
-use Modules\Orders\Models\Order;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Core\Traits\HasUuid;
+use Modules\Orders\Models\Order;
 
 class AffiliateConversion extends Model
 {
     use HasUuid;
+
     protected $fillable = [
         'affiliate_product_id',
         'user_id',
@@ -25,9 +25,9 @@ class AffiliateConversion extends Model
     ];
 
     protected $casts = [
-        'order_amount'      => 'decimal:2',
+        'order_amount' => 'decimal:2',
         'commission_amount' => 'decimal:2',
-        'converted_at'      => 'datetime',
+        'converted_at' => 'datetime',
     ];
 
     public function product(): BelongsTo

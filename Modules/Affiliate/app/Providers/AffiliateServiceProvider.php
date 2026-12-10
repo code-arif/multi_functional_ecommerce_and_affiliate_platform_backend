@@ -7,6 +7,7 @@ use Nwidart\Modules\Support\ModuleServiceProvider;
 class AffiliateServiceProvider extends ModuleServiceProvider
 {
     protected string $name = 'Affiliate';
+
     protected string $nameLower = 'affiliate';
 
     protected array $providers = [

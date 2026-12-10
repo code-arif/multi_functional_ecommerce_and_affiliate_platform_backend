@@ -2,13 +2,11 @@
 
 namespace Modules\Affiliate\Models;
 
-use Modules\Affiliate\Models\AffiliateClick;
-use Modules\Affiliate\Models\AffiliateConversion;
-use Modules\Catalog\Models\Category;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Modules\Catalog\Models\Category;
 use Modules\Core\Traits\HasUuid;
 
 class AffiliateProduct extends Model
@@ -37,13 +35,13 @@ class AffiliateProduct extends Model
     ];
 
     protected $casts = [
-        'images'         => 'array',
-        'display_price'  => 'decimal:2',
+        'images' => 'array',
+        'display_price' => 'decimal:2',
         'commission_value' => 'decimal:2',
-        'click_count'    => 'integer',
-        'is_featured'    => 'boolean',
-        'is_active'      => 'boolean',
-        'sort_order'     => 'integer',
+        'click_count' => 'integer',
+        'is_featured' => 'boolean',
+        'is_active' => 'boolean',
+        'sort_order' => 'integer',
     ];
 
     // ─── Relationships ─────────────────────────────────────────────
@@ -89,10 +87,13 @@ class AffiliateProduct extends Model
 
     public function getThumbnailUrlAttribute(): ?string
     {
-        if (!$this->thumbnail) return null;
+        if (! $this->thumbnail) {
+            return null;
+        }
+
         return str_starts_with($this->thumbnail, 'http')
             ? $this->thumbnail
-            : asset('storage/' . $this->thumbnail);
+            : asset('storage/'.$this->thumbnail);
     }
 
     public function getCurrentPriceAttribute()

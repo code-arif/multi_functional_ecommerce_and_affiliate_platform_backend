@@ -11,7 +11,7 @@ use Modules\Affiliate\Http\Controllers\AffiliateController;
 */
 
 Route::prefix('affiliate')->middleware('throttle:api')->group(function () {
-    Route::get('/',             [AffiliateController::class, 'index']);
-    Route::get('{slug}',        [AffiliateController::class, 'show']);
+    Route::get('/', [AffiliateController::class, 'index']);
+    Route::get('{slug}', [AffiliateController::class, 'show']);
     Route::post('{slug}/click', [AffiliateController::class, 'click']);
 });

@@ -18,7 +18,7 @@ class AdminAffiliateProductController
     public function index(Request $request): JsonResponse
     {
         $products = AffiliateProduct::withCount('clicks')
-            ->when($request->search, fn($q) => $q->where('name', 'like', "%{$request->search}%"))
+            ->when($request->search, fn ($q) => $q->where('name', 'like', "%{$request->search}%"))
             ->orderBy('sort_order')
             ->paginate($request->per_page ?? 20);
 
@@ -54,17 +54,19 @@ class AdminAffiliateProductController
     private function mapCategoryUuid(array $data): array
     {
         if (array_key_exists('category_uuid', $data)) {
-            $data['category_id'] = !empty($data['category_uuid'])
+            $data['category_id'] = ! empty($data['category_uuid'])
                 ? Category::findByUuidOrFail($data['category_uuid'])->id
                 : null;
         }
         unset($data['category_uuid']);
+
         return $data;
     }
 
     public function destroy(AffiliateProduct $affiliateProduct): JsonResponse
     {
         $affiliateProduct->delete();
+
         return $this->noContentResponse('Affiliate product deleted.');
     }
 }

@@ -2,11 +2,10 @@
 
 namespace Modules\Affiliate\Models;
 
-use Modules\Affiliate\Models\AffiliateProduct;
 use App\Models\User;
-use Modules\Core\Traits\HasUuid;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Modules\Core\Traits\HasUuid;
 
 class AffiliateClick extends Model
 {

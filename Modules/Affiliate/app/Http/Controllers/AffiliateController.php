@@ -2,14 +2,13 @@
 
 namespace Modules\Affiliate\Http\Controllers;
 
-use Modules\Affiliate\Services\AffiliateService;
-use Modules\Affiliate\Models\AffiliateEarning;
-use Modules\Affiliate\Http\Resources\AffiliateProductResource;
-use Modules\Affiliate\Http\Resources\AffiliateDashboardResource;
-use Modules\Affiliate\Http\Resources\AffiliateEarningResource;
-use Modules\Core\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Modules\Affiliate\Http\Resources\AffiliateDashboardResource;
+use Modules\Affiliate\Http\Resources\AffiliateEarningResource;
+use Modules\Affiliate\Http\Resources\AffiliateProductResource;
+use Modules\Affiliate\Services\AffiliateService;
+use Modules\Core\Traits\ApiResponse;
 
 class AffiliateController
 {
