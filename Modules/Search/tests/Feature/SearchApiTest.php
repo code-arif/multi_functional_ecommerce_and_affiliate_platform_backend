@@ -1,102 +1,105 @@
 <?php
 
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use Modules\Search\Models\SearchLog;
-use Modules\Product\Models\Product;
-use Modules\Catalog\Models\Category;
-use Modules\Catalog\Models\Brand;
 use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Modules\Catalog\Models\Brand;
+use Modules\Catalog\Models\Category;
+use Modules\Product\Models\Product;
+use Modules\RBAC\Database\Seeders\RBACSeeder;
+use Modules\Search\Models\SearchLog;
+use Tests\TestCase;
 
-uses(Tests\TestCase::class)->use(RefreshDatabase::class);
+uses(TestCase::class)->use(RefreshDatabase::class);
 
 // ─── Helpers ─────────────────────────────────────────────────────
 
-if (!function_exists('createAdminUser')) {
+if (! function_exists('createAdminUser')) {
     function createAdminUser(): User
     {
         $user = User::create([
-            'name'     => 'Admin User',
-            'email'    => 'admin-' . uniqid() . '@example.com',
+            'name' => 'Admin User',
+            'email' => 'admin-'.uniqid().'@example.com',
             'password' => bcrypt('password'),
-            'status'   => 'active',
+            'status' => 'active',
         ]);
         $user->assignRole('super-admin');
+
         return $user;
     }
 }
 
 beforeEach(function () {
     // Seed permissions and roles (CACHE_STORE=array in .env for tag support)
-    $this->seed(\Modules\RBAC\Database\Seeders\RBACSeeder::class);
+    $this->seed(RBACSeeder::class);
 
     // Create test data manually (no factories available)
     $category = Category::create([
-        'name'      => 'Electronics',
-        'slug'      => 'electronics-' . uniqid(),
+        'name' => 'Electronics',
+        'slug' => 'electronics-'.uniqid(),
         'is_active' => true,
     ]);
 
     $brand = Brand::create([
-        'name'      => 'TestBrand',
-        'slug'      => 'testbrand-' . uniqid(),
+        'name' => 'TestBrand',
+        'slug' => 'testbrand-'.uniqid(),
         'is_active' => true,
     ]);
 
     // Create active products with searchable content
     for ($i = 0; $i < 5; $i++) {
         Product::create([
-            'category_id'      => $category->id,
-            'brand_id'         => $brand->id,
-            'status'           => 'active',
-            'name'             => 'iPhone 15 Pro ' . ($i + 1),
-            'slug'             => 'iphone-15-pro-' . ($i + 1) . '-' . uniqid(),
-            'sku'              => 'IP15P-' . uniqid(),
-            'price'            => 999.99,
-            'stock_status'     => 'in_stock',
-            'stock_quantity'   => 10,
+            'category_id' => $category->id,
+            'brand_id' => $brand->id,
+            'status' => 'active',
+            'name' => 'iPhone 15 Pro '.($i + 1),
+            'slug' => 'iphone-15-pro-'.($i + 1).'-'.uniqid(),
+            'sku' => 'IP15P-'.uniqid(),
+            'price' => 999.99,
+            'stock_status' => 'in_stock',
+            'stock_quantity' => 10,
             'short_description' => 'Latest iPhone with A17 Pro chip',
         ]);
     }
 
     for ($i = 0; $i < 3; $i++) {
         Product::create([
-            'category_id'      => $category->id,
-            'brand_id'         => $brand->id,
-            'status'           => 'active',
-            'name'             => 'Samsung Galaxy S24 ' . ($i + 1),
-            'slug'             => 'samsung-galaxy-s24-' . ($i + 1) . '-' . uniqid(),
-            'sku'              => 'SGS24-' . uniqid(),
-            'price'            => 899.99,
-            'stock_status'     => 'in_stock',
-            'stock_quantity'   => 5,
+            'category_id' => $category->id,
+            'brand_id' => $brand->id,
+            'status' => 'active',
+            'name' => 'Samsung Galaxy S24 '.($i + 1),
+            'slug' => 'samsung-galaxy-s24-'.($i + 1).'-'.uniqid(),
+            'sku' => 'SGS24-'.uniqid(),
+            'price' => 899.99,
+            'stock_status' => 'in_stock',
+            'stock_quantity' => 5,
         ]);
     }
 
     for ($i = 0; $i < 2; $i++) {
         Product::create([
-            'category_id'      => $category->id,
-            'brand_id'         => $brand->id,
-            'status'           => 'active',
-            'name'             => 'MacBook Air M3',
-            'slug'             => 'macbook-air-m3-' . uniqid(),
-            'sku'              => 'MBA-M3-' . uniqid(),
-            'price'            => 1299.99,
-            'stock_status'     => 'out_of_stock',
-            'stock_quantity'   => 0,
+            'category_id' => $category->id,
+            'brand_id' => $brand->id,
+            'status' => 'active',
+            'name' => 'MacBook Air M3',
+            'slug' => 'macbook-air-m3-'.uniqid(),
+            'sku' => 'MBA-M3-'.uniqid(),
+            'price' => 1299.99,
+            'stock_status' => 'out_of_stock',
+            'stock_quantity' => 0,
         ]);
     }
 
     // Inactive product should NOT appear in search
     Product::create([
-        'category_id'      => $category->id,
-        'brand_id'         => $brand->id,
-        'status'           => 'inactive',
-        'name'             => 'Hidden Product',
-        'slug'             => 'hidden-product-' . uniqid(),
-        'sku'              => 'HIDDEN-' . uniqid(),
-        'price'            => 49.99,
-        'stock_status'     => 'in_stock',
-        'stock_quantity'   => 1,
+        'category_id' => $category->id,
+        'brand_id' => $brand->id,
+        'status' => 'inactive',
+        'name' => 'Hidden Product',
+        'slug' => 'hidden-product-'.uniqid(),
+        'sku' => 'HIDDEN-'.uniqid(),
+        'price' => 49.99,
+        'stock_status' => 'in_stock',
+        'stock_quantity' => 1,
     ]);
 });
 
@@ -126,7 +129,7 @@ it('returns empty results for non-matching queries', function () {
 
 it('filters products by category', function () {
     $category = Category::first();
-    $response = $this->getJson('/api/v1/search/?q=phone&category_id=' . $category->id);
+    $response = $this->getJson('/api/v1/search/?q=phone&category_id='.$category->id);
 
     $response->assertStatus(200);
     expect($response['success'])->toBeTrue();
@@ -154,7 +157,7 @@ it('validates minimum query length', function () {
 });
 
 it('rejects queries exceeding max length', function () {
-    $response = $this->getJson('/api/v1/search/?q=' . str_repeat('a', 201));
+    $response = $this->getJson('/api/v1/search/?q='.str_repeat('a', 201));
 
     expect($response->status())->toBe(422); // max:200 validation
 });
@@ -207,19 +210,19 @@ it('returns faceted search data', function () {
 it('returns popular search queries', function () {
     // Create some search log entries
     SearchLog::create([
-        'query'            => 'iPhone',
+        'query' => 'iPhone',
         'normalized_query' => SearchLog::normalize('iPhone'),
-        'results_count'    => 5,
-        'has_results'      => true,
-        'source'           => 'web',
+        'results_count' => 5,
+        'has_results' => true,
+        'source' => 'web',
     ]);
 
     SearchLog::create([
-        'query'            => 'Samsung',
+        'query' => 'Samsung',
         'normalized_query' => SearchLog::normalize('Samsung'),
-        'results_count'    => 3,
-        'has_results'      => true,
-        'source'           => 'web',
+        'results_count' => 3,
+        'has_results' => true,
+        'source' => 'web',
     ]);
 
     $response = $this->getJson('/api/v1/search/popular');
@@ -237,12 +240,12 @@ it('returns search analytics for admin', function () {
 
     // Create search logs for analytics
     SearchLog::create([
-        'query'            => 'test query',
+        'query' => 'test query',
         'normalized_query' => 'test query',
-        'results_count'    => 5,
-        'has_results'      => true,
+        'results_count' => 5,
+        'has_results' => true,
         'search_duration_ms' => 12.5,
-        'source'           => 'web',
+        'source' => 'web',
     ]);
 
     $response = $this->actingAs($admin, 'sanctum')
@@ -274,10 +277,10 @@ it('rejects unauthenticated admin search routes', function () {
 
 it('rejects non-admin users from admin search routes', function () {
     $user = User::create([
-        'name'     => 'Regular User',
-        'email'    => 'regular-' . uniqid() . '@example.com',
+        'name' => 'Regular User',
+        'email' => 'regular-'.uniqid().'@example.com',
         'password' => bcrypt('password'),
-        'status'   => 'active',
+        'status' => 'active',
     ]);
 
     $response = $this->actingAs($user, 'sanctum')
@@ -292,11 +295,11 @@ it('returns zero-result searches for admin', function () {
 
     // Create zero-result search logs
     SearchLog::create([
-        'query'            => 'nonexistent product',
+        'query' => 'nonexistent product',
         'normalized_query' => 'nonexistent product',
-        'results_count'    => 0,
-        'has_results'      => false,
-        'source'           => 'web',
+        'results_count' => 0,
+        'has_results' => false,
+        'source' => 'web',
     ]);
 
     $response = $this->actingAs($admin, 'sanctum')

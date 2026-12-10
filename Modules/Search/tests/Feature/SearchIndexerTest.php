@@ -24,9 +24,7 @@ class SearchIndexerTest extends TestCase
 
             public array $removed = [];
 
-            public function __construct(private bool $accepts, private bool $available)
-            {
-            }
+            public function __construct(private bool $accepts, private bool $available) {}
 
             public function isAvailable(): bool
             {

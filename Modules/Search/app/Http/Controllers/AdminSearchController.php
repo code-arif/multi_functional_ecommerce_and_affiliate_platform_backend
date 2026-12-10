@@ -2,11 +2,11 @@
 
 namespace Modules\Search\Http\Controllers;
 
-use Modules\Search\Services\SearchService;
-use Modules\Search\Services\ElasticsearchService;
-use Modules\Core\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Modules\Core\Traits\ApiResponse;
+use Modules\Search\Services\ElasticsearchService;
+use Modules\Search\Services\SearchService;
 
 class AdminSearchController
 {
@@ -24,7 +24,7 @@ class AdminSearchController
     {
         $period = $request->period ?? '7_days';
 
-        if (!in_array($period, ['24h', '7_days', '30_days'])) {
+        if (! in_array($period, ['24h', '7_days', '30_days'])) {
             return $this->errorResponse('Invalid period. Use: 24h, 7_days, 30_days.', null, 422);
         }
 
@@ -60,7 +60,7 @@ class AdminSearchController
      */
     public function reindex(): JsonResponse
     {
-        if (!$this->elasticsearch->isAvailable()) {
+        if (! $this->elasticsearch->isAvailable()) {
             return $this->errorResponse('Elasticsearch is not available. Check your configuration.', null, 503);
         }
 
@@ -82,11 +82,11 @@ class AdminSearchController
         $indexExists = $available ? $this->elasticsearch->indexExists() : false;
 
         return $this->successResponse([
-            'driver'          => config('search.driver', 'database'),
-            'available'       => $available,
-            'index_exists'    => $indexExists,
-            'index_name'      => config('search.index.products', 'products'),
-            'hosts'           => config('search.elasticsearch.hosts', ['localhost:9200']),
+            'driver' => config('search.driver', 'database'),
+            'available' => $available,
+            'index_exists' => $indexExists,
+            'index_name' => config('search.index.products', 'products'),
+            'hosts' => config('search.elasticsearch.hosts', ['localhost:9200']),
             'fallback_active' => config('search.fallback_to_database', true),
         ], 'Elasticsearch status');
     }

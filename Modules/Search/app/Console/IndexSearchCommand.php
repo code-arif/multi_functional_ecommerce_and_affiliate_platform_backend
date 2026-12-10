@@ -19,7 +19,7 @@ class IndexSearchCommand extends Command
 
         if ($result['skipped']) {
             if ($result['error']) {
-                $this->error('Indexing skipped: ' . $result['error']);
+                $this->error('Indexing skipped: '.$result['error']);
 
                 return self::FAILURE;
             }

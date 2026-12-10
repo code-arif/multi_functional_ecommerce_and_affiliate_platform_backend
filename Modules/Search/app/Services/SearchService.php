@@ -2,13 +2,13 @@
 
 namespace Modules\Search\Services;
 
-use Modules\Product\Models\Product;;
-use Modules\Catalog\Models\Category;
-use Modules\Catalog\Models\Brand;
-use Modules\Search\Models\SearchLog;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Pagination\LengthAwarePaginator;
+use Modules\Catalog\Models\Brand;
+use Modules\Catalog\Models\Category;
+use Modules\Product\Models\Product;
+use Modules\Search\Models\SearchLog;
 
 class SearchService
 {
@@ -27,13 +27,14 @@ class SearchService
             $from = (($filters['page'] ?? 1) - 1) * $perPage;
             $result = $this->elasticsearch->search($query, $filters, $from, $perPage);
 
-            if (!isset($result['error'])) {
+            if (! isset($result['error'])) {
                 $duration = (microtime(true) - $startTime) * 1000;
                 $this->logSearch($query, $filters, $result['total'], $duration);
+
                 return $result;
             }
 
-            Log::warning('Elasticsearch search failed, falling back to DB: ' . ($result['error'] ?? ''));
+            Log::warning('Elasticsearch search failed, falling back to DB: '.($result['error'] ?? ''));
         }
 
         // Fallback to database LIKE search
@@ -47,7 +48,7 @@ class SearchService
     {
         if ($this->elasticsearch->isAvailable()) {
             $esSuggestions = $this->elasticsearch->suggest($query, config('search.search.suggestions_count', 10));
-            if (!empty($esSuggestions)) {
+            if (! empty($esSuggestions)) {
                 return $esSuggestions;
             }
         }
@@ -68,11 +69,12 @@ class SearchService
     {
         $query = Product::active();
 
-        if (!empty($filters['category_id'])) {
+        if (! empty($filters['category_id'])) {
             $query->where('category_id', $filters['category_id']);
         }
 
         $priceField = 'price';
+
         return [
             'min' => (float) (clone $query)->min($priceField),
             'max' => (float) (clone $query)->max($priceField),
@@ -84,17 +86,17 @@ class SearchService
      */
     public function getFacets(string $keyword = ''): array
     {
-        return Cache::remember('facets:' . md5($keyword), 300, function () use ($keyword) {
+        return Cache::remember('facets:'.md5($keyword), 300, function () use ($keyword) {
             $baseQuery = Product::active()
-                ->when($keyword, fn($q) => $q->where('name', 'like', "%{$keyword}%"));
+                ->when($keyword, fn ($q) => $q->where('name', 'like', "%{$keyword}%"));
 
             $categoryIds = (clone $baseQuery)->pluck('category_id')->unique()->filter();
             $brandIds = (clone $baseQuery)->pluck('brand_id')->unique()->filter();
 
             return [
-                'categories'  => Category::active()->whereIn('id', $categoryIds)
+                'categories' => Category::active()->whereIn('id', $categoryIds)
                     ->select('id', 'name', 'slug')->get(),
-                'brands'      => Brand::active()->whereIn('id', $brandIds)
+                'brands' => Brand::active()->whereIn('id', $brandIds)
                     ->select('id', 'name', 'slug')->get(),
                 'price_range' => [
                     'min' => (float) (clone $baseQuery)->min('price'),
@@ -146,11 +148,11 @@ class SearchService
                     ->orWhere('tags', 'like', "%{$query}%");
             });
 
-        if (!empty($filters['category_id'])) {
+        if (! empty($filters['category_id'])) {
             $products->where('category_id', $filters['category_id']);
         }
 
-        if (!empty($filters['brand_id'])) {
+        if (! empty($filters['brand_id'])) {
             $products->where('brand_id', $filters['brand_id']);
         }
 
@@ -160,21 +162,21 @@ class SearchService
         if (isset($filters['max_price'])) {
             $products->where('price', '<=', (float) $filters['max_price']);
         }
-        if (!empty($filters['in_stock'])) {
+        if (! empty($filters['in_stock'])) {
             $products->where('stock_status', 'in_stock');
         }
-        if (!empty($filters['rating'])) {
+        if (! empty($filters['rating'])) {
             $products->where('average_rating', '>=', (float) $filters['rating']);
         }
 
         $sort = $filters['sort'] ?? 'latest';
         match ($sort) {
-            'price_asc'  => $products->orderBy('price', 'asc'),
+            'price_asc' => $products->orderBy('price', 'asc'),
             'price_desc' => $products->orderBy('price', 'desc'),
-            'newest'     => $products->latest(),
-            'popular'    => $products->orderByDesc('total_sold'),
-            'rating'     => $products->orderByDesc('average_rating'),
-            default      => $products->latest(),
+            'newest' => $products->latest(),
+            'popular' => $products->orderByDesc('total_sold'),
+            'rating' => $products->orderByDesc('average_rating'),
+            default => $products->latest(),
         };
 
         return $products->paginate($perPage);
@@ -189,19 +191,19 @@ class SearchService
     {
         try {
             SearchLog::create([
-                'query'            => $query,
+                'query' => $query,
                 'normalized_query' => SearchLog::normalize($query),
-                'session_id'       => session()->getId() ?? request()->header('X-Session-ID'),
-                'ip_address'       => request()->ip(),
-                'filters'          => !empty($filters) ? $filters : null,
-                'results_count'    => $resultsCount,
+                'session_id' => session()->getId() ?? request()->header('X-Session-ID'),
+                'ip_address' => request()->ip(),
+                'filters' => ! empty($filters) ? $filters : null,
+                'results_count' => $resultsCount,
                 'search_duration_ms' => round($durationMs, 2),
-                'has_results'      => $resultsCount > 0,
-                'source'           => request()->header('X-Source', 'web'),
+                'has_results' => $resultsCount > 0,
+                'source' => request()->header('X-Source', 'web'),
             ]);
         } catch (\Throwable $e) {
             // Don't let logging failures affect search results
-            Log::warning('Search log failed: ' . $e->getMessage());
+            Log::warning('Search log failed: '.$e->getMessage());
         }
     }
 
@@ -211,10 +213,10 @@ class SearchService
     public function getAnalytics(string $period = '7_days'): array
     {
         $days = match ($period) {
-            '24h'   => 1,
+            '24h' => 1,
             '7_days' => 7,
             '30_days' => 30,
-            default  => 7,
+            default => 7,
         };
 
         $since = now()->subDays($days);
@@ -223,11 +225,11 @@ class SearchService
             'total_searches' => SearchLog::where('created_at', '>=', $since)->count(),
             'unique_queries' => SearchLog::where('created_at', '>=', $since)
                 ->distinct('normalized_query')->count('normalized_query'),
-            'zero_results'   => SearchLog::where('created_at', '>=', $since)
+            'zero_results' => SearchLog::where('created_at', '>=', $since)
                 ->where('has_results', false)->count(),
             'avg_duration_ms' => (float) SearchLog::where('created_at', '>=', $since)
                 ->avg('search_duration_ms'),
-            'popular'         => SearchLog::popular(10)->where('created_at', '>=', $since)->get()->toArray(),
+            'popular' => SearchLog::popular(10)->where('created_at', '>=', $since)->get()->toArray(),
             'zero_result_queries' => SearchLog::withoutResults()
                 ->where('created_at', '>=', $since)
                 ->selectRaw('normalized_query, COUNT(*) as count')

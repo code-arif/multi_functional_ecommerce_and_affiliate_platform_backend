@@ -16,9 +16,7 @@ use Modules\Search\Models\ProductIndexStatus;
  */
 class IndexerService
 {
-    public function __construct(private ElasticsearchService $engine)
-    {
-    }
+    public function __construct(private ElasticsearchService $engine) {}
 
     public function driver(): string
     {

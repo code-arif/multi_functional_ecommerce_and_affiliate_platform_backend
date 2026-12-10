@@ -3,7 +3,9 @@
 namespace Modules\Search\Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Modules\Search\Services\ElasticsearchService;
+use Modules\Search\Services\SearchService;
 use Tests\TestCase;
 
 /**
@@ -26,17 +28,17 @@ class SearchDriverConfigTest extends TestCase
     {
         config(['search.driver' => 'database', 'search.elasticsearch.hosts' => ['127.0.0.1:1']]);
 
-        $service = new ElasticsearchService();
+        $service = new ElasticsearchService;
 
         $this->assertFalse($service->isAvailable());
     }
 
     public function test_the_sql_path_answers_without_a_cluster(): void
     {
-        $results = app(\Modules\Search\Services\SearchService::class)->search('zebra', [], 10);
+        $results = app(SearchService::class)->search('zebra', [], 10);
 
         // The LIKE fallback returns a paginator, not an Elasticsearch payload.
-        $this->assertInstanceOf(\Illuminate\Pagination\LengthAwarePaginator::class, $results);
+        $this->assertInstanceOf(LengthAwarePaginator::class, $results);
         $this->assertSame(0, $results->total());
     }
 }

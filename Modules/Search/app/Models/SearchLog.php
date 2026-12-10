@@ -2,8 +2,8 @@
 
 namespace Modules\Search\Models;
 
-use Modules\Core\Traits\HasUuid;
 use Illuminate\Database\Eloquent\Model;
+use Modules\Core\Traits\HasUuid;
 
 class SearchLog extends Model
 {
@@ -23,10 +23,10 @@ class SearchLog extends Model
     ];
 
     protected $casts = [
-        'filters'          => 'array',
-        'results_count'    => 'integer',
+        'filters' => 'array',
+        'results_count' => 'integer',
         'search_duration_ms' => 'float',
-        'has_results'      => 'boolean',
+        'has_results' => 'boolean',
     ];
 
     public function scopeByQuery($query, string $q)
