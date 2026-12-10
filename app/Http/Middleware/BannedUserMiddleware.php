@@ -2,10 +2,10 @@
 
 namespace App\Http\Middleware;
 
-use Modules\Core\Traits\ApiResponse;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Modules\Core\Traits\ApiResponse;
 
 class BannedUserMiddleware
 {
@@ -19,7 +19,7 @@ class BannedUserMiddleware
             Log::channel('security')->warning('Banned user attempted access', [
                 'user_id' => $user->id,
                 'email' => $user->email,
-                'ip'=> $request->ip(),
+                'ip' => $request->ip(),
             ]);
 
             // Revoke all tokens for banned users

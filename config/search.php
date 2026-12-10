@@ -18,7 +18,7 @@ return [
     'driver' => env('SEARCH_DRIVER', 'database'),
 
     'elasticsearch' => [
-        'hosts'   => array_filter(explode(',', (string) env('SEARCH_ELASTICSEARCH_HOSTS', 'localhost:9200'))),
+        'hosts' => array_filter(explode(',', (string) env('SEARCH_ELASTICSEARCH_HOSTS', 'localhost:9200'))),
         'retries' => (int) env('SEARCH_ELASTICSEARCH_RETRIES', 2),
     ],
 
@@ -28,14 +28,14 @@ return [
         // Analyzer/settings pushed on `search:index` so a fresh cluster gets the
         // same behaviour as an existing one.
         'settings' => [
-            'number_of_shards'   => 1,
+            'number_of_shards' => 1,
             'number_of_replicas' => 0,
-            'analysis'           => [
+            'analysis' => [
                 'analyzer' => [
                     'product_text' => [
-                        'type'      => 'custom',
+                        'type' => 'custom',
                         'tokenizer' => 'standard',
-                        'filter'    => ['lowercase', 'asciifolding'],
+                        'filter' => ['lowercase', 'asciifolding'],
                     ],
                 ],
             ],
@@ -45,11 +45,11 @@ return [
     'search' => [
         // Autocomplete rows per query and how long a suggestion is cached.
         'suggestions_count' => (int) env('SEARCH_SUGGESTIONS_COUNT', 10),
-        'suggestions_ttl'   => (int) env('SEARCH_SUGGESTIONS_TTL', 3600),
+        'suggestions_ttl' => (int) env('SEARCH_SUGGESTIONS_TTL', 3600),
 
         // Zero-result queries are logged for the analytics page; this window
         // bounds the report the admin dashboard reads.
-        'zero_result_days'  => (int) env('SEARCH_ZERO_RESULT_DAYS', 30),
+        'zero_result_days' => (int) env('SEARCH_ZERO_RESULT_DAYS', 30),
     ],
 
 ];

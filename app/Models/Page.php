@@ -2,8 +2,8 @@
 
 namespace App\Models;
 
-use Modules\Core\Traits\HasUuid;
 use Illuminate\Database\Eloquent\Model;
+use Modules\Core\Traits\HasUuid;
 
 class Page extends Model
 {

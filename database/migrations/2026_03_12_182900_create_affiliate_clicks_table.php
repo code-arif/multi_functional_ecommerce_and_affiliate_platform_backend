@@ -15,12 +15,12 @@ return new class extends Migration
             $table->id();
             $table->uuid('uuid')->unique();
             $table->foreignId('affiliate_product_id')
-                  ->constrained('affiliate_products')
-                  ->cascadeOnDelete();
+                ->constrained('affiliate_products')
+                ->cascadeOnDelete();
             $table->foreignId('user_id')
-                  ->nullable()
-                  ->constrained('users')
-                  ->nullOnDelete();
+                ->nullable()
+                ->constrained('users')
+                ->nullOnDelete();
             $table->string('ip_address', 45)->nullable();
             $table->string('user_agent')->nullable();
             $table->string('referer')->nullable();

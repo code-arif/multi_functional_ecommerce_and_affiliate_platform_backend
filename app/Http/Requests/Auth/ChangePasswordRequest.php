@@ -15,8 +15,8 @@ class ChangePasswordRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'current_password'      => 'required|string',
-            'password'              => [
+            'current_password' => 'required|string',
+            'password' => [
                 'required',
                 'string',
                 'min:8',
@@ -30,7 +30,7 @@ class ChangePasswordRequest extends FormRequest
     public function withValidator($validator): void
     {
         $validator->after(function ($validator) {
-            if (!Hash::check($this->current_password, $this->user()->password)) {
+            if (! Hash::check($this->current_password, $this->user()->password)) {
                 $validator->errors()->add('current_password', 'Current password is incorrect.');
             }
         });

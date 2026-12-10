@@ -2,10 +2,10 @@
 
 namespace App\Models;
 
-use Modules\Catalog\Traits\HasSlug;
-use Modules\Core\Traits\HasUuid;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Modules\Catalog\Traits\HasSlug;
+use Modules\Core\Traits\HasUuid;
 
 class CmsPage extends Model
 {
@@ -27,7 +27,7 @@ class CmsPage extends Model
     ];
 
     protected $casts = [
-        'is_active'  => 'boolean',
+        'is_active' => 'boolean',
         'sort_order' => 'integer',
     ];
 

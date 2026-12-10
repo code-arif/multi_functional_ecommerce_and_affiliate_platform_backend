@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\User;
 use Spatie\Permission\DefaultTeamResolver;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -34,7 +35,7 @@ return [
          * The user model used by the application. This is required for the
          * Role->users() relationship to resolve correctly.
          */
-        'user' => \App\Models\User::class,
+        'user' => User::class,
 
         /*
          * When using the "Teams" feature from this package, we need to know which

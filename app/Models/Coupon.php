@@ -26,12 +26,12 @@ class Coupon extends Model
     ];
 
     protected $casts = [
-        'value'                 => 'decimal:2',
-        'minimum_order_amount'  => 'decimal:2',
-        'maximum_discount'      => 'decimal:2',
-        'is_active'             => 'boolean',
-        'starts_at'             => 'datetime',
-        'expires_at'            => 'datetime',
+        'value' => 'decimal:2',
+        'minimum_order_amount' => 'decimal:2',
+        'maximum_discount' => 'decimal:2',
+        'is_active' => 'boolean',
+        'starts_at' => 'datetime',
+        'expires_at' => 'datetime',
     ];
 
     public function usages(): HasMany
@@ -52,12 +52,15 @@ class Coupon extends Model
     public function isValidForUser(int $userId): bool
     {
         $userUsageCount = $this->usages()->where('user_id', $userId)->count();
+
         return $userUsageCount < $this->usage_limit_per_user;
     }
 
     public function calculateDiscount(float $subtotal): float
     {
-        if ($subtotal < $this->minimum_order_amount) return 0;
+        if ($subtotal < $this->minimum_order_amount) {
+            return 0;
+        }
 
         $discount = $this->type === 'percentage'
             ? ($subtotal * $this->value / 100)
@@ -73,7 +76,7 @@ class Coupon extends Model
     public function scopeActive($query)
     {
         return $query->where('is_active', true)
-            ->where(fn($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', now()))
-            ->where(fn($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()));
+            ->where(fn ($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', now()))
+            ->where(fn ($q) => $q->whereNull('expires_at')->orWhere('expires_at', '>', now()));
     }
 }

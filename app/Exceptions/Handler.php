@@ -56,14 +56,14 @@ class Handler extends ExceptionHandler
         $exceptions->report(function (Throwable $e): void {
             if ($e instanceof ThrottleRequestsException) {
                 Log::channel('security')->warning('Rate limit exceeded', [
-                    'ip'  => request()->ip(),
+                    'ip' => request()->ip(),
                     'url' => request()->fullUrl(),
                 ]);
             }
         });
 
         $exceptions->render(function (Throwable $e, Request $request): ?JsonResponse {
-            if (!$request->is('api/*') && !$request->expectsJson()) {
+            if (! $request->is('api/*') && ! $request->expectsJson()) {
                 return null;
             }
 
@@ -76,7 +76,7 @@ class Handler extends ExceptionHandler
         $this->reportable(function (Throwable $e) {
             if ($e instanceof ThrottleRequestsException) {
                 Log::channel('security')->warning('Rate limit exceeded', [
-                    'ip'  => request()->ip(),
+                    'ip' => request()->ip(),
                     'url' => request()->fullUrl(),
                 ]);
             }
@@ -120,6 +120,7 @@ class Handler extends ExceptionHandler
         // Model not found — 404
         if ($e instanceof ModelNotFoundException) {
             $model = last(explode('\\', $e->getModel()));
+
             return $this->errorResponse("{$model} not found.", null, 404);
         }
 
@@ -128,6 +129,7 @@ class Handler extends ExceptionHandler
             $previous = $e->getPrevious();
             if ($previous instanceof ModelNotFoundException) {
                 $model = last(explode('\\', $previous->getModel()));
+
                 return $this->errorResponse("{$model} not found.", null, 404);
             }
 
@@ -152,15 +154,16 @@ class Handler extends ExceptionHandler
         if ($e instanceof HttpExceptionInterface) {
             $status = $e->getStatusCode();
             $message = $e->getMessage() ?: 'Request error.';
+
             return $this->errorResponse($message, null, $status);
         }
 
         // Database constraint / query errors — never expose raw SQL
         if ($e instanceof QueryException) {
             Log::error('Database query exception', [
-                'code'    => $e->getCode(),
+                'code' => $e->getCode(),
                 'message' => $e->getMessage(),
-                'url'     => $request->fullUrl(),
+                'url' => $request->fullUrl(),
                 'user_id' => $request->user()?->id,
             ]);
 
@@ -182,9 +185,9 @@ class Handler extends ExceptionHandler
 
         Log::error('Unhandled API exception', [
             'message' => $e->getMessage(),
-            'file'    => $e->getFile(),
-            'line'    => $e->getLine(),
-            'url'     => $request->fullUrl(),
+            'file' => $e->getFile(),
+            'line' => $e->getLine(),
+            'url' => $request->fullUrl(),
             'user_id' => $request->user()?->id,
         ]);
 

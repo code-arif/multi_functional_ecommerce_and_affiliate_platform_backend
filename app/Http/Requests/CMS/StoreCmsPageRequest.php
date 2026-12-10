@@ -43,7 +43,7 @@ class StoreCmsPageRequest extends FormRequest
     public function validatedWithExtras(): array
     {
         return array_merge($this->validated(), [
-            'created_by' => auth()->id()
+            'created_by' => auth()->id(),
         ]);
     }
 }

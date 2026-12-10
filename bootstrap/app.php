@@ -1,13 +1,5 @@
 <?php
 
-use Modules\Auth\Http\Middleware\TwoFactorMiddleware;
-use Modules\Core\Http\Middleware\AdminMiddleware;
-use Modules\Core\Http\Middleware\VendorAuthMiddleware;
-use Modules\Core\Http\Middleware\VendorMiddleware;
-use Modules\Core\Http\Middleware\VendorOwnerMiddleware;
-use Modules\Core\Http\Middleware\VendorPermissionMiddleware;
-use Modules\Core\Http\Middleware\PermissionMiddleware;
-use Modules\Core\Http\Middleware\RoleMiddleware;
 use App\Exceptions\Handler as ApiExceptionHandler;
 use App\Http\Middleware\BannedUserMiddleware;
 use App\Http\Middleware\ForceJsonResponse;
@@ -29,13 +21,21 @@ use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\Log;
+use Modules\Auth\Http\Middleware\TwoFactorMiddleware;
+use Modules\Core\Http\Middleware\AdminMiddleware;
+use Modules\Core\Http\Middleware\PermissionMiddleware;
+use Modules\Core\Http\Middleware\RoleMiddleware;
+use Modules\Core\Http\Middleware\VendorAuthMiddleware;
+use Modules\Core\Http\Middleware\VendorMiddleware;
+use Modules\Core\Http\Middleware\VendorOwnerMiddleware;
+use Modules\Core\Http\Middleware\VendorPermissionMiddleware;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
-        web: __DIR__ . '/../routes/web.php',
-        api: __DIR__ . '/../routes/api.php',
-        commands: __DIR__ . '/../routes/console.php',
-        channels: __DIR__ . '/../routes/channels.php',
+        web: __DIR__.'/../routes/web.php',
+        api: __DIR__.'/../routes/api.php',
+        commands: __DIR__.'/../routes/console.php',
+        channels: __DIR__.'/../routes/channels.php',
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware) {
@@ -52,7 +52,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 ForceJsonResponse::class,
             ],
             append: [
-                ThrottleRequests::class . ':api',
+                ThrottleRequests::class.':api',
                 // ApiRequestLogger::class,
                 MaintenanceModeMiddleware::class,
             ]
@@ -91,7 +91,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ])
     ->withSchedule(function (Schedule $schedule) {
         // Reports
-        $schedule->job(new GenerateDailyReport(), 'reports')
+        $schedule->job(new GenerateDailyReport, 'reports')
             ->dailyAt('00:05')
             ->withoutOverlapping()
             ->onFailure(function () {
@@ -99,7 +99,7 @@ return Application::configure(basePath: dirname(__DIR__))
             });
 
         // Cart Cleanup
-        $schedule->job(new CleanExpiredCarts(), 'default')
+        $schedule->job(new CleanExpiredCarts, 'default')
             ->dailyAt('00:15')
             ->withoutOverlapping();
 
@@ -109,7 +109,7 @@ return Application::configure(basePath: dirname(__DIR__))
             ->withoutOverlapping();
 
         // Cache Warm
-        $schedule->job(new WarmCacheJob(), 'default')
+        $schedule->job(new WarmCacheJob, 'default')
             ->hourly()
             ->withoutOverlapping();
 

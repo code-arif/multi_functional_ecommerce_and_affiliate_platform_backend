@@ -25,8 +25,8 @@ class Review extends Model
     ];
 
     protected $casts = [
-        'rating'               => 'integer',
-        'images'               => 'array',
+        'rating' => 'integer',
+        'images' => 'array',
         'is_verified_purchase' => 'boolean',
     ];
 

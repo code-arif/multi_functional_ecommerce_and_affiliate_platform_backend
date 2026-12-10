@@ -2,9 +2,9 @@
 
 namespace App\Models;
 
-use Modules\Core\Traits\HasUuid;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Modules\Core\Traits\HasUuid;
 
 class Banner extends Model
 {
@@ -26,17 +26,17 @@ class Banner extends Model
     ];
 
     protected $casts = [
-        'is_active'  => 'boolean',
+        'is_active' => 'boolean',
         'sort_order' => 'integer',
-        'starts_at'  => 'datetime',
-        'ends_at'    => 'datetime',
+        'starts_at' => 'datetime',
+        'ends_at' => 'datetime',
     ];
 
     public function scopeActive($query)
     {
         return $query->where('is_active', true)
-                     ->where(fn($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', now()))
-                     ->where(fn($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()));
+            ->where(fn ($q) => $q->whereNull('starts_at')->orWhere('starts_at', '<=', now()))
+            ->where(fn ($q) => $q->whereNull('ends_at')->orWhere('ends_at', '>', now()));
     }
 
     public function scopeForPosition($query, string $position)
@@ -48,6 +48,6 @@ class Banner extends Model
     {
         return str_starts_with($this->image, 'http')
             ? $this->image
-            : asset('storage/' . $this->image);
+            : asset('storage/'.$this->image);
     }
 }

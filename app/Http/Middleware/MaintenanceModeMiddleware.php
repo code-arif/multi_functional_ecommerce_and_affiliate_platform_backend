@@ -3,9 +3,9 @@
 namespace App\Http\Middleware;
 
 use App\Models\Setting;
-use Modules\Core\Traits\ApiResponse;
 use Closure;
 use Illuminate\Http\Request;
+use Modules\Core\Traits\ApiResponse;
 
 class MaintenanceModeMiddleware
 {

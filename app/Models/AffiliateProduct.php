@@ -2,17 +2,17 @@
 
 namespace App\Models;
 
-use Modules\Core\Traits\HasUuid;
-use Modules\Catalog\Traits\HasSlug;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Modules\Catalog\Traits\HasSlug;
+use Modules\Core\Traits\HasUuid;
 
 class AffiliateProduct extends Model
 {
-    use HasUuid;
     use HasSlug, SoftDeletes;
+    use HasUuid;
 
     protected $fillable = [
         'category_id',
@@ -31,10 +31,10 @@ class AffiliateProduct extends Model
     ];
 
     protected $casts = [
-        'images'        => 'array',
+        'images' => 'array',
         'display_price' => 'decimal:2',
-        'click_count'   => 'integer',
-        'is_active'     => 'boolean',
+        'click_count' => 'integer',
+        'is_active' => 'boolean',
     ];
 
     public static function slugSource(): string
@@ -59,9 +59,12 @@ class AffiliateProduct extends Model
 
     public function getThumbnailUrlAttribute(): ?string
     {
-        if (!$this->thumbnail) return null;
+        if (! $this->thumbnail) {
+            return null;
+        }
+
         return str_starts_with($this->thumbnail, 'http')
             ? $this->thumbnail
-            : asset('storage/' . $this->thumbnail);
+            : asset('storage/'.$this->thumbnail);
     }
 }

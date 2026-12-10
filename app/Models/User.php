@@ -2,12 +2,9 @@
 
 namespace App\Models;
 
-
-use App\Models\Role;
 use Illuminate\Auth\MustVerifyEmail as MustVerifyEmailTrait;
 use Illuminate\Contracts\Auth\MustVerifyEmail as MustVerifyEmailContract;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -27,8 +24,8 @@ use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable implements MustVerifyEmailContract
 {
+    use HasApiTokens, HasFactory, HasRoles, MustVerifyEmailTrait, Notifiable, SoftDeletes;
     use HasUuid;
-    use HasApiTokens, HasFactory, Notifiable, SoftDeletes, MustVerifyEmailTrait, HasRoles;
 
     protected $fillable = [
         'name',
@@ -103,8 +100,8 @@ class User extends Authenticatable implements MustVerifyEmailContract
     public function vendorStaff(): HasMany
     {
         return $this->hasMany(VendorStaff::class);
-    } 
-    
+    }
+
     // Check user is admin | super-admin
     public function isAdmin(): bool
     {
@@ -124,10 +121,13 @@ class User extends Authenticatable implements MustVerifyEmailContract
     // Accessors
     public function getAvatarUrlAttribute(): ?string
     {
-        if (!$this->avatar) return null;
+        if (! $this->avatar) {
+            return null;
+        }
+
         return str_starts_with($this->avatar, 'http')
             ? $this->avatar
-            : asset('storage/' . $this->avatar);
+            : asset('storage/'.$this->avatar);
     }
 
     public function getIsActiveAttribute(): bool

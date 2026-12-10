@@ -1,6 +1,8 @@
 <?php
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\PersonalAccessToken;
 use Modules\Orders\Models\Order;
 use Modules\RBAC\Database\Seeders\RBACSeeder;
 
@@ -68,14 +70,14 @@ it('anonymises, erases and revokes the account once nothing is in flight', funct
 
     $this->assertSoftDeleted('users', ['id' => $this->user->id]);
 
-    $erased = \App\Models\User::withTrashed()->find($this->user->id);
+    $erased = User::withTrashed()->find($this->user->id);
     expect($erased->name)->toBe('Deleted customer');
     expect($erased->email)->not->toBe($email);
     expect($erased->phone)->toBeNull();
     expect($erased->tokens()->count())->toBe(0);
 
     // The old bearer token is dead: the row is gone and a fresh request with it is refused.
-    expect(\Laravel\Sanctum\PersonalAccessToken::findToken($token))->toBeNull();
+    expect(PersonalAccessToken::findToken($token))->toBeNull();
 
     $this->app['auth']->forgetGuards();
 

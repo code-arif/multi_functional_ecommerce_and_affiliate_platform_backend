@@ -46,7 +46,7 @@ class AppServiceProvider extends ServiceProvider
         // be brute-forceable by someone holding a stolen session.
         RateLimiter::for('two-factor', function (Request $request) {
             return Limit::perMinute(5)->by(
-                ($request->user()?->id ?: $request->ip()) . '|twofactor'
+                ($request->user()?->id ?: $request->ip()).'|twofactor'
             );
         });
 

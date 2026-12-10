@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\InputBag;
 
 /**
  * SanitizeInput Middleware
@@ -47,7 +48,7 @@ class SanitizeInput
         return $next($request);
     }
 
-    private function clean(\Symfony\Component\HttpFoundation\InputBag $bag): void
+    private function clean(InputBag $bag): void
     {
         $cleaned = $this->sanitizeArray($bag->all());
         $bag->replace($cleaned);
@@ -63,6 +64,7 @@ class SanitizeInput
             // Skip protected fields
             if (in_array($key, $this->except)) {
                 $result[$key] = $value;
+
                 continue;
             }
 
@@ -118,13 +120,14 @@ class SanitizeInput
             return '';
         }
 
-        $dom = new \DOMDocument();
+        $dom = new \DOMDocument;
         $prev = libxml_use_internal_errors(true);
-        $wrapped = '<?xml encoding="utf-8" ?><div>' . $stripped . '</div>';
+        $wrapped = '<?xml encoding="utf-8" ?><div>'.$stripped.'</div>';
 
-        if (!$dom->loadHTML($wrapped, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD)) {
+        if (! $dom->loadHTML($wrapped, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD)) {
             libxml_clear_errors();
             libxml_use_internal_errors($prev);
+
             return strip_tags($stripped);
         }
 
@@ -142,17 +145,18 @@ class SanitizeInput
 
         $xpath = new \DOMXPath($dom);
         foreach ($xpath->query('//*') as $element) {
-            if (!$element instanceof \DOMElement) {
+            if (! $element instanceof \DOMElement) {
                 continue;
             }
             $toRemove = [];
             foreach ($element->attributes as $attr) {
                 $attrName = strtolower($attr->name);
-                $attrVal  = trim($attr->value);
+                $attrVal = trim($attr->value);
 
                 // Strip all inline event handlers (on*) and style attributes
                 if (str_starts_with($attrName, 'on') || $attrName === 'style') {
                     $toRemove[] = $attr->name;
+
                     continue;
                 }
 
@@ -164,7 +168,7 @@ class SanitizeInput
                         || str_starts_with($normalized, 'mailto:')
                         || str_starts_with($normalized, '/')
                         || str_starts_with($normalized, '#');
-                    if (!$isSafe) {
+                    if (! $isSafe) {
                         $toRemove[] = $attr->name;
                     }
                 }
@@ -175,7 +179,7 @@ class SanitizeInput
         }
 
         $container = $dom->getElementsByTagName('div')->item(0);
-        if (!$container) {
+        if (! $container) {
             return strip_tags($stripped);
         }
 

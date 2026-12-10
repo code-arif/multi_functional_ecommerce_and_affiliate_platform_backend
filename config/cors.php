@@ -30,8 +30,8 @@ return [
     */
     'allowed_origins' => array_filter([
         env('FRONTEND_URL', 'http://localhost:3000'),
-        env('ADMIN_URL',    'http://localhost:3001'),
-        env('VENDOR_URL',   'http://localhost:3003'),
+        env('ADMIN_URL', 'http://localhost:3001'),
+        env('VENDOR_URL', 'http://localhost:3003'),
         'http://localhost:3000',
         'http://localhost:3001',
         'http://localhost:3002',
