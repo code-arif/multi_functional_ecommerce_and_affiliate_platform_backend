@@ -13,9 +13,7 @@ class CancelRequestController
 {
     use ApiResponse;
 
-    public function __construct(private CancelRequestService $cancelRequestService)
-    {
-    }
+    public function __construct(private CancelRequestService $cancelRequestService) {}
 
     /**
      * POST /api/v1/orders/{orderNumber}/cancel-request
@@ -24,7 +22,7 @@ class CancelRequestController
     {
         $order = Order::where('order_number', $orderNumber)->first();
 
-        if (!$order) {
+        if (! $order) {
             return $this->errorResponse('No order found.', null, 404);
         }
 

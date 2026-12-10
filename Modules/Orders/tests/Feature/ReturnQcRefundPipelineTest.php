@@ -29,12 +29,19 @@ class ReturnQcRefundPipelineTest extends TestCase
     use RefreshDatabase;
 
     private User $customer;
+
     private User $vendorUser;
+
     private Vendor $vendor;
+
     private User $admin;
+
     private Warehouse $warehouse;
+
     private Courier $courier;
+
     private Product $productA;
+
     private Product $productB;
 
     protected function setUp(): void
@@ -45,12 +52,12 @@ class ReturnQcRefundPipelineTest extends TestCase
         $this->vendorUser = User::factory()->create(['status' => 'active']);
         $this->vendorUser->assignRole($vendorRole);
         $this->vendor = Vendor::factory()->create([
-            'user_id'         => $this->vendorUser->id,
-            'status'          => 'active',
+            'user_id' => $this->vendorUser->id,
+            'status' => 'active',
             'commission_rate' => 10.00,
             'commission_type' => 'percentage',
-            'wallet_balance'  => 0,
-            'total_earned'    => 0,
+            'wallet_balance' => 0,
+            'total_earned' => 0,
         ]);
 
         $adminRole = Role::firstOrCreate(['name' => 'admin', 'guard_name' => 'web']);
@@ -63,62 +70,62 @@ class ReturnQcRefundPipelineTest extends TestCase
         $this->customer = User::factory()->create(['status' => 'active']);
 
         $this->warehouse = Warehouse::create([
-            'vendor_id'      => $this->vendor->id,
-            'name'           => 'Dhaka Returns Hub',
-            'slug'           => 'dhk-returns-' . $this->vendor->id,
-            'code'           => 'WH-RMA-1',
+            'vendor_id' => $this->vendor->id,
+            'name' => 'Dhaka Returns Hub',
+            'slug' => 'dhk-returns-'.$this->vendor->id,
+            'code' => 'WH-RMA-1',
             'address_line_1' => 'Plot 9, Tejgaon',
-            'city'           => 'Dhaka',
-            'country'        => 'Bangladesh',
-            'contact_name'   => 'QC Manager',
-            'contact_phone'  => '01722000001',
-            'is_default'     => true,
-            'is_active'      => true,
+            'city' => 'Dhaka',
+            'country' => 'Bangladesh',
+            'contact_name' => 'QC Manager',
+            'contact_phone' => '01722000001',
+            'is_default' => true,
+            'is_active' => true,
         ]);
 
         $this->courier = Courier::create([
-            'name'         => 'Steadfast Express',
-            'slug'         => 'steadfast-' . uniqid(),
+            'name' => 'Steadfast Express',
+            'slug' => 'steadfast-'.uniqid(),
             'display_name' => 'Steadfast Return',
-            'is_active'    => true,
+            'is_active' => true,
         ]);
 
         $this->productA = Product::create([
-            'vendor_id'      => $this->vendor->id,
-            'name'           => 'Headphone Pro',
-            'slug'           => 'headphone-pro-' . uniqid(),
-            'sku'            => 'HP-100',
-            'type'           => 'simple',
-            'price'          => 1000.00,
+            'vendor_id' => $this->vendor->id,
+            'name' => 'Headphone Pro',
+            'slug' => 'headphone-pro-'.uniqid(),
+            'sku' => 'HP-100',
+            'type' => 'simple',
+            'price' => 1000.00,
             'stock_quantity' => 5,
-            'manage_stock'   => true,
-            'stock_status'   => 'in_stock',
-            'status'         => 'active',
+            'manage_stock' => true,
+            'stock_status' => 'in_stock',
+            'status' => 'active',
         ]);
 
         $this->productB = Product::create([
-            'vendor_id'      => $this->vendor->id,
-            'name'           => 'Charging Dock',
-            'slug'           => 'charging-dock-' . uniqid(),
-            'sku'            => 'CD-200',
-            'type'           => 'simple',
-            'price'          => 500.00,
+            'vendor_id' => $this->vendor->id,
+            'name' => 'Charging Dock',
+            'slug' => 'charging-dock-'.uniqid(),
+            'sku' => 'CD-200',
+            'type' => 'simple',
+            'price' => 500.00,
             'stock_quantity' => 5,
-            'manage_stock'   => true,
-            'stock_status'   => 'in_stock',
-            'status'         => 'active',
+            'manage_stock' => true,
+            'stock_status' => 'in_stock',
+            'status' => 'active',
         ]);
 
         WarehouseStock::create([
-            'warehouse_id'     => $this->warehouse->id,
-            'product_id'       => $this->productA->id,
+            'warehouse_id' => $this->warehouse->id,
+            'product_id' => $this->productA->id,
             'on_hand_quantity' => 5,
             'reserved_quantity' => 0,
         ]);
 
         WarehouseStock::create([
-            'warehouse_id'     => $this->warehouse->id,
-            'product_id'       => $this->productB->id,
+            'warehouse_id' => $this->warehouse->id,
+            'product_id' => $this->productB->id,
             'on_hand_quantity' => 5,
             'reserved_quantity' => 0,
         ]);
@@ -127,42 +134,42 @@ class ReturnQcRefundPipelineTest extends TestCase
     private function createDeliveredCodOrder(): array
     {
         $order = Order::create([
-            'user_id'                => $this->customer->id,
-            'vendor_id'              => $this->vendor->id,
-            'warehouse_id'           => $this->warehouse->id,
-            'status'                 => 'shipped',
-            'payment_method'         => 'cod',
-            'payment_status'         => 'unpaid',
-            'subtotal'               => 1500.00,
-            'shipping_charge'        => 0.00,
-            'total_amount'           => 1500.00,
-            'shipping_name'          => 'Tariq Buyer',
-            'shipping_phone'         => '01911000003',
+            'user_id' => $this->customer->id,
+            'vendor_id' => $this->vendor->id,
+            'warehouse_id' => $this->warehouse->id,
+            'status' => 'shipped',
+            'payment_method' => 'cod',
+            'payment_status' => 'unpaid',
+            'subtotal' => 1500.00,
+            'shipping_charge' => 0.00,
+            'total_amount' => 1500.00,
+            'shipping_name' => 'Tariq Buyer',
+            'shipping_phone' => '01911000003',
             'shipping_address_line1' => 'House 5, Gulshan',
-            'shipping_city'          => 'Dhaka',
-            'shipping_country'       => 'Bangladesh',
+            'shipping_city' => 'Dhaka',
+            'shipping_country' => 'Bangladesh',
         ]);
 
         $itemA = OrderItem::create([
-            'order_id'     => $order->id,
+            'order_id' => $order->id,
             'warehouse_id' => $this->warehouse->id,
-            'product_id'   => $this->productA->id,
+            'product_id' => $this->productA->id,
             'product_name' => $this->productA->name,
-            'product_sku'  => $this->productA->sku,
-            'unit_price'   => 1000.00,
-            'quantity'     => 1,
-            'subtotal'     => 1000.00,
+            'product_sku' => $this->productA->sku,
+            'unit_price' => 1000.00,
+            'quantity' => 1,
+            'subtotal' => 1000.00,
         ]);
 
         $itemB = OrderItem::create([
-            'order_id'     => $order->id,
+            'order_id' => $order->id,
             'warehouse_id' => $this->warehouse->id,
-            'product_id'   => $this->productB->id,
+            'product_id' => $this->productB->id,
             'product_name' => $this->productB->name,
-            'product_sku'  => $this->productB->sku,
-            'unit_price'   => 500.00,
-            'quantity'     => 1,
-            'subtotal'     => 500.00,
+            'product_sku' => $this->productB->sku,
+            'unit_price' => 500.00,
+            'quantity' => 1,
+            'subtotal' => 500.00,
         ]);
 
         // Deliver COD order -> records CodCollection + calculates Commission
@@ -191,10 +198,10 @@ class ReturnQcRefundPipelineTest extends TestCase
         // 1. Customer submits return for BOTH items (Headphone Pro + Charging Dock)
         $createRes = $this->actingAs($this->customer)
             ->postJson("/api/v1/orders/{$order->order_number}/returns", [
-                'reason_code'     => 'Damaged / Defective',
-                'reason_details'  => 'Dock cracked, headphone box sealed',
+                'reason_code' => 'Damaged / Defective',
+                'reason_details' => 'Dock cracked, headphone box sealed',
                 'resolution_type' => 'refund',
-                'items'           => [
+                'items' => [
                     ['order_item_uuid' => $itemA->uuid, 'quantity' => 1, 'condition_reported' => 'unopened'],
                     ['order_item_uuid' => $itemB->uuid, 'quantity' => 1, 'condition_reported' => 'damaged'],
                 ],
@@ -208,10 +215,10 @@ class ReturnQcRefundPipelineTest extends TestCase
         // 2. Vendor approves & assigns reverse courier shipment back to warehouse
         $reviewRes = $this->actingAs($this->vendorUser)
             ->patchJson("/api/v1/vendor/returns/{$rmaUuid}/review", [
-                'action'         => 'approve',
+                'action' => 'approve',
                 'warehouse_uuid' => $this->warehouse->uuid,
-                'courier_uuid'   => $this->courier->uuid,
-                'note'           => 'Approved for reverse pickup to Dhaka Returns Hub',
+                'courier_uuid' => $this->courier->uuid,
+                'note' => 'Approved for reverse pickup to Dhaka Returns Hub',
             ]);
 
         $reviewRes->assertStatus(200);
@@ -230,9 +237,9 @@ class ReturnQcRefundPipelineTest extends TestCase
         $qcRes = $this->actingAs($this->vendorUser)
             ->postJson("/api/v1/vendor/returns/{$rmaUuid}/qc", [
                 'warehouse_uuid' => $this->warehouse->uuid,
-                'qc_notes'       => 'Headphone sealed, Dock physically broken',
-                'auto_refund'    => true,
-                'items'          => [
+                'qc_notes' => 'Headphone sealed, Dock physically broken',
+                'auto_refund' => true,
+                'items' => [
                     ['return_item_uuid' => $rmaItemA->uuid, 'qc_outcome' => 'restockable', 'restocked_quantity' => 1],
                     ['return_item_uuid' => $rmaItemB->uuid, 'qc_outcome' => 'damaged', 'restocked_quantity' => 0],
                 ],
@@ -276,8 +283,8 @@ class ReturnQcRefundPipelineTest extends TestCase
         $remitRes = $this->actingAs($this->admin)
             ->postJson("/api/v1/admin/finance/cod-collections/{$cod->uuid}/remit", [
                 'collected_amount' => 1500.00,
-                'courier_fee'      => 60.00,
-                'reference_code'   => 'SETTLE-2026-01',
+                'courier_fee' => 60.00,
+                'reference_code' => 'SETTLE-2026-01',
             ]);
         $remitRes->assertStatus(200);
         $this->assertEquals(1440.00, (float) $cod->fresh()->net_remittable_amount);
@@ -291,7 +298,7 @@ class ReturnQcRefundPipelineTest extends TestCase
         $createRes = $this->actingAs($this->customer)
             ->postJson("/api/v1/orders/{$order->order_number}/returns", [
                 'reason_code' => 'Defective item',
-                'items'       => [['order_item_uuid' => $itemA->uuid, 'quantity' => 1]],
+                'items' => [['order_item_uuid' => $itemA->uuid, 'quantity' => 1]],
             ]);
         $rmaUuid = $createRes->json('data.uuid');
 
@@ -307,7 +314,7 @@ class ReturnQcRefundPipelineTest extends TestCase
         $arbRes = $this->actingAs($this->admin)
             ->patchJson("/api/v1/admin/returns/{$rmaUuid}/arbitrate", [
                 'decision' => 'force_refund',
-                'note'     => 'Photo proof accepted by arbitration desk',
+                'note' => 'Photo proof accepted by arbitration desk',
             ]);
 
         $arbRes->assertStatus(200);

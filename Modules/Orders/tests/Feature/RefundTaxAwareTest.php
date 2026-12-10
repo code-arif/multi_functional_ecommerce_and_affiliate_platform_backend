@@ -28,9 +28,13 @@ class RefundTaxAwareTest extends TestCase
     use RefreshDatabase;
 
     private User $customer;
+
     private Vendor $vendor;
+
     private Order $order;
+
     private OrderItem $lineA;
+
     private OrderItem $lineB;
 
     protected function setUp(): void
@@ -40,56 +44,56 @@ class RefundTaxAwareTest extends TestCase
         $this->customer = User::factory()->create(['status' => 'active']);
 
         $this->vendor = Vendor::factory()->create([
-            'status'          => 'active',
+            'status' => 'active',
             'commission_rate' => 10.00,
             'commission_type' => 'percentage',
-            'wallet_balance'  => 0,
-            'total_earned'    => 0,
+            'wallet_balance' => 0,
+            'total_earned' => 0,
         ]);
 
         $this->order = Order::create([
-            'user_id'                => $this->customer->id,
-            'vendor_id'              => $this->vendor->id,
-            'status'                 => 'delivered',
-            'delivered_at'           => now(),
-            'payment_method'         => 'cod',
-            'payment_status'         => 'paid',
-            'subtotal'               => 1300.00,
-            'discount_amount'        => 100.00,
-            'coupon_discount'        => 100.00,
-            'tax_amount'             => 60.00,
-            'tax_rate'               => 5.0000,
-            'shipping_charge'        => 60.00,
-            'total_amount'           => 1320.00,
-            'shipping_name'          => 'Tariq Buyer',
-            'shipping_phone'         => '01911000003',
+            'user_id' => $this->customer->id,
+            'vendor_id' => $this->vendor->id,
+            'status' => 'delivered',
+            'delivered_at' => now(),
+            'payment_method' => 'cod',
+            'payment_status' => 'paid',
+            'subtotal' => 1300.00,
+            'discount_amount' => 100.00,
+            'coupon_discount' => 100.00,
+            'tax_amount' => 60.00,
+            'tax_rate' => 5.0000,
+            'shipping_charge' => 60.00,
+            'total_amount' => 1320.00,
+            'shipping_name' => 'Tariq Buyer',
+            'shipping_phone' => '01911000003',
             'shipping_address_line1' => 'House 5, Gulshan',
-            'shipping_city'          => 'Dhaka',
-            'shipping_country'       => 'Bangladesh',
+            'shipping_city' => 'Dhaka',
+            'shipping_country' => 'Bangladesh',
         ]);
 
         $this->lineA = OrderItem::create([
-            'order_id'       => $this->order->id,
-            'product_name'   => 'Headphone Pro',
-            'product_sku'    => 'HP-100',
-            'unit_price'     => 500.00,
-            'quantity'       => 2,
-            'subtotal'       => 1000.00,
-            'tax_rate'       => 5.0000,
+            'order_id' => $this->order->id,
+            'product_name' => 'Headphone Pro',
+            'product_sku' => 'HP-100',
+            'unit_price' => 500.00,
+            'quantity' => 2,
+            'subtotal' => 1000.00,
+            'tax_rate' => 5.0000,
             'taxable_amount' => 900.00,
-            'tax_amount'     => 45.00,
+            'tax_amount' => 45.00,
         ]);
 
         $this->lineB = OrderItem::create([
-            'order_id'       => $this->order->id,
-            'product_name'   => 'Charging Dock',
-            'product_sku'    => 'CD-200',
-            'unit_price'     => 300.00,
-            'quantity'       => 1,
-            'subtotal'       => 300.00,
-            'tax_rate'       => 5.0000,
+            'order_id' => $this->order->id,
+            'product_name' => 'Charging Dock',
+            'product_sku' => 'CD-200',
+            'unit_price' => 300.00,
+            'quantity' => 1,
+            'subtotal' => 300.00,
+            'tax_rate' => 5.0000,
             'taxable_amount' => 300.00,
-            'tax_amount'     => 15.00,
+            'tax_amount' => 15.00,
         ]);
     }
 
@@ -125,17 +129,17 @@ class RefundTaxAwareTest extends TestCase
     public function test_refund_is_capped_at_the_amount_actually_paid(): void
     {
         Payment::create([
-            'order_id'       => $this->order->id,
+            'order_id' => $this->order->id,
             'payment_method' => 'cod',
             'payment_status' => 'paid',
-            'gateway'        => 'cod',
-            'status'         => 'completed',
+            'gateway' => 'cod',
+            'status' => 'completed',
             'transaction_id' => 'COD-CAPTURED-1000',
-            'amount'         => 1000.00,
-            'fee'            => 0,
-            'net'            => 1000.00,
-            'currency'       => 'BDT',
-            'paid_at'        => now(),
+            'amount' => 1000.00,
+            'fee' => 0,
+            'net' => 1000.00,
+            'currency' => 'BDT',
+            'paid_at' => now(),
         ]);
 
         $rma = $this->submit([
@@ -151,18 +155,18 @@ class RefundTaxAwareTest extends TestCase
         // Commission was charged on the 1200 net merchandise base at 10% and
         // approved into the wallet as 1080 (1200 - 120).
         $commission = Commission::create([
-            'order_id'          => $this->order->id,
-            'vendor_id'         => $this->vendor->id,
-            'order_total'       => 1320.00,
-            'commission_base'   => 1200.00,
-            'commission_rate'   => 10.00,
-            'commission_type'   => 'percentage',
+            'order_id' => $this->order->id,
+            'vendor_id' => $this->vendor->id,
+            'order_total' => 1320.00,
+            'commission_base' => 1200.00,
+            'commission_rate' => 10.00,
+            'commission_type' => 'percentage',
             'commission_source' => 'vendor',
             'commission_amount' => 120.00,
-            'net_earning'       => 1080.00,
-            'reversed_amount'   => 0,
-            'status'            => 'approved',
-            'approved_at'       => now(),
+            'net_earning' => 1080.00,
+            'reversed_amount' => 0,
+            'status' => 'approved',
+            'approved_at' => now(),
         ]);
 
         $this->vendor->update(['wallet_balance' => 1080.00]);
@@ -197,9 +201,9 @@ class RefundTaxAwareTest extends TestCase
     private function submit(array $items): ReturnRequest
     {
         return app(ReturnService::class)->submitReturnRequest($this->order, $this->customer, [
-            'reason_code'     => 'Changed mind',
+            'reason_code' => 'Changed mind',
             'resolution_type' => 'refund',
-            'items'           => $items,
+            'items' => $items,
         ]);
     }
 }

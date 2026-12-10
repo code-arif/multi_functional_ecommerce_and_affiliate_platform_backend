@@ -29,33 +29,33 @@ class OrderStatsService
             ->pluck('payment_count', 'payment_status')
             ->toArray();
 
-        $today    = now()->toDateString();
+        $today = now()->toDateString();
         $monthStart = now()->startOfMonth();
 
         return [
-            'total_orders'       => (clone $base)->count(),
-            'status_counts'      => $statusCounts,
-            'payment_counts'     => $paymentCounts,
-            'pending_orders'     => $statusCounts['pending'] ?? 0,
-            'ready_to_ship'      => $statusCounts['ready_to_ship'] ?? 0,
-            'sla_breached'       => (clone $base)->whereNotNull('sla_breached_at')->count(),
-            'today_orders'       => (clone $base)->whereDate('created_at', $today)->count(),
-            'today_revenue'      => (float) (clone $base)
+            'total_orders' => (clone $base)->count(),
+            'status_counts' => $statusCounts,
+            'payment_counts' => $paymentCounts,
+            'pending_orders' => $statusCounts['pending'] ?? 0,
+            'ready_to_ship' => $statusCounts['ready_to_ship'] ?? 0,
+            'sla_breached' => (clone $base)->whereNotNull('sla_breached_at')->count(),
+            'today_orders' => (clone $base)->whereDate('created_at', $today)->count(),
+            'today_revenue' => (float) (clone $base)
                 ->whereDate('created_at', $today)
                 ->whereIn('status', $live)
                 ->sum('total_amount'),
-            'month_orders'       => (clone $base)->where('created_at', '>=', $monthStart)->count(),
-            'month_revenue'      => (float) (clone $base)
+            'month_orders' => (clone $base)->where('created_at', '>=', $monthStart)->count(),
+            'month_revenue' => (float) (clone $base)
                 ->where('created_at', '>=', $monthStart)
                 ->whereIn('status', $live)
                 ->sum('total_amount'),
-            'total_revenue'      => (float) (clone $base)
+            'total_revenue' => (float) (clone $base)
                 ->whereIn('status', $live)
                 ->sum('total_amount'),
-            'avg_order_value'    => round((float) ((clone $base)
+            'avg_order_value' => round((float) ((clone $base)
                 ->whereIn('status', $live)
                 ->avg('total_amount') ?? 0), 2),
-            'refunded_amount'    => (float) (clone $base)
+            'refunded_amount' => (float) (clone $base)
                 ->whereIn('status', ['refunded', 'cancelled'])
                 ->sum('total_amount'),
         ];

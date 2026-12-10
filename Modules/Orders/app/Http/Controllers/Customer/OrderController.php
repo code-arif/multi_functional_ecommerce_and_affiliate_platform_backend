@@ -22,8 +22,7 @@ class OrderController
     public function __construct(
         private OrderService $orderService,
         private InvoiceService $invoiceService,
-    ) {
-    }
+    ) {}
 
     /**
      * GET /api/v1/orders — my orders.
@@ -49,9 +48,9 @@ class OrderController
             ->pluck('order_count', 'status');
 
         return $this->successResponse([
-            'total'     => $counts->sum(),
+            'total' => $counts->sum(),
             'by_status' => $counts,
-            'active'    => Order::forUser($request->user()->id)
+            'active' => Order::forUser($request->user()->id)
                 ->whereIn('status', OrderStatus::liveStatusValues())
                 ->count(),
         ]);
@@ -80,7 +79,7 @@ class OrderController
             ->where('user_id', $request->user()->id)
             ->first();
 
-        if (!$order) {
+        if (! $order) {
             return $this->errorResponse('No order found.', null, 404);
         }
 
@@ -104,7 +103,7 @@ class OrderController
 
         if ($request->query('format') === 'pdf') {
             return $this->invoiceService->renderPdf($invoice)
-                ->download($invoice->invoice_number . '.pdf');
+                ->download($invoice->invoice_number.'.pdf');
         }
 
         return $this->successResponse(new InvoiceResource($invoice->load('order')));

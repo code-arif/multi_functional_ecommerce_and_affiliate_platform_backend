@@ -6,8 +6,9 @@ use Modules\Orders\Models\CancelRequest;
 use Modules\Orders\Models\Order;
 use Modules\Product\Models\Product;
 use Modules\RBAC\Database\Seeders\RBACSeeder;
+use Tests\TestCase;
 
-uses(Tests\TestCase::class)->use(RefreshDatabase::class);
+uses(TestCase::class)->use(RefreshDatabase::class);
 
 beforeEach(function () {
     $this->seed(RBACSeeder::class);
@@ -15,35 +16,35 @@ beforeEach(function () {
 
 // ─── Helpers ─────────────────────────────────────────────────────
 
-if (!function_exists('makeOrderForTest')) {
+if (! function_exists('makeOrderForTest')) {
     function makeOrderForTest(User $user, array $attributes = []): Order
     {
         $product = Product::create([
-            'name'               => 'Order Test Product',
-            'slug'               => 'order-test-' . uniqid(),
-            'sku'                => 'SKU-' . uniqid(),
-            'type'               => 'simple',
-            'price'              => 100,
-            'sale_price'         => null,
-            'stock_quantity'     => 50,
-            'low_stock_threshold'=> 5,
-            'manage_stock'       => true,
-            'stock_status'       => 'in_stock',
-            'status'             => 'active',
+            'name' => 'Order Test Product',
+            'slug' => 'order-test-'.uniqid(),
+            'sku' => 'SKU-'.uniqid(),
+            'type' => 'simple',
+            'price' => 100,
+            'sale_price' => null,
+            'stock_quantity' => 50,
+            'low_stock_threshold' => 5,
+            'manage_stock' => true,
+            'stock_status' => 'in_stock',
+            'status' => 'active',
         ]);
 
         $order = Order::factory()->create(array_merge([
             'user_id' => $user->id,
-            'status'  => 'pending',
+            'status' => 'pending',
         ], $attributes));
 
         $order->items()->create([
-            'product_id'    => $product->id,
-            'product_name'  => $product->name,
-            'product_sku'   => $product->sku,
-            'unit_price'    => 100,
-            'quantity'      => 2,
-            'subtotal'      => 200,
+            'product_id' => $product->id,
+            'product_name' => $product->name,
+            'product_sku' => $product->sku,
+            'unit_price' => 100,
+            'quantity' => 2,
+            'subtotal' => 200,
         ]);
 
         return $order;
@@ -54,7 +55,7 @@ if (!function_exists('makeOrderForTest')) {
 
 it('customer can list only their own orders', function () {
     $customer = makeCustomerUser();
-    $other    = makeCustomerUser();
+    $other = makeCustomerUser();
 
     makeOrderForTest($customer);
     makeOrderForTest($other);
@@ -68,12 +69,12 @@ it('customer can list only their own orders', function () {
 
 it('customer cannot view another customers order', function () {
     $customer = makeCustomerUser();
-    $other    = makeCustomerUser();
+    $other = makeCustomerUser();
 
     $order = makeOrderForTest($other);
 
     $this->actingAs($customer, 'sanctum')
-        ->getJson('/api/v1/orders/' . $order->order_number)
+        ->getJson('/api/v1/orders/'.$order->order_number)
         ->assertStatus(404);
 });
 
@@ -82,7 +83,7 @@ it('customer can view own order detail with items', function () {
     $order = makeOrderForTest($customer);
 
     $this->actingAs($customer, 'sanctum')
-        ->getJson('/api/v1/orders/' . $order->order_number)
+        ->getJson('/api/v1/orders/'.$order->order_number)
         ->assertOk()
         ->assertJsonPath('data.order_number', $order->order_number)
         ->assertJsonPath('data.items.0.product_name', 'Order Test Product')
@@ -106,7 +107,7 @@ it('customer can download order invoice', function () {
     $order = makeOrderForTest($customer);
 
     $response = $this->actingAs($customer, 'sanctum')
-        ->getJson('/api/v1/orders/' . $order->order_number . '/invoice')
+        ->getJson('/api/v1/orders/'.$order->order_number.'/invoice')
         ->assertOk()
         ->assertJsonPath('data.order_number', $order->order_number);
 
@@ -126,7 +127,7 @@ it('guest can track order with public token', function () {
     $customer = makeCustomerUser();
     $order = makeOrderForTest($customer);
 
-    $this->getJson('/api/v1/orders/track/' . $order->tracking_token)
+    $this->getJson('/api/v1/orders/track/'.$order->tracking_token)
         ->assertOk()
         ->assertJsonPath('data.order_number', $order->order_number);
 });
@@ -143,7 +144,7 @@ it('customer can request cancellation', function () {
     $order = makeOrderForTest($customer);
 
     $this->actingAs($customer, 'sanctum')
-        ->postJson('/api/v1/orders/' . $order->order_number . '/cancel-request', [
+        ->postJson('/api/v1/orders/'.$order->order_number.'/cancel-request', [
             'reason' => 'I changed my mind.',
         ])
         ->assertStatus(201)
@@ -151,7 +152,7 @@ it('customer can request cancellation', function () {
 
     $this->assertDatabaseHas('cancel_requests', [
         'order_id' => $order->id,
-        'status'   => 'pending',
+        'status' => 'pending',
     ]);
 });
 
@@ -161,13 +162,13 @@ it('customer cannot request cancellation twice while pending', function () {
 
     CancelRequest::create([
         'order_id' => $order->id,
-        'user_id'  => $customer->id,
-        'reason'   => 'First request',
-        'status'   => 'pending',
+        'user_id' => $customer->id,
+        'reason' => 'First request',
+        'status' => 'pending',
     ]);
 
     $this->actingAs($customer, 'sanctum')
-        ->postJson('/api/v1/orders/' . $order->order_number . '/cancel-request', [
+        ->postJson('/api/v1/orders/'.$order->order_number.'/cancel-request', [
             'reason' => 'Second request',
         ])
         ->assertStatus(422);
@@ -178,7 +179,7 @@ it('customer cannot request cancellation for a shipped order', function () {
     $order = makeOrderForTest($customer, ['status' => 'shipped']);
 
     $this->actingAs($customer, 'sanctum')
-        ->postJson('/api/v1/orders/' . $order->order_number . '/cancel-request', [
+        ->postJson('/api/v1/orders/'.$order->order_number.'/cancel-request', [
             'reason' => 'Too late.',
         ])
         ->assertStatus(422);

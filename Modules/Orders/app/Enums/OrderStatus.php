@@ -26,17 +26,17 @@ enum OrderStatus: string
     public function label(): string
     {
         return match ($this) {
-            self::Pending        => 'Pending',
-            self::Confirmed      => 'Confirmed',
-            self::Processing     => 'Packing / Processing',
-            self::ReadyToShip    => 'Ready to Ship',
-            self::Shipped        => 'Shipped',
+            self::Pending => 'Pending',
+            self::Confirmed => 'Confirmed',
+            self::Processing => 'Packing / Processing',
+            self::ReadyToShip => 'Ready to Ship',
+            self::Shipped => 'Shipped',
             self::OutForDelivery => 'Out for Delivery',
-            self::Delivered      => 'Delivered',
+            self::Delivered => 'Delivered',
             self::FailedDelivery => 'Failed Delivery',
-            self::Returned       => 'Returned',
-            self::Cancelled      => 'Cancelled',
-            self::Refunded       => 'Refunded',
+            self::Returned => 'Returned',
+            self::Cancelled => 'Cancelled',
+            self::Refunded => 'Refunded',
         };
     }
 
@@ -122,7 +122,7 @@ enum OrderStatus: string
                 self::Refunded,
             ],
             self::Cancelled => [],
-            self::Refunded  => [],
+            self::Refunded => [],
         };
     }
 

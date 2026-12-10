@@ -22,15 +22,13 @@ class SendOrderConfirmationEmail implements ShouldQueue
 
     public int $backoff = 60;
 
-    public function __construct(public Order $order)
-    {
-    }
+    public function __construct(public Order $order) {}
 
     public function handle(): void
     {
         $email = $this->order->user?->email ?? $this->order->guest_email;
 
-        if (!$email) {
+        if (! $email) {
             return;
         }
 

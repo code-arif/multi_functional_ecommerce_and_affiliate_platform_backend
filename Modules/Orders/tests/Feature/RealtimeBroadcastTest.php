@@ -12,7 +12,6 @@ use Modules\Orders\Models\Order;
 use Modules\RBAC\Database\Seeders\RBACSeeder;
 use Modules\Support\Events\MessageSent;
 use Modules\Support\Models\ChatMessage;
-use Modules\Support\Models\ChatRoom;
 use Tests\TestCase;
 
 /**
@@ -41,19 +40,19 @@ class RealtimeBroadcastTest extends TestCase
     public function test_order_status_events_go_to_the_owners_private_channel(): void
     {
         $order = Order::create([
-            'user_id'        => $this->buyer()->id,
-            'order_number'   => 'ORD-RT-1',
-            'subtotal'       => 100,
+            'user_id' => $this->buyer()->id,
+            'order_number' => 'ORD-RT-1',
+            'subtotal' => 100,
             'shipping_charge' => 0,
-            'tax_amount'     => 0,
-            'total_amount'   => 100,
-            'status'         => 'confirmed',
+            'tax_amount' => 0,
+            'total_amount' => 100,
+            'status' => 'confirmed',
             'payment_status' => 'paid',
             'tracking_token' => 'tok-rt-1',
-            'shipping_name'  => 'RT Buyer',
+            'shipping_name' => 'RT Buyer',
             'shipping_phone' => '01911000999',
             'shipping_address_line1' => 'Road 1',
-            'shipping_city'  => 'Dhaka',
+            'shipping_city' => 'Dhaka',
             'shipping_country' => 'Bangladesh',
         ]);
 
@@ -100,11 +99,11 @@ class RealtimeBroadcastTest extends TestCase
     private function buyer(): User
     {
         $user = User::create([
-            'name'     => 'RT Buyer ' . mt_rand(1, 9999),
-            'email'    => 'rt-' . uniqid() . '@example.com',
-            'phone'    => '+88017' . mt_rand(10000000, 99999999),
+            'name' => 'RT Buyer '.mt_rand(1, 9999),
+            'email' => 'rt-'.uniqid().'@example.com',
+            'phone' => '+88017'.mt_rand(10000000, 99999999),
             'password' => Hash::make('password'),
-            'status'   => 'active',
+            'status' => 'active',
         ]);
         $user->assignRole('customer');
 

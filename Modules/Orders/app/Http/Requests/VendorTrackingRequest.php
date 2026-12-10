@@ -14,7 +14,7 @@ class VendorTrackingRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'tracking_number'  => 'required|string|max:100',
+            'tracking_number' => 'required|string|max:100',
             'shipping_carrier' => 'nullable|string|max:100',
         ];
     }

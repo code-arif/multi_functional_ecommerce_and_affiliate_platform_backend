@@ -5,8 +5,9 @@ use Modules\Core\Models\ActivityLog;
 use Modules\Orders\Models\CancelRequest;
 use Modules\Orders\Models\Order;
 use Modules\RBAC\Database\Seeders\RBACSeeder;
+use Tests\TestCase;
 
-uses(Tests\TestCase::class)->use(RefreshDatabase::class);
+uses(TestCase::class)->use(RefreshDatabase::class);
 
 beforeEach(function () {
     $this->seed(RBACSeeder::class);
@@ -38,7 +39,7 @@ it('admin can view order detail', function () {
     $order = Order::factory()->create();
 
     $this->actingAs(makeAdminUser(), 'sanctum')
-        ->getJson('/api/v1/admin/orders/' . $order->uuid)
+        ->getJson('/api/v1/admin/orders/'.$order->uuid)
         ->assertOk()
         ->assertJsonPath('data.order_number', $order->order_number);
 });
@@ -59,15 +60,15 @@ it('admin can update order status with history and audit', function () {
     $order = Order::factory()->create(['status' => 'confirmed']);
 
     $this->actingAs(makeAdminUser(), 'sanctum')
-        ->patchJson('/api/v1/admin/orders/' . $order->uuid . '/status', [
+        ->patchJson('/api/v1/admin/orders/'.$order->uuid.'/status', [
             'status' => 'processing',
-            'note'   => 'Packing items',
+            'note' => 'Packing items',
         ])
         ->assertOk()
         ->assertJsonPath('data.status', 'processing');
 
     $this->assertDatabaseHas('order_status_histories', [
-        'order_id'   => $order->id,
+        'order_id' => $order->id,
         'old_status' => 'confirmed',
         'new_status' => 'processing',
     ]);
@@ -82,7 +83,7 @@ it('invalid status transition is rejected', function () {
     $order = Order::factory()->create(['status' => 'pending']);
 
     $this->actingAs(makeAdminUser(), 'sanctum')
-        ->patchJson('/api/v1/admin/orders/' . $order->uuid . '/status', [
+        ->patchJson('/api/v1/admin/orders/'.$order->uuid.'/status', [
             'status' => 'delivered',
         ])
         ->assertStatus(422);
@@ -90,13 +91,13 @@ it('invalid status transition is rejected', function () {
 
 it('cod order becomes paid when delivered', function () {
     $order = Order::factory()->create([
-        'status'         => 'shipped',
+        'status' => 'shipped',
         'payment_method' => 'cod',
         'payment_status' => 'pending',
     ]);
 
     $this->actingAs(makeAdminUser(), 'sanctum')
-        ->patchJson('/api/v1/admin/orders/' . $order->uuid . '/status', [
+        ->patchJson('/api/v1/admin/orders/'.$order->uuid.'/status', [
             'status' => 'delivered',
         ])
         ->assertOk();
@@ -108,9 +109,9 @@ it('cancelling an order records cancel reason', function () {
     $order = Order::factory()->create(['status' => 'confirmed']);
 
     $this->actingAs(makeAdminUser(), 'sanctum')
-        ->patchJson('/api/v1/admin/orders/' . $order->uuid . '/status', [
+        ->patchJson('/api/v1/admin/orders/'.$order->uuid.'/status', [
             'status' => 'cancelled',
-            'note'   => 'Customer requested via support.',
+            'note' => 'Customer requested via support.',
         ])
         ->assertOk();
 
@@ -124,7 +125,7 @@ it('admin can update admin note', function () {
     $order = Order::factory()->create();
 
     $this->actingAs(makeAdminUser(), 'sanctum')
-        ->patchJson('/api/v1/admin/orders/' . $order->uuid . '/note', [
+        ->patchJson('/api/v1/admin/orders/'.$order->uuid.'/note', [
             'note' => 'Customer called about delivery.',
         ])
         ->assertOk();
@@ -134,13 +135,13 @@ it('admin can update admin note', function () {
 
 it('admin can refund a delivered order', function () {
     $order = Order::factory()->create([
-        'status'         => 'delivered',
+        'status' => 'delivered',
         'payment_method' => 'cod',
         'payment_status' => 'paid',
     ]);
 
     $this->actingAs(makeAdminUser(), 'sanctum')
-        ->postJson('/api/v1/admin/orders/' . $order->uuid . '/refund', [
+        ->postJson('/api/v1/admin/orders/'.$order->uuid.'/refund', [
             'note' => 'Refund for damaged item.',
         ])
         ->assertOk()
@@ -155,14 +156,14 @@ it('admin can review and approve cancel request', function () {
 
     $cancelRequest = CancelRequest::create([
         'order_id' => $order->id,
-        'user_id'  => $customer->id,
-        'reason'   => 'Changed my mind.',
-        'status'   => 'pending',
+        'user_id' => $customer->id,
+        'reason' => 'Changed my mind.',
+        'status' => 'pending',
     ]);
 
     $this->actingAs(makeAdminUser(), 'sanctum')
-        ->patchJson('/api/v1/admin/cancel-requests/' . $cancelRequest->uuid, [
-            'status'         => 'approved',
+        ->patchJson('/api/v1/admin/cancel-requests/'.$cancelRequest->uuid, [
+            'status' => 'approved',
             'admin_response' => 'Approved.',
         ])
         ->assertOk()
@@ -177,13 +178,13 @@ it('admin can reject cancel request without cancelling order', function () {
 
     $cancelRequest = CancelRequest::create([
         'order_id' => $order->id,
-        'user_id'  => $customer->id,
-        'reason'   => 'Changed my mind.',
-        'status'   => 'pending',
+        'user_id' => $customer->id,
+        'reason' => 'Changed my mind.',
+        'status' => 'pending',
     ]);
 
     $this->actingAs(makeAdminUser(), 'sanctum')
-        ->patchJson('/api/v1/admin/cancel-requests/' . $cancelRequest->uuid, [
+        ->patchJson('/api/v1/admin/cancel-requests/'.$cancelRequest->uuid, [
             'status' => 'rejected',
         ])
         ->assertOk();
@@ -197,7 +198,7 @@ it('super admin can view order audit trail', function () {
     $order = Order::factory()->create(['status' => 'pending']);
 
     $this->actingAs(makeAdminUser(), 'sanctum')
-        ->patchJson('/api/v1/admin/orders/' . $order->uuid . '/status', ['status' => 'confirmed'])
+        ->patchJson('/api/v1/admin/orders/'.$order->uuid.'/status', ['status' => 'confirmed'])
         ->assertOk();
 
     $this->actingAs(makeAdminUser(), 'sanctum')

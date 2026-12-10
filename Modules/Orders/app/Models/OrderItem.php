@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Core\Traits\HasUuid;
+use Modules\Inventory\Models\Warehouse;
 use Modules\Orders\Database\Factories\OrderItemFactory;
 use Modules\Product\Models\Product;
 use Modules\Product\Models\ProductVariant;
@@ -13,8 +14,8 @@ use Modules\Vendor\Models\Vendor;
 
 class OrderItem extends Model
 {
-    use HasUuid;
     use HasFactory;
+    use HasUuid;
 
     protected static function newFactory(): OrderItemFactory
     {
@@ -47,14 +48,14 @@ class OrderItem extends Model
 
     protected $casts = [
         'variant_attributes' => 'array',
-        'unit_price'         => 'decimal:2',
-        'quantity'           => 'integer',
-        'subtotal'           => 'decimal:2',
-        'tax_rate'           => 'decimal:4',
-        'taxable_amount'     => 'decimal:2',
-        'tax_amount'         => 'decimal:2',
-        'packed_quantity'    => 'integer',
-        'shipped_quantity'   => 'integer',
+        'unit_price' => 'decimal:2',
+        'quantity' => 'integer',
+        'subtotal' => 'decimal:2',
+        'tax_rate' => 'decimal:4',
+        'taxable_amount' => 'decimal:2',
+        'tax_amount' => 'decimal:2',
+        'packed_quantity' => 'integer',
+        'shipped_quantity' => 'integer',
         'cancelled_quantity' => 'integer',
     ];
 
@@ -80,7 +81,7 @@ class OrderItem extends Model
 
     public function warehouse(): BelongsTo
     {
-        return $this->belongsTo(\Modules\Inventory\Models\Warehouse::class);
+        return $this->belongsTo(Warehouse::class);
     }
 
     public function package(): BelongsTo

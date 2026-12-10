@@ -38,15 +38,15 @@ class ReturnRequestController
         }
 
         $validated = $request->validate([
-            'reason_code'                  => 'required|string|max:80',
-            'reason_details'               => 'nullable|string|max:2000',
-            'resolution_type'              => 'nullable|string|in:refund,store_credit,replacement',
-            'evidence_images'              => 'nullable|array|max:6',
-            'evidence_images.*'            => 'string|max:500000',
-            'items'                        => 'required|array|min:1',
-            'items.*.order_item_uuid'      => 'required|uuid|exists:order_items,uuid',
-            'items.*.quantity'             => 'required|integer|min:1',
-            'items.*.condition_reported'   => 'nullable|string|max:60',
+            'reason_code' => 'required|string|max:80',
+            'reason_details' => 'nullable|string|max:2000',
+            'resolution_type' => 'nullable|string|in:refund,store_credit,replacement',
+            'evidence_images' => 'nullable|array|max:6',
+            'evidence_images.*' => 'string|max:500000',
+            'items' => 'required|array|min:1',
+            'items.*.order_item_uuid' => 'required|uuid|exists:order_items,uuid',
+            'items.*.quantity' => 'required|integer|min:1',
+            'items.*.condition_reported' => 'nullable|string|max:60',
         ]);
 
         try {

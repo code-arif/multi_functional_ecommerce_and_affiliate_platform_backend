@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Modules\Core\Models\ActivityLog;
+use Modules\Finance\Services\FinanceService;
 use Modules\Inventory\Models\Warehouse;
 use Modules\Inventory\Services\WarehouseStockService;
 use Modules\Orders\Enums\OrderStatus;
@@ -20,6 +21,9 @@ use Modules\Orders\Models\OrderItem;
 use Modules\Orders\Models\OrderPackage;
 use Modules\Orders\Models\OrderStatusHistory;
 use Modules\Promotions\Services\FlashSaleService;
+use Modules\Shipping\Models\Shipment;
+use Modules\Shipping\Services\DeliveryProofService;
+use Modules\Shipping\Services\ShippingService;
 
 class OrderService
 {
@@ -43,8 +47,7 @@ class OrderService
     public function __construct(
         private InvoiceService $invoiceService,
         private WarehouseStockService $warehouseStockService
-    ) {
-    }
+    ) {}
 
     // ─────────────────────────────────────────────────────────────────────────
     // Order placement
@@ -116,14 +119,14 @@ class OrderService
 
         // Initial status history entry
         $history = OrderStatusHistory::create([
-            'order_id'         => $order->id,
-            'old_status'       => null,
-            'new_status'       => $order->status,
-            'actor_type'       => $actorType,
-            'changed_by'       => $order->user_id,
-            'changed_by_name'  => $actorName,
-            'notes'            => 'Order placed.',
-            'notify_customer'  => true,
+            'order_id' => $order->id,
+            'old_status' => null,
+            'new_status' => $order->status,
+            'actor_type' => $actorType,
+            'changed_by' => $order->user_id,
+            'changed_by_name' => $actorName,
+            'notes' => 'Order placed.',
+            'notify_customer' => true,
         ]);
 
         // Generate the invoice
@@ -139,9 +142,9 @@ class OrderService
         event(new OrderPlaced($order));
 
         Log::channel('orders')->info('Order placed', [
-            'order_id'     => $order->id,
+            'order_id' => $order->id,
             'order_number' => $order->order_number,
-            'total'        => $order->total_amount,
+            'total' => $order->total_amount,
         ]);
 
         return $order;
@@ -167,11 +170,11 @@ class OrderService
         $from = OrderStatus::fromValue($oldStatus);
         $to = OrderStatus::fromValue($toStatus);
 
-        if (!$to) {
+        if (! $to) {
             throw InvalidOrderTransitionException::invalidTarget($toStatus);
         }
 
-        if ($from && $from !== $to && !$from->canTransitionTo($to)) {
+        if ($from && $from !== $to && ! $from->canTransitionTo($to)) {
             throw InvalidOrderTransitionException::fromTo($from->label(), $to->label());
         }
 
@@ -183,28 +186,28 @@ class OrderService
             && config('ecommerce.features.delivery_require_proof', false)
             && ! Order::whereKey($order->id)->value('delivery_proof')
         ) {
-            abort(422, \Modules\Shipping\Services\DeliveryProofService::BLOCKED_MESSAGE);
+            abort(422, DeliveryProofService::BLOCKED_MESSAGE);
         }
 
         $updates = ['status' => $to->value];
 
         // Apply status timestamps
         $updates += match ($to) {
-            OrderStatus::Confirmed      => ['confirmed_at' => now()],
-            OrderStatus::Processing     => ['processed_at' => now(), 'packed_at' => now()],
-            OrderStatus::ReadyToShip    => ['ready_to_ship_at' => now(), 'packed_at' => $order->packed_at ?? now()],
-            OrderStatus::Shipped        => ['shipped_at' => now()],
+            OrderStatus::Confirmed => ['confirmed_at' => now()],
+            OrderStatus::Processing => ['processed_at' => now(), 'packed_at' => now()],
+            OrderStatus::ReadyToShip => ['ready_to_ship_at' => now(), 'packed_at' => $order->packed_at ?? now()],
+            OrderStatus::Shipped => ['shipped_at' => now()],
             OrderStatus::OutForDelivery => ['out_for_delivery_at' => now()],
-            OrderStatus::Delivered      => ['delivered_at' => now()],
+            OrderStatus::Delivered => ['delivered_at' => now()],
             OrderStatus::FailedDelivery => ['failed_delivery_at' => now()],
-            OrderStatus::Returned       => ['returned_at' => now()],
-            OrderStatus::Cancelled      => [
-                'cancelled_at'        => now(),
-                'cancel_reason'       => $note,
+            OrderStatus::Returned => ['returned_at' => now()],
+            OrderStatus::Cancelled => [
+                'cancelled_at' => now(),
+                'cancel_reason' => $note,
                 'cancellation_source' => $order->cancellation_source ?: $actorType,
             ],
-            OrderStatus::Refunded       => ['refunded_at' => now()],
-            default                     => [],
+            OrderStatus::Refunded => ['refunded_at' => now()],
+            default => [],
         };
 
         // COD orders are paid once delivered
@@ -228,20 +231,20 @@ class OrderService
         $this->syncItemsAndPackagesOnStatus($order, $to);
 
         OrderStatusHistory::create([
-            'order_id'        => $order->id,
-            'old_status'      => $oldStatus,
-            'new_status'      => $to->value,
-            'actor_type'      => $actorType,
-            'changed_by'      => $actor?->id,
+            'order_id' => $order->id,
+            'old_status' => $oldStatus,
+            'new_status' => $to->value,
+            'actor_type' => $actorType,
+            'changed_by' => $actor?->id,
             'changed_by_name' => $actor?->name,
-            'notes'           => $note,
+            'notes' => $note,
             'notify_customer' => $notifyCustomer,
         ]);
 
         $this->invoiceService->syncWithOrder($order->fresh());
-        if ($to === OrderStatus::Delivered && $order->payment_method === 'cod' && class_exists(\Modules\Finance\Services\FinanceService::class)) {
+        if ($to === OrderStatus::Delivered && $order->payment_method === 'cod' && class_exists(FinanceService::class)) {
             try {
-                app(\Modules\Finance\Services\FinanceService::class)->recordCodDelivery($order->fresh());
+                app(FinanceService::class)->recordCodDelivery($order->fresh());
             } catch (\Throwable) {
                 // Never block order delivery if COD ledger record fails
             }
@@ -256,10 +259,10 @@ class OrderService
         }
 
         Log::channel('orders')->info('Order status updated', [
-            'order_id'   => $order->id,
+            'order_id' => $order->id,
             'old_status' => $oldStatus,
             'new_status' => $to->value,
-            'actor'      => $actor?->email,
+            'actor' => $actor?->email,
             'actor_type' => $actorType,
         ]);
 
@@ -304,7 +307,7 @@ class OrderService
             } catch (\Throwable $e) {
                 $skipped++;
                 $errors[] = [
-                    'uuid'   => $order->uuid,
+                    'uuid' => $order->uuid,
                     'reason' => $e->getMessage(),
                 ];
             }
@@ -313,7 +316,7 @@ class OrderService
         return [
             'updated_count' => $updated,
             'skipped_count' => $skipped,
-            'errors'        => $errors,
+            'errors' => $errors,
         ];
     }
 
@@ -350,24 +353,24 @@ class OrderService
                     $groupedByWh = $lockedOrder->items->groupBy(fn (OrderItem $i) => $i->warehouse_id ?: ($lockedOrder->warehouse_id ?: 0));
                     foreach ($groupedByWh as $whId => $items) {
                         $pkg = OrderPackage::create([
-                            'order_id'         => $lockedOrder->id,
-                            'vendor_id'        => $lockedOrder->vendor_id,
-                            'warehouse_id'     => $whId > 0 ? $whId : null,
-                            'package_number'   => OrderPackage::generatePackageNumber(),
-                            'status'           => $markReady ? 'ready_to_ship' : 'packed',
-                            'courier_name'     => $data['shipping_carrier'] ?? $lockedOrder->shipping_carrier,
-                            'tracking_number'  => $data['tracking_number'] ?? $lockedOrder->tracking_number,
-                            'weight'           => $data['weight'] ?? null,
-                            'notes'            => $data['note'] ?? null,
-                            'packed_at'        => now(),
+                            'order_id' => $lockedOrder->id,
+                            'vendor_id' => $lockedOrder->vendor_id,
+                            'warehouse_id' => $whId > 0 ? $whId : null,
+                            'package_number' => OrderPackage::generatePackageNumber(),
+                            'status' => $markReady ? 'ready_to_ship' : 'packed',
+                            'courier_name' => $data['shipping_carrier'] ?? $lockedOrder->shipping_carrier,
+                            'tracking_number' => $data['tracking_number'] ?? $lockedOrder->tracking_number,
+                            'weight' => $data['weight'] ?? null,
+                            'notes' => $data['note'] ?? null,
+                            'packed_at' => now(),
                             'ready_to_ship_at' => $markReady ? now() : null,
                         ]);
 
                         foreach ($items as $item) {
                             $item->update([
-                                'package_id'         => $pkg->id,
+                                'package_id' => $pkg->id,
                                 'fulfillment_status' => $markReady ? 'ready_to_ship' : 'packed',
-                                'packed_quantity'    => $item->quantity,
+                                'packed_quantity' => $item->quantity,
                             ]);
                         }
                     }
@@ -381,17 +384,17 @@ class OrderService
                     }
 
                     $pkg = OrderPackage::create([
-                        'order_id'         => $lockedOrder->id,
-                        'vendor_id'        => $lockedOrder->vendor_id,
-                        'warehouse_id'     => $warehouseId ?? $lockedOrder->warehouse_id,
-                        'package_number'   => OrderPackage::generatePackageNumber(),
-                        'status'           => $markReady ? 'ready_to_ship' : 'packed',
-                        'courier_name'     => $pkgSpec['courier_name'] ?? $data['shipping_carrier'] ?? null,
-                        'tracking_number'  => $pkgSpec['tracking_number'] ?? $data['tracking_number'] ?? null,
-                        'weight'           => $pkgSpec['weight'] ?? null,
-                        'dimensions'       => $pkgSpec['dimensions'] ?? null,
-                        'notes'            => $pkgSpec['notes'] ?? null,
-                        'packed_at'        => now(),
+                        'order_id' => $lockedOrder->id,
+                        'vendor_id' => $lockedOrder->vendor_id,
+                        'warehouse_id' => $warehouseId ?? $lockedOrder->warehouse_id,
+                        'package_number' => OrderPackage::generatePackageNumber(),
+                        'status' => $markReady ? 'ready_to_ship' : 'packed',
+                        'courier_name' => $pkgSpec['courier_name'] ?? $data['shipping_carrier'] ?? null,
+                        'tracking_number' => $pkgSpec['tracking_number'] ?? $data['tracking_number'] ?? null,
+                        'weight' => $pkgSpec['weight'] ?? null,
+                        'dimensions' => $pkgSpec['dimensions'] ?? null,
+                        'notes' => $pkgSpec['notes'] ?? null,
+                        'packed_at' => now(),
                         'ready_to_ship_at' => $markReady ? now() : null,
                     ]);
 
@@ -402,10 +405,10 @@ class OrderService
 
                     foreach ($matchedItems as $item) {
                         $item->update([
-                            'package_id'         => $pkg->id,
-                            'warehouse_id'       => $warehouseId ?? $item->warehouse_id,
+                            'package_id' => $pkg->id,
+                            'warehouse_id' => $warehouseId ?? $item->warehouse_id,
                             'fulfillment_status' => $markReady ? 'ready_to_ship' : 'packed',
-                            'packed_quantity'    => $item->quantity,
+                            'packed_quantity' => $item->quantity,
                         ]);
                     }
                 }
@@ -413,7 +416,7 @@ class OrderService
 
             if (! empty($data['tracking_number']) || ! empty($data['shipping_carrier'])) {
                 $lockedOrder->update([
-                    'tracking_number'  => $data['tracking_number'] ?? $lockedOrder->tracking_number,
+                    'tracking_number' => $data['tracking_number'] ?? $lockedOrder->tracking_number,
                     'shipping_carrier' => $data['shipping_carrier'] ?? $lockedOrder->shipping_carrier,
                 ]);
             }
@@ -440,57 +443,57 @@ class OrderService
             ->update(['label_printed_at' => now()]);
 
         return [
-            'order_uuid'       => $order->uuid,
-            'order_number'     => $order->order_number,
-            'tracking_token'   => $order->tracking_token,
-            'tracking_number'  => $order->tracking_number,
+            'order_uuid' => $order->uuid,
+            'order_number' => $order->order_number,
+            'tracking_token' => $order->tracking_token,
+            'tracking_number' => $order->tracking_number,
             'shipping_carrier' => $order->shipping_carrier,
-            'status'           => $order->status,
-            'payment_method'   => $order->payment_method,
-            'payment_status'   => $order->payment_status,
-            'cod_collectible'  => ($order->payment_method === 'cod' && $order->payment_status !== 'paid')
+            'status' => $order->status,
+            'payment_method' => $order->payment_method,
+            'payment_status' => $order->payment_status,
+            'cod_collectible' => ($order->payment_method === 'cod' && $order->payment_status !== 'paid')
                 ? (float) $order->total_amount
                 : 0.0,
-            'total_amount'     => (float) $order->total_amount,
-            'placed_at'        => $order->created_at?->toDateTimeString(),
+            'total_amount' => (float) $order->total_amount,
+            'placed_at' => $order->created_at?->toDateTimeString(),
             'ship_deadline_at' => $order->ship_deadline_at?->toDateTimeString(),
-            'sender'           => [
+            'sender' => [
                 'shop_name' => $order->vendor?->shop_name ?? config('ecommerce.store_name'),
                 'warehouse' => $order->warehouse?->name ?? 'Main Warehouse',
-                'address'   => $order->warehouse?->full_address ?? '',
-                'phone'     => $order->warehouse?->contact_phone ?? $order->vendor?->phone ?? '',
+                'address' => $order->warehouse?->full_address ?? '',
+                'phone' => $order->warehouse?->contact_phone ?? $order->vendor?->phone ?? '',
             ],
-            'recipient'        => [
-                'name'          => $order->shipping_name,
-                'phone'         => $order->shipping_phone,
-                'email'         => $order->shipping_email,
+            'recipient' => [
+                'name' => $order->shipping_name,
+                'phone' => $order->shipping_phone,
+                'email' => $order->shipping_email,
                 'address_line1' => $order->shipping_address_line1,
                 'address_line2' => $order->shipping_address_line2,
-                'city'          => $order->shipping_city,
-                'state'         => $order->shipping_state,
-                'postal_code'   => $order->shipping_postal_code,
-                'country'       => $order->shipping_country,
+                'city' => $order->shipping_city,
+                'state' => $order->shipping_state,
+                'postal_code' => $order->shipping_postal_code,
+                'country' => $order->shipping_country,
             ],
-            'items'            => $order->items->map(fn (OrderItem $i) => [
-                'uuid'               => $i->uuid,
-                'product_name'       => $i->product_name,
-                'product_sku'        => $i->product_sku,
+            'items' => $order->items->map(fn (OrderItem $i) => [
+                'uuid' => $i->uuid,
+                'product_name' => $i->product_name,
+                'product_sku' => $i->product_sku,
                 'variant_attributes' => $i->variant_attributes,
-                'quantity'           => (int) $i->quantity,
-                'unit_price'         => (float) $i->unit_price,
-                'subtotal'           => (float) $i->subtotal,
-                'warehouse_name'     => $i->warehouse?->name,
-                'package_id'         => $i->package_id,
+                'quantity' => (int) $i->quantity,
+                'unit_price' => (float) $i->unit_price,
+                'subtotal' => (float) $i->subtotal,
+                'warehouse_name' => $i->warehouse?->name,
+                'package_id' => $i->package_id,
             ])->values()->all(),
-            'packages'         => $order->packages->map(fn (OrderPackage $p) => [
-                'uuid'           => $p->uuid,
+            'packages' => $order->packages->map(fn (OrderPackage $p) => [
+                'uuid' => $p->uuid,
                 'package_number' => $p->package_number,
                 'warehouse_name' => $p->warehouse?->name,
-                'courier_name'   => $p->courier_name ?? $order->shipping_carrier,
-                'tracking_number'=> $p->tracking_number ?? $order->tracking_number,
-                'status'         => $p->status,
-                'weight'         => $p->weight ? (float) $p->weight : null,
-                'items_count'    => $p->items->count(),
+                'courier_name' => $p->courier_name ?? $order->shipping_carrier,
+                'tracking_number' => $p->tracking_number ?? $order->tracking_number,
+                'status' => $p->status,
+                'weight' => $p->weight ? (float) $p->weight : null,
+                'items_count' => $p->items->count(),
             ])->values()->all(),
         ];
     }
@@ -498,17 +501,17 @@ class OrderService
     private function syncItemsAndPackagesOnStatus(Order $order, OrderStatus $to): void
     {
         $itemStatus = match ($to) {
-            OrderStatus::Confirmed      => 'confirmed',
-            OrderStatus::Processing     => 'packed',
-            OrderStatus::ReadyToShip    => 'ready_to_ship',
-            OrderStatus::Shipped        => 'shipped',
+            OrderStatus::Confirmed => 'confirmed',
+            OrderStatus::Processing => 'packed',
+            OrderStatus::ReadyToShip => 'ready_to_ship',
+            OrderStatus::Shipped => 'shipped',
             OrderStatus::OutForDelivery => 'out_for_delivery',
-            OrderStatus::Delivered      => 'delivered',
+            OrderStatus::Delivered => 'delivered',
             OrderStatus::FailedDelivery => 'failed_delivery',
-            OrderStatus::Returned       => 'returned',
-            OrderStatus::Cancelled      => 'cancelled',
-            OrderStatus::Refunded       => 'refunded',
-            default                     => null,
+            OrderStatus::Returned => 'returned',
+            OrderStatus::Cancelled => 'cancelled',
+            OrderStatus::Refunded => 'refunded',
+            default => null,
         };
 
         if ($itemStatus) {
@@ -544,7 +547,7 @@ class OrderService
      */
     public function cancelOrder(Order $order, ?string $reason = null, ?User $actor = null, string $actorType = 'customer'): Order
     {
-        if (!$order->can_be_cancelled) {
+        if (! $order->can_be_cancelled) {
             throw new \DomainException('This order cannot be cancelled in its current state.');
         }
 
@@ -565,7 +568,7 @@ class OrderService
     {
         $order->update([
             'payment_status' => PaymentStatus::Paid->value,
-            'paid_at'        => now(),
+            'paid_at' => now(),
         ]);
 
         $this->invoiceService->syncWithOrder($order->fresh());
@@ -581,12 +584,12 @@ class OrderService
     public function updateTracking(Order $order, ?string $trackingNumber, ?string $carrier = null): Order
     {
         $order->update([
-            'tracking_number'  => $trackingNumber,
+            'tracking_number' => $trackingNumber,
             'shipping_carrier' => $carrier,
         ]);
 
         $this->logActivity($order, 'tracking_updated', [], [
-            'tracking_number'  => $trackingNumber,
+            'tracking_number' => $trackingNumber,
             'shipping_carrier' => $carrier,
         ]);
 
@@ -609,23 +612,23 @@ class OrderService
     public function findForCustomer(int $userId, string $orderNumber): Order
     {
         $order = Order::with([
-                'items',
-                'packages.warehouse',
-                'shipments.courier',
-                'shipments.warehouse',
-                'shipments.trackingHistories',
-                'payment',
-                'statusHistories',
-                'cancelRequests',
-                'returnRequests.items.orderItem',
-                'invoice',
-                'vendor',
-            ])
+            'items',
+            'packages.warehouse',
+            'shipments.courier',
+            'shipments.warehouse',
+            'shipments.trackingHistories',
+            'payment',
+            'statusHistories',
+            'cancelRequests',
+            'returnRequests.items.orderItem',
+            'invoice',
+            'vendor',
+        ])
             ->where('order_number', $orderNumber)
             ->where('user_id', $userId)
             ->first();
 
-        if (!$order) {
+        if (! $order) {
             throw new ModelNotFoundException('No order found.');
         }
 
@@ -731,20 +734,20 @@ class OrderService
     {
         try {
             ActivityLog::create([
-                'user_id'      => $actorId,
-                'module'       => 'orders',
-                'action'       => $action,
+                'user_id' => $actorId,
+                'module' => 'orders',
+                'action' => $action,
                 'subject_type' => Order::class,
-                'subject_id'   => $order->id,
-                'old_values'   => $old,
-                'new_values'   => $new,
-                'ip'           => request()->ip(),
-                'user_agent'   => request()->userAgent(),
+                'subject_id' => $order->id,
+                'old_values' => $old,
+                'new_values' => $new,
+                'ip' => request()->ip(),
+                'user_agent' => request()->userAgent(),
             ]);
         } catch (\Throwable $e) {
             Log::channel('orders')->warning('Failed to write activity log', [
                 'order_id' => $order->id,
-                'error'    => $e->getMessage(),
+                'error' => $e->getMessage(),
             ]);
         }
     }
@@ -754,19 +757,19 @@ class OrderService
      */
     private function syncShipmentsOnOrderStatus(Order $order, OrderStatus $to, ?string $note = null): void
     {
-        if (! class_exists(\Modules\Shipping\Services\ShippingService::class) || ! class_exists(\Modules\Shipping\Models\Shipment::class)) {
+        if (! class_exists(ShippingService::class) || ! class_exists(Shipment::class)) {
             return;
         }
 
         $targetShipmentStatus = match ($to) {
-            OrderStatus::ReadyToShip    => \Modules\Shipping\Models\Shipment::STATUS_PROCESSING,
-            OrderStatus::Shipped        => \Modules\Shipping\Models\Shipment::STATUS_IN_TRANSIT,
-            OrderStatus::OutForDelivery => \Modules\Shipping\Models\Shipment::STATUS_OUT_FOR_DELIVERY,
-            OrderStatus::Delivered      => \Modules\Shipping\Models\Shipment::STATUS_DELIVERED,
-            OrderStatus::FailedDelivery => \Modules\Shipping\Models\Shipment::STATUS_FAILED,
-            OrderStatus::Returned       => \Modules\Shipping\Models\Shipment::STATUS_RETURNED,
-            OrderStatus::Cancelled      => \Modules\Shipping\Models\Shipment::STATUS_CANCELLED,
-            default                     => null,
+            OrderStatus::ReadyToShip => Shipment::STATUS_PROCESSING,
+            OrderStatus::Shipped => Shipment::STATUS_IN_TRANSIT,
+            OrderStatus::OutForDelivery => Shipment::STATUS_OUT_FOR_DELIVERY,
+            OrderStatus::Delivered => Shipment::STATUS_DELIVERED,
+            OrderStatus::FailedDelivery => Shipment::STATUS_FAILED,
+            OrderStatus::Returned => Shipment::STATUS_RETURNED,
+            OrderStatus::Cancelled => Shipment::STATUS_CANCELLED,
+            default => null,
         };
 
         if (! $targetShipmentStatus) {
@@ -774,10 +777,10 @@ class OrderService
         }
 
         try {
-            $shippingService = app(\Modules\Shipping\Services\ShippingService::class);
+            $shippingService = app(ShippingService::class);
 
-            \Modules\Shipping\Services\ShippingService::withoutOrderSync(function () use ($order, $targetShipmentStatus, $note, $shippingService) {
-                $shipments = \Modules\Shipping\Models\Shipment::where('order_id', $order->id)->get();
+            ShippingService::withoutOrderSync(function () use ($order, $targetShipmentStatus, $note, $shippingService) {
+                $shipments = Shipment::where('order_id', $order->id)->get();
 
                 if ($shipments->isEmpty()) {
                     return;
@@ -799,8 +802,8 @@ class OrderService
         } catch (\Throwable $e) {
             Log::channel('orders')->warning('Shipment sync skipped for order status update', [
                 'order_id' => $order->id,
-                'status'   => $to->value,
-                'error'    => $e->getMessage(),
+                'status' => $to->value,
+                'error' => $e->getMessage(),
             ]);
         }
     }

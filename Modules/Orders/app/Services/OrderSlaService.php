@@ -79,19 +79,19 @@ class OrderSlaService
                         );
                     }, 3);
                     $autoCancelled++;
-                } catch (\Throwable $e) {
+                } catch (Throwable $e) {
                     Log::warning('Failed to auto-cancel SLA-expired order', [
                         'order_id' => $order->id,
-                        'error'    => $e->getMessage(),
+                        'error' => $e->getMessage(),
                     ]);
                 }
             }
         }
 
         return [
-            'flagged_count'        => $flagged,
+            'flagged_count' => $flagged,
             'auto_cancelled_count' => $autoCancelled,
-            'notified_count'       => $notified,
+            'notified_count' => $notified,
         ];
     }
 
@@ -115,7 +115,7 @@ class OrderSlaService
             } catch (Throwable $e) {
                 Log::warning('Failed to notify vendor of SLA breach', [
                     'order_id' => $order->id,
-                    'error'    => $e->getMessage(),
+                    'error' => $e->getMessage(),
                 ]);
             }
         }
@@ -130,7 +130,7 @@ class OrderSlaService
             } catch (Throwable $e) {
                 Log::warning('Failed to notify escalation inbox of SLA breach', [
                     'order_id' => $order->id,
-                    'error'    => $e->getMessage(),
+                    'error' => $e->getMessage(),
                 ]);
             }
         }

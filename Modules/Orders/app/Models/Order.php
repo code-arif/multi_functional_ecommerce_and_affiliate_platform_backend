@@ -7,22 +7,27 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Str;
 use Modules\Core\Services\SequenceService;
 use Modules\Core\Traits\HasUuid;
+use Modules\Finance\Models\CodCollection;
+use Modules\Inventory\Models\Warehouse;
 use Modules\Orders\Database\Factories\OrderFactory;
 use Modules\Orders\Enums\OrderStatus;
 use Modules\Orders\Enums\PaymentStatus;
 use Modules\Payments\Models\Payment;
+use Modules\Shipping\Models\PickupRequest;
+use Modules\Shipping\Models\Shipment;
 use Modules\Vendor\Models\Vendor;
 
 class Order extends Model
 {
-    use HasUuid;
     use HasFactory;
+    use HasUuid;
     use SoftDeletes;
 
     protected $fillable = [
@@ -103,30 +108,30 @@ class Order extends Model
     }
 
     protected $casts = [
-        'subtotal'         => 'decimal:2',
-        'shipping_charge'  => 'decimal:2',
-        'discount_amount'  => 'decimal:2',
-        'coupon_discount'  => 'decimal:2',
-        'tax_amount'       => 'decimal:2',
-        'tax_rate'         => 'decimal:4',
-        'payment_fee'      => 'decimal:2',
-        'total_amount'     => 'decimal:2',
-        'confirmed_at'        => 'datetime',
+        'subtotal' => 'decimal:2',
+        'shipping_charge' => 'decimal:2',
+        'discount_amount' => 'decimal:2',
+        'coupon_discount' => 'decimal:2',
+        'tax_amount' => 'decimal:2',
+        'tax_rate' => 'decimal:4',
+        'payment_fee' => 'decimal:2',
+        'total_amount' => 'decimal:2',
+        'confirmed_at' => 'datetime',
         'confirm_deadline_at' => 'datetime',
-        'ship_deadline_at'    => 'datetime',
-        'sla_breached_at'     => 'datetime',
-        'processed_at'        => 'datetime',
-        'packed_at'           => 'datetime',
-        'ready_to_ship_at'    => 'datetime',
-        'paid_at'             => 'datetime',
-        'shipped_at'          => 'datetime',
+        'ship_deadline_at' => 'datetime',
+        'sla_breached_at' => 'datetime',
+        'processed_at' => 'datetime',
+        'packed_at' => 'datetime',
+        'ready_to_ship_at' => 'datetime',
+        'paid_at' => 'datetime',
+        'shipped_at' => 'datetime',
         'out_for_delivery_at' => 'datetime',
-        'delivered_at'        => 'datetime',
-        'failed_delivery_at'  => 'datetime',
-        'returned_at'         => 'datetime',
-        'cancelled_at'        => 'datetime',
-        'refunded_at'         => 'datetime',
-        'delivery_proof_at'   => 'datetime',
+        'delivered_at' => 'datetime',
+        'failed_delivery_at' => 'datetime',
+        'returned_at' => 'datetime',
+        'cancelled_at' => 'datetime',
+        'refunded_at' => 'datetime',
+        'delivery_proof_at' => 'datetime',
     ];
 
     // ─────────────────────────────────────────────────────────────────────────
@@ -145,7 +150,7 @@ class Order extends Model
 
     public function warehouse(): BelongsTo
     {
-        return $this->belongsTo(\Modules\Inventory\Models\Warehouse::class);
+        return $this->belongsTo(Warehouse::class);
     }
 
     public function items(): HasMany
@@ -185,23 +190,23 @@ class Order extends Model
 
     public function codCollection(): HasOne
     {
-        return $this->hasOne(\Modules\Finance\Models\CodCollection::class);
+        return $this->hasOne(CodCollection::class);
     }
 
     public function shipments(): HasMany
     {
-        return $this->hasMany(\Modules\Shipping\Models\Shipment::class);
+        return $this->hasMany(Shipment::class);
     }
 
     public function latestShipment(): HasOne
     {
-        return $this->hasOne(\Modules\Shipping\Models\Shipment::class)->latestOfMany();
+        return $this->hasOne(Shipment::class)->latestOfMany();
     }
 
-    public function pickupRequests(): \Illuminate\Database\Eloquent\Relations\BelongsToMany
+    public function pickupRequests(): BelongsToMany
     {
         return $this->belongsToMany(
-            \Modules\Shipping\Models\PickupRequest::class,
+            PickupRequest::class,
             'pickup_request_orders',
             'order_id',
             'pickup_request_id'
@@ -313,12 +318,12 @@ class Order extends Model
     public static function generateOrderNumber(): string
     {
         $year = now()->format('Y');
-        $prefix = config('orders.order_number_prefix', 'ORD') . '-' . $year . '-';
+        $prefix = config('orders.order_number_prefix', 'ORD').'-'.$year.'-';
         $sequenceService = app(SequenceService::class);
 
         $sequence = $sequenceService->next("orders:{$year}", function () use ($prefix) {
             $last = static::withTrashed()
-                ->where('order_number', 'like', $prefix . '%')
+                ->where('order_number', 'like', $prefix.'%')
                 ->orderByDesc('id')
                 ->value('order_number');
 

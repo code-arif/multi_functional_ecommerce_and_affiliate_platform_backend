@@ -2,6 +2,7 @@
 
 namespace Modules\Orders\Tests\Feature;
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Orders\Enums\OrderStatus;
 use Modules\Orders\Models\Invoice;
@@ -20,7 +21,7 @@ only survives a single manual check is a liability. This test keeps the guarante
 in CI: the money snapshot fields are reverted by the `booted()` `updating` hook
 even on a direct `$invoice->update()` call, while status and notes remain mutable
 so the workflow is not broken.
-*/
+ */
 class InvoiceImmutabilityTest extends TestCase
 {
     use RefreshDatabase;
@@ -42,13 +43,13 @@ class InvoiceImmutabilityTest extends TestCase
 
         $invoice->update([
             'invoice_number' => 'INV-TAMPERED-000001',
-            'subtotal'       => 99999.99,
-            'shipping_charge'=> 99999.99,
-            'discount_amount'=> 99999.99,
-            'tax_amount'     => 99999.99,
-            'total_amount'   => 99999.99,
-            'issued_at'      => now()->subDay(),
-            'order_id'       => 99999,
+            'subtotal' => 99999.99,
+            'shipping_charge' => 99999.99,
+            'discount_amount' => 99999.99,
+            'tax_amount' => 99999.99,
+            'total_amount' => 99999.99,
+            'issued_at' => now()->subDay(),
+            'order_id' => 99999,
         ]);
 
         $invoice->refresh();
@@ -73,7 +74,7 @@ class InvoiceImmutabilityTest extends TestCase
 
         $invoice->update([
             'status' => 'paid',
-            'notes'  => 'Webhook confirmed payment at 2026-12-05.',
+            'notes' => 'Webhook confirmed payment at 2026-12-05.',
         ]);
 
         $invoice->refresh();
@@ -97,7 +98,7 @@ class InvoiceImmutabilityTest extends TestCase
         // Then a direct money-field tampering attempt immediately afterward.
         $invoice->update([
             'invoice_number' => 'INV-TAMPERED-000002',
-            'total_amount'   => 1.00,
+            'total_amount' => 1.00,
         ]);
 
         $this->assertSame($originalNumber, $invoice->fresh()->invoice_number);
@@ -124,43 +125,43 @@ class InvoiceImmutabilityTest extends TestCase
 
     private function issuedInvoiceOrder(): Order
     {
-        $customer = \App\Models\User::create([
-            'name'     => 'Customer',
-            'email'    => 'customer-' . uniqid() . '@example.com',
-            'phone'    => '+88017' . mt_rand(10000000, 99999999),
+        $customer = User::create([
+            'name' => 'Customer',
+            'email' => 'customer-'.uniqid().'@example.com',
+            'phone' => '+88017'.mt_rand(10000000, 99999999),
             'password' => bcrypt('password'),
-            'status'   => 'active',
+            'status' => 'active',
         ]);
         $customer->assignRole('customer');
 
         $order = Order::create([
-            'order_number'         => 'ORD-IMMU-' . strtoupper(uniqid()),
-            'user_id'              => $customer->id,
-            'status'               => OrderStatus::Pending->value,
-            'subtotal'             => 1000.00,
-            'shipping_charge'      => 60.00,
-            'discount_amount'      => 0.00,
-            'tax_amount'           => 50.00,
-            'total_amount'         => 1060.00,
-            'payment_status'       => 'pending',
-            'payment_method'       => 'cod',
-            'tracking_token'       => strtoupper(uniqid()),
-            'shipping_name'        => 'Test Customer',
-            'shipping_phone'       => '01700000000',
-            'shipping_email'       => 'customer@example.com',
-            'shipping_city'        => 'Dhaka',
-            'shipping_country'     => 'Bangladesh',
-            'shipping_address_line1'=> 'Test Address',
+            'order_number' => 'ORD-IMMU-'.strtoupper(uniqid()),
+            'user_id' => $customer->id,
+            'status' => OrderStatus::Pending->value,
+            'subtotal' => 1000.00,
+            'shipping_charge' => 60.00,
+            'discount_amount' => 0.00,
+            'tax_amount' => 50.00,
+            'total_amount' => 1060.00,
+            'payment_status' => 'pending',
+            'payment_method' => 'cod',
+            'tracking_token' => strtoupper(uniqid()),
+            'shipping_name' => 'Test Customer',
+            'shipping_phone' => '01700000000',
+            'shipping_email' => 'customer@example.com',
+            'shipping_city' => 'Dhaka',
+            'shipping_country' => 'Bangladesh',
+            'shipping_address_line1' => 'Test Address',
             'shipping_postal_code' => '1000',
         ]);
 
         $order->items()->create([
-            'product_id'    => 0,
-            'product_name'  => 'Immunity Test Product',
-            'product_sku'   => 'SKU-IMMU-' . uniqid(),
-            'unit_price'    => 1000.00,
-            'quantity'      => 1,
-            'subtotal'      => 1000.00,
+            'product_id' => 0,
+            'product_name' => 'Immunity Test Product',
+            'product_sku' => 'SKU-IMMU-'.uniqid(),
+            'unit_price' => 1000.00,
+            'quantity' => 1,
+            'subtotal' => 1000.00,
         ]);
 
         // Force the product_id 0 FK for the test row into the DB so the order
@@ -171,15 +172,15 @@ class InvoiceImmutabilityTest extends TestCase
         $invoiceNumber = Invoice::generateInvoiceNumber();
         Invoice::create([
             'invoice_number' => $invoiceNumber,
-            'order_id'       => $order->id,
-            'subtotal'       => 1000.00,
-            'shipping_charge'=> 60.00,
-            'discount_amount'=> 0.00,
-            'tax_amount'     => 50.00,
-            'total_amount'   => 1060.00,
-            'status'         => 'issued',
-            'notes'          => 'Snapshot taken at issue time.',
-            'issued_at'      => now(),
+            'order_id' => $order->id,
+            'subtotal' => 1000.00,
+            'shipping_charge' => 60.00,
+            'discount_amount' => 0.00,
+            'tax_amount' => 50.00,
+            'total_amount' => 1060.00,
+            'status' => 'issued',
+            'notes' => 'Snapshot taken at issue time.',
+            'issued_at' => now(),
         ]);
 
         return $order;

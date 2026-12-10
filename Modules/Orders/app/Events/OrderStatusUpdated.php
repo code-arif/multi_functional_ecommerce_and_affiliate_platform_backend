@@ -2,8 +2,8 @@
 
 namespace Modules\Orders\Events;
 
-use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Broadcasting\InteractsWithSockets;
+use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcast;
 use Illuminate\Foundation\Events\Dispatchable;
 use Illuminate\Queue\SerializesModels;
@@ -20,8 +20,7 @@ class OrderStatusUpdated implements ShouldBroadcast
         public string $oldStatus,
         public string $toStatus,
         public ?string $actorType = null,
-    ) {
-    }
+    ) {}
 
     public function broadcastOn(): array
     {
@@ -39,9 +38,9 @@ class OrderStatusUpdated implements ShouldBroadcast
     {
         return [
             'order_number' => $this->order->order_number,
-            'old_status'   => $this->oldStatus,
-            'new_status'   => $this->toStatus,
-            'actor_type'   => $this->actorType,
+            'old_status' => $this->oldStatus,
+            'new_status' => $this->toStatus,
+            'actor_type' => $this->actorType,
         ];
     }
 }

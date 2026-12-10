@@ -8,8 +8,9 @@ use Modules\Orders\Models\Order;
 use Modules\Orders\Services\OrderService;
 use Modules\RBAC\Database\Seeders\RBACSeeder;
 use Modules\Vendor\Models\Vendor;
+use Tests\TestCase;
 
-uses(Tests\TestCase::class)->use(RefreshDatabase::class);
+uses(TestCase::class)->use(RefreshDatabase::class);
 
 beforeEach(function () {
     $this->seed(RBACSeeder::class);
@@ -21,10 +22,10 @@ if (! function_exists('makeSlaVendorForTest')) {
         $owner = User::factory()->create(['status' => 'active']);
 
         $vendor = Vendor::create([
-            'user_id'         => $owner->id,
-            'shop_name'       => 'SLA Shop ' . uniqid(),
-            'slug'            => 'sla-shop-' . uniqid(),
-            'status'          => 'active',
+            'user_id' => $owner->id,
+            'shop_name' => 'SLA Shop '.uniqid(),
+            'slug' => 'sla-shop-'.uniqid(),
+            'status' => 'active',
             'commission_rate' => 10,
         ]);
 
@@ -36,18 +37,18 @@ it('flags a missed confirmation deadline and notifies the seller and the escalat
     Notification::fake();
 
     config([
-        'ecommerce.features.sla_notifications'    => true,
+        'ecommerce.features.sla_notifications' => true,
         'ecommerce.features.sla_escalation_email' => 'ops@example.com',
     ]);
 
     [$owner, $vendor] = makeSlaVendorForTest();
 
     $order = Order::factory()->create([
-        'vendor_id'           => $vendor->id,
-        'status'              => 'pending',
+        'vendor_id' => $vendor->id,
+        'status' => 'pending',
         'confirm_deadline_at' => now()->subHour(),
-        'ship_deadline_at'    => now()->addDay(),
-        'sla_breached_at'     => null,
+        'ship_deadline_at' => now()->addDay(),
+        'sla_breached_at' => null,
     ]);
 
     $this->artisan('orders:check-sla')
@@ -83,18 +84,18 @@ it('flags a missed ship deadline for a confirmed order', function () {
     Notification::fake();
 
     config([
-        'ecommerce.features.sla_notifications'    => true,
+        'ecommerce.features.sla_notifications' => true,
         'ecommerce.features.sla_escalation_email' => 'ops@example.com',
     ]);
 
     [$owner, $vendor] = makeSlaVendorForTest();
 
     $order = Order::factory()->create([
-        'vendor_id'           => $vendor->id,
-        'status'              => 'confirmed',
+        'vendor_id' => $vendor->id,
+        'status' => 'confirmed',
         'confirm_deadline_at' => now()->subDay(),
-        'ship_deadline_at'    => now()->subHour(),
-        'sla_breached_at'     => null,
+        'ship_deadline_at' => now()->subHour(),
+        'sla_breached_at' => null,
     ]);
 
     $this->artisan('orders:check-sla')->assertExitCode(0);
@@ -112,18 +113,18 @@ it('notifies once per breach even when the sweep runs again', function () {
     Notification::fake();
 
     config([
-        'ecommerce.features.sla_notifications'    => true,
+        'ecommerce.features.sla_notifications' => true,
         'ecommerce.features.sla_escalation_email' => 'ops@example.com',
     ]);
 
     [$owner, $vendor] = makeSlaVendorForTest();
 
     Order::factory()->create([
-        'vendor_id'           => $vendor->id,
-        'status'              => 'pending',
+        'vendor_id' => $vendor->id,
+        'status' => 'pending',
         'confirm_deadline_at' => now()->subHour(),
-        'ship_deadline_at'    => now()->addDay(),
-        'sla_breached_at'     => null,
+        'ship_deadline_at' => now()->addDay(),
+        'sla_breached_at' => null,
     ]);
 
     $this->artisan('orders:check-sla')->assertExitCode(0);
@@ -137,18 +138,18 @@ it('still flags the order but sends nothing when sla notifications are disabled'
     Notification::fake();
 
     config([
-        'ecommerce.features.sla_notifications'    => false,
+        'ecommerce.features.sla_notifications' => false,
         'ecommerce.features.sla_escalation_email' => 'ops@example.com',
     ]);
 
     [$owner, $vendor] = makeSlaVendorForTest();
 
     $order = Order::factory()->create([
-        'vendor_id'           => $vendor->id,
-        'status'              => 'pending',
+        'vendor_id' => $vendor->id,
+        'status' => 'pending',
         'confirm_deadline_at' => now()->subHour(),
-        'ship_deadline_at'    => now()->addDay(),
-        'sla_breached_at'     => null,
+        'ship_deadline_at' => now()->addDay(),
+        'sla_breached_at' => null,
     ]);
 
     $this->artisan('orders:check-sla')->assertExitCode(0);
@@ -163,33 +164,33 @@ it('lists only not-yet-breached orders inside the at-risk window for vendor and 
     [, $vendor] = makeSlaVendorForTest();
 
     $atRisk = Order::factory()->create([
-        'vendor_id'        => $vendor->id,
-        'status'           => 'confirmed',
+        'vendor_id' => $vendor->id,
+        'status' => 'confirmed',
         'ship_deadline_at' => now()->addHours(4),
-        'sla_breached_at'  => null,
+        'sla_breached_at' => null,
     ]);
 
     Order::factory()->create([
-        'vendor_id'        => $vendor->id,
-        'status'           => 'confirmed',
+        'vendor_id' => $vendor->id,
+        'status' => 'confirmed',
         'ship_deadline_at' => now()->addHours(48),
-        'sla_breached_at'  => null,
+        'sla_breached_at' => null,
     ]);
 
     // Already past its deadline and already flagged — the breached filter owns it.
     Order::factory()->create([
-        'vendor_id'        => $vendor->id,
-        'status'           => 'confirmed',
+        'vendor_id' => $vendor->id,
+        'status' => 'confirmed',
         'ship_deadline_at' => now()->subHour(),
-        'sla_breached_at'  => now(),
+        'sla_breached_at' => now(),
     ]);
 
     // Wrong state: a delivered order cannot breach a fulfilment deadline.
     Order::factory()->create([
-        'vendor_id'        => $vendor->id,
-        'status'           => 'delivered',
+        'vendor_id' => $vendor->id,
+        'status' => 'delivered',
         'ship_deadline_at' => now()->addHours(4),
-        'sla_breached_at'  => null,
+        'sla_breached_at' => null,
     ]);
 
     $service = app(OrderService::class);
@@ -207,17 +208,17 @@ it('supports the at-risk filter through the vendor and admin list endpoints', fu
     [$user, $vendor] = makeSlaVendorForTest();
 
     $atRisk = Order::factory()->create([
-        'vendor_id'        => $vendor->id,
-        'status'           => 'confirmed',
+        'vendor_id' => $vendor->id,
+        'status' => 'confirmed',
         'ship_deadline_at' => now()->addHours(2),
-        'sla_breached_at'  => null,
+        'sla_breached_at' => null,
     ]);
 
     Order::factory()->create([
-        'vendor_id'        => $vendor->id,
-        'status'           => 'confirmed',
+        'vendor_id' => $vendor->id,
+        'status' => 'confirmed',
         'ship_deadline_at' => now()->addHours(72),
-        'sla_breached_at'  => null,
+        'sla_breached_at' => null,
     ]);
 
     $this->actingAs($user, 'sanctum')

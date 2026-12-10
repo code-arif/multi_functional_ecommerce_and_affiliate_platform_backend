@@ -27,9 +27,7 @@ class SendShippingUpdateEmail implements ShouldQueue
 
     public int $backoff = 120;
 
-    public function __construct(public Order $order)
-    {
-    }
+    public function __construct(public Order $order) {}
 
     public function handle(SmsSender $sms, PushSender $push): void
     {
@@ -61,7 +59,7 @@ class SendShippingUpdateEmail implements ShouldQueue
         } catch (Exception $e) {
             Log::channel('orders')->error('Shipping email failed', [
                 'order_number' => $this->order->order_number,
-                'error'        => $e->getMessage(),
+                'error' => $e->getMessage(),
             ]);
 
             throw $e;
@@ -77,7 +75,7 @@ class SendShippingUpdateEmail implements ShouldQueue
     {
         Log::channel('orders')->error('Shipping email job permanently failed', [
             'order_number' => $this->order->order_number,
-            'error'        => $e->getMessage(),
+            'error' => $e->getMessage(),
         ]);
     }
 }

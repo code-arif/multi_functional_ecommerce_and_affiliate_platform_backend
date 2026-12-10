@@ -16,11 +16,11 @@ class UpdateOrderStatusRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'status'          => ['required', 'string', Rule::in(OrderStatus::values())],
-            'note'            => 'nullable|string|max:1000',
+            'status' => ['required', 'string', Rule::in(OrderStatus::values())],
+            'note' => 'nullable|string|max:1000',
             'notify_customer' => 'boolean',
             'tracking_number' => 'nullable|string|max:100',
-            'shipping_carrier'=> 'nullable|string|max:100',
+            'shipping_carrier' => 'nullable|string|max:100',
         ];
     }
 }

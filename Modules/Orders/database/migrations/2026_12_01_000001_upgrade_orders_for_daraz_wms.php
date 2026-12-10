@@ -13,7 +13,7 @@ return new class extends Migration
             if (DB::getDriverName() !== 'sqlite') {
                 try {
                     DB::statement("ALTER TABLE orders MODIFY status VARCHAR(50) NOT NULL DEFAULT 'pending'");
-                } catch (\Throwable) {
+                } catch (Throwable) {
                     // Ignore if already string
                 }
             }

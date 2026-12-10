@@ -5,9 +5,11 @@ namespace Modules\Orders\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Modules\Core\Services\SequenceService;
 use Modules\Core\Traits\HasUuid;
 use Modules\Inventory\Models\Warehouse;
+use Modules\Shipping\Models\Shipment;
 
 class OrderPackage extends Model
 {
@@ -34,12 +36,12 @@ class OrderPackage extends Model
     ];
 
     protected $casts = [
-        'weight'           => 'decimal:2',
-        'dimensions'       => 'array',
-        'packed_at'        => 'datetime',
+        'weight' => 'decimal:2',
+        'dimensions' => 'array',
+        'packed_at' => 'datetime',
         'ready_to_ship_at' => 'datetime',
-        'shipped_at'       => 'datetime',
-        'delivered_at'     => 'datetime',
+        'shipped_at' => 'datetime',
+        'delivered_at' => 'datetime',
         'label_printed_at' => 'datetime',
     ];
 
@@ -58,19 +60,19 @@ class OrderPackage extends Model
         return $this->hasMany(OrderItem::class, 'package_id');
     }
 
-    public function shipment(): \Illuminate\Database\Eloquent\Relations\HasOne
+    public function shipment(): HasOne
     {
-        return $this->hasOne(\Modules\Shipping\Models\Shipment::class, 'order_package_id');
+        return $this->hasOne(Shipment::class, 'order_package_id');
     }
 
     public static function generatePackageNumber(): string
     {
         $year = now()->format('Y');
-        $prefix = 'PKG-' . $year . '-';
+        $prefix = 'PKG-'.$year.'-';
         $sequenceService = app(SequenceService::class);
 
         $sequence = $sequenceService->next("packages:{$year}", function () use ($prefix) {
-            $last = static::where('package_number', 'like', $prefix . '%')
+            $last = static::where('package_number', 'like', $prefix.'%')
                 ->orderByDesc('id')
                 ->value('package_number');
 

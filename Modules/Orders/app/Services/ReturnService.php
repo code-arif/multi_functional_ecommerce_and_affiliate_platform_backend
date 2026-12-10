@@ -22,6 +22,7 @@ use Modules\Payments\Services\PaymentService;
 use Modules\Product\Models\Product;
 use Modules\Product\Models\ProductVariant;
 use Modules\Promotions\Services\FlashSaleService;
+use Modules\Shipping\Models\Courier;
 use Modules\Shipping\Services\ShippingService;
 
 class ReturnService
@@ -29,8 +30,7 @@ class ReturnService
     public function __construct(
         private WarehouseStockService $warehouseStockService,
         private OrderService $orderService
-    ) {
-    }
+    ) {}
 
     /**
      * Customer creates a Return Request (RMA) against delivered order items.
@@ -61,9 +61,9 @@ class ReturnService
             }
 
             $existingReturnedQty = ReturnItem::whereHas('returnRequest', function ($q) use ($order) {
-                    $q->where('order_id', $order->id)
-                        ->whereNotIn('status', [ReturnRequest::STATUS_REJECTED, ReturnRequest::STATUS_CANCELLED]);
-                })
+                $q->where('order_id', $order->id)
+                    ->whereNotIn('status', [ReturnRequest::STATUS_REJECTED, ReturnRequest::STATUS_CANCELLED]);
+            })
                 ->selectRaw('order_item_id, SUM(quantity) as qty')
                 ->groupBy('order_item_id')
                 ->pluck('qty', 'order_item_id');
@@ -91,10 +91,10 @@ class ReturnService
                 $totalRefundAmount += round($unitRefund * $qty, 2);
 
                 $preparedItems[] = [
-                    'order_item_id'      => $orderItem->id,
-                    'quantity'           => $qty,
+                    'order_item_id' => $orderItem->id,
+                    'quantity' => $qty,
                     'condition_reported' => $reqItem['condition_reported'] ?? 'damaged',
-                    'qc_outcome'         => ReturnItem::QC_PENDING,
+                    'qc_outcome' => ReturnItem::QC_PENDING,
                     'restocked_quantity' => 0,
                     'unit_refund_amount' => $unitRefund,
                 ];
@@ -113,17 +113,17 @@ class ReturnService
             $totalRefundAmount = $this->capRefundAtRefundable($order, round($totalRefundAmount, 2));
 
             $rma = ReturnRequest::create([
-                'rma_number'      => ReturnRequest::generateRmaNumber(),
-                'order_id'        => $order->id,
-                'user_id'         => $customer->id,
-                'vendor_id'       => $order->vendor_id,
-                'warehouse_id'    => $order->warehouse_id ?? $order->items->first()?->warehouse_id,
-                'status'          => ReturnRequest::STATUS_REQUESTED,
-                'reason_code'     => $data['reason_code'],
-                'reason_details'  => $data['reason_details'] ?? null,
+                'rma_number' => ReturnRequest::generateRmaNumber(),
+                'order_id' => $order->id,
+                'user_id' => $customer->id,
+                'vendor_id' => $order->vendor_id,
+                'warehouse_id' => $order->warehouse_id ?? $order->items->first()?->warehouse_id,
+                'status' => ReturnRequest::STATUS_REQUESTED,
+                'reason_code' => $data['reason_code'],
+                'reason_details' => $data['reason_details'] ?? null,
                 'evidence_images' => $data['evidence_images'] ?? [],
                 'resolution_type' => $data['resolution_type'] ?? 'refund',
-                'refund_amount'   => $totalRefundAmount,
+                'refund_amount' => $totalRefundAmount,
             ]);
 
             foreach ($preparedItems as $itemRow) {
@@ -139,7 +139,7 @@ class ReturnService
      */
     public function vendorReview(ReturnRequest $rma, array $data, ?User $actor = null): ReturnRequest
     {
-        return DB::transaction(function () use ($rma, $data, $actor) {
+        return DB::transaction(function () use ($rma, $data) {
             $locked = ReturnRequest::whereKey($rma->id)->with(['order', 'warehouse'])->lockForUpdate()->firstOrFail();
 
             if (! in_array($locked->status, [ReturnRequest::STATUS_REQUESTED, ReturnRequest::STATUS_DISPUTED], true)) {
@@ -150,7 +150,7 @@ class ReturnService
 
             if ($action === 'reject') {
                 $locked->update([
-                    'status'       => ReturnRequest::STATUS_REJECTED,
+                    'status' => ReturnRequest::STATUS_REJECTED,
                     'vendor_notes' => $data['note'] ?? $locked->vendor_notes,
                 ]);
 
@@ -162,10 +162,10 @@ class ReturnService
                 : ($locked->warehouse_id ?? $locked->order?->warehouse_id);
 
             $updates = [
-                'status'       => ReturnRequest::STATUS_VENDOR_APPROVED,
+                'status' => ReturnRequest::STATUS_VENDOR_APPROVED,
                 'warehouse_id' => $warehouseId,
                 'vendor_notes' => $data['note'] ?? $locked->vendor_notes,
-                'approved_at'  => now(),
+                'approved_at' => now(),
             ];
 
             if (! empty($data['courier_uuid']) && class_exists(ShippingService::class)) {
@@ -195,9 +195,9 @@ class ReturnService
         }
 
         $rma->update([
-            'status'      => ReturnRequest::STATUS_DISPUTED,
+            'status' => ReturnRequest::STATUS_DISPUTED,
             'disputed_at' => now(),
-            'admin_notes' => trim(($rma->admin_notes ? $rma->admin_notes . "\n" : '') . "Customer dispute: {$reason}"),
+            'admin_notes' => trim(($rma->admin_notes ? $rma->admin_notes."\n" : '')."Customer dispute: {$reason}"),
         ]);
 
         return $rma->fresh(['order', 'vendor', 'warehouse', 'items.orderItem', 'user', 'returnShipment']);
@@ -214,7 +214,7 @@ class ReturnService
 
             if ($decision === 'reject') {
                 $locked->update([
-                    'status'      => ReturnRequest::STATUS_REJECTED,
+                    'status' => ReturnRequest::STATUS_REJECTED,
                     'admin_notes' => $data['note'] ?? $locked->admin_notes,
                 ]);
 
@@ -223,8 +223,8 @@ class ReturnService
 
             if ($decision === 'force_refund') {
                 $locked->update([
-                    'status'       => ReturnRequest::STATUS_QC_PASSED,
-                    'admin_notes'  => $data['note'] ?? 'Admin approved direct refund override',
+                    'status' => ReturnRequest::STATUS_QC_PASSED,
+                    'admin_notes' => $data['note'] ?? 'Admin approved direct refund override',
                     'inspected_at' => now(),
                 ]);
 
@@ -236,10 +236,10 @@ class ReturnService
                 : $locked->warehouse_id;
 
             $updates = [
-                'status'       => ReturnRequest::STATUS_VENDOR_APPROVED,
+                'status' => ReturnRequest::STATUS_VENDOR_APPROVED,
                 'warehouse_id' => $warehouseId,
-                'admin_notes'  => $data['note'] ?? $locked->admin_notes,
-                'approved_at'  => $locked->approved_at ?? now(),
+                'admin_notes' => $data['note'] ?? $locked->admin_notes,
+                'approved_at' => $locked->approved_at ?? now(),
             ];
 
             if (! empty($data['courier_uuid']) && class_exists(ShippingService::class)) {
@@ -317,24 +317,24 @@ class ReturnService
                     } elseif (in_array($outcome, [ReturnItem::QC_DAMAGED, ReturnItem::QC_MISSING], true)) {
                         $stockRow = $this->warehouseStockService->lockOrCreateStockRow($warehouse, $product, $variant, $warehouse->vendor_id);
                         InventoryLog::create([
-                            'product_id'     => $product->id,
-                            'variant_id'     => $variant?->id,
-                            'vendor_id'      => $warehouse->vendor_id ?? $product->vendor_id,
-                            'warehouse_id'   => $warehouse->id,
-                            'type'           => $outcome === ReturnItem::QC_DAMAGED ? 'return_damaged' : 'return_missing',
-                            'quantity'       => 0,
-                            'stock_before'   => (int) $stockRow->on_hand_quantity,
-                            'stock_after'    => (int) $stockRow->on_hand_quantity,
+                            'product_id' => $product->id,
+                            'variant_id' => $variant?->id,
+                            'vendor_id' => $warehouse->vendor_id ?? $product->vendor_id,
+                            'warehouse_id' => $warehouse->id,
+                            'type' => $outcome === ReturnItem::QC_DAMAGED ? 'return_damaged' : 'return_missing',
+                            'quantity' => 0,
+                            'stock_before' => (int) $stockRow->on_hand_quantity,
+                            'stock_after' => (int) $stockRow->on_hand_quantity,
                             'reference_type' => 'return_request',
-                            'reference_id'   => $locked->id,
-                            'notes'          => "RMA #{$locked->rma_number} QC flagged {$outcome} ({$returnItem->quantity} unit(s)) - excluded from sellable stock",
-                            'created_by'     => $inspector->id,
+                            'reference_id' => $locked->id,
+                            'notes' => "RMA #{$locked->rma_number} QC flagged {$outcome} ({$returnItem->quantity} unit(s)) - excluded from sellable stock",
+                            'created_by' => $inspector->id,
                         ]);
                     }
                 }
 
                 $returnItem->update([
-                    'qc_outcome'         => $outcome,
+                    'qc_outcome' => $outcome,
                     'restocked_quantity' => $restockQty,
                 ]);
 
@@ -368,12 +368,12 @@ class ReturnService
                 : ($computedRefundTotal > 0 ? $computedRefundTotal : (float) $locked->refund_amount);
 
             $locked->update([
-                'warehouse_id'  => $warehouse?->id ?? $locked->warehouse_id,
-                'status'        => $passed ? ReturnRequest::STATUS_QC_PASSED : ReturnRequest::STATUS_QC_FAILED,
-                'qc_notes'      => $data['qc_notes'] ?? null,
-                'inspected_by'  => $inspector->id,
-                'received_at'   => $locked->received_at ?? now(),
-                'inspected_at'  => now(),
+                'warehouse_id' => $warehouse?->id ?? $locked->warehouse_id,
+                'status' => $passed ? ReturnRequest::STATUS_QC_PASSED : ReturnRequest::STATUS_QC_FAILED,
+                'qc_notes' => $data['qc_notes'] ?? null,
+                'inspected_by' => $inspector->id,
+                'received_at' => $locked->received_at ?? now(),
+                'inspected_at' => now(),
                 'refund_amount' => $this->capRefundAtRefundable($locked->order, round($resolvedRefund, 2)),
             ]);
 
@@ -446,7 +446,7 @@ class ReturnService
                         );
                     } catch (\Throwable $e) {
                         Log::channel('orders')->warning('Could not advance order status on RMA refund', [
-                            'rma'   => $locked->rma_number,
+                            'rma' => $locked->rma_number,
                             'error' => $e->getMessage(),
                         ]);
                     }
@@ -457,9 +457,9 @@ class ReturnService
             $this->releaseFlashSaleUnits($locked);
 
             $locked->update([
-                'status'          => ReturnRequest::STATUS_REFUNDED,
+                'status' => ReturnRequest::STATUS_REFUNDED,
                 'refunded_amount' => $refundAmount,
-                'refunded_at'     => now(),
+                'refunded_at' => now(),
             ]);
 
             return $locked->fresh(['order', 'vendor', 'warehouse', 'items.orderItem', 'user', 'returnShipment']);
@@ -480,7 +480,7 @@ class ReturnService
         return ReturnRequest::with(['order:id,uuid,order_number,total_amount,status,payment_method', 'user:id,uuid,name,email,phone', 'warehouse:id,uuid,name,code', 'items.orderItem', 'returnShipment'])
             ->where('vendor_id', $vendorId)
             ->when(! empty($filters['status']), fn ($q) => $q->where('status', $filters['status']))
-            ->when(! empty($filters['search']), fn ($q) => $q->where('rma_number', 'like', trim($filters['search']) . '%'))
+            ->when(! empty($filters['search']), fn ($q) => $q->where('rma_number', 'like', trim($filters['search']).'%'))
             ->latest('id')
             ->paginate(min(max((int) ($filters['per_page'] ?? 20), 1), 100));
     }
@@ -490,7 +490,7 @@ class ReturnService
         return ReturnRequest::with(['order:id,uuid,order_number,total_amount,status,payment_method', 'vendor:id,uuid,shop_name', 'user:id,uuid,name,email,phone', 'warehouse:id,uuid,name,code', 'items.orderItem', 'returnShipment'])
             ->when(! empty($filters['status']), fn ($q) => $q->where('status', $filters['status']))
             ->when(! empty($filters['vendor_id']), fn ($q) => $q->where('vendor_id', $filters['vendor_id']))
-            ->when(! empty($filters['search']), fn ($q) => $q->where('rma_number', 'like', trim($filters['search']) . '%'))
+            ->when(! empty($filters['search']), fn ($q) => $q->where('rma_number', 'like', trim($filters['search']).'%'))
             ->latest('id')
             ->paginate(min(max((int) ($filters['per_page'] ?? 20), 1), 100));
     }
@@ -558,7 +558,7 @@ class ReturnService
     }
 
     /**
-     * @param array<int,int> $returnedQtyByItem order_item_id => units returned
+     * @param  array<int,int>  $returnedQtyByItem  order_item_id => units returned
      */
     private function isFullOrderReturn(Order $order, array $returnedQtyByItem): bool
     {
@@ -659,25 +659,25 @@ class ReturnService
     {
         $order = $rma->order;
         $warehouse = $warehouseId ? Warehouse::find($warehouseId) : null;
-        $courier = \Modules\Shipping\Models\Courier::findByUuidOrFail($courierUuid);
+        $courier = Courier::findByUuidOrFail($courierUuid);
 
         $whAddress = $warehouse
             ? implode(', ', array_filter([$warehouse->address_line_1, $warehouse->city, $warehouse->country]))
             : ($order->vendor?->shop_name ?? 'Origin Warehouse');
 
         return app(ShippingService::class)->createShipmentFromOrder($order, [
-            'vendor_id'                => $rma->vendor_id,
-            'warehouse_id'             => $warehouse?->id,
-            'courier_id'               => $courier->id,
-            'tracking_number'          => $trackingNumber ?: ('RMA-' . strtoupper(substr(md5($rma->rma_number . microtime()), 0, 8))),
+            'vendor_id' => $rma->vendor_id,
+            'warehouse_id' => $warehouse?->id,
+            'courier_id' => $courier->id,
+            'tracking_number' => $trackingNumber ?: ('RMA-'.strtoupper(substr(md5($rma->rma_number.microtime()), 0, 8))),
             'skip_order_tracking_sync' => true,
-            'sender_name'       => $order->shipping_name,
-            'sender_phone'      => $order->shipping_phone,
-            'sender_address'    => implode(', ', array_filter([$order->shipping_address_line1, $order->shipping_city, $order->shipping_country])),
-            'recipient_name'    => $warehouse?->contact_name ?? $warehouse?->name ?? 'Warehouse Returns Desk',
-            'recipient_phone'   => $warehouse?->contact_phone ?? '',
+            'sender_name' => $order->shipping_name,
+            'sender_phone' => $order->shipping_phone,
+            'sender_address' => implode(', ', array_filter([$order->shipping_address_line1, $order->shipping_city, $order->shipping_country])),
+            'recipient_name' => $warehouse?->contact_name ?? $warehouse?->name ?? 'Warehouse Returns Desk',
+            'recipient_phone' => $warehouse?->contact_phone ?? '',
             'recipient_address' => $whAddress,
-            'notes'             => "Reverse pickup for RMA #{$rma->rma_number}",
+            'notes' => "Reverse pickup for RMA #{$rma->rma_number}",
         ]);
     }
 }

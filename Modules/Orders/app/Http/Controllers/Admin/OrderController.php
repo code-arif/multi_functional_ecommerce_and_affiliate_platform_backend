@@ -29,8 +29,7 @@ class OrderController
         private OrderService $orderService,
         private InvoiceService $invoiceService,
         private OrderStatsService $statsService,
-    ) {
-    }
+    ) {}
 
     /**
      * GET /api/v1/admin/orders — full order management list with filters.
@@ -162,7 +161,7 @@ class OrderController
 
         if ($request->query('format') === 'pdf') {
             return $this->invoiceService->renderPdf($invoice)
-                ->download($invoice->invoice_number . '.pdf');
+                ->download($invoice->invoice_number.'.pdf');
         }
 
         return $this->successResponse(new InvoiceResource($invoice->load('order')));
@@ -174,10 +173,10 @@ class OrderController
     public function bulkStatus(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'order_uuids'   => 'required|array|min:1|max:100',
+            'order_uuids' => 'required|array|min:1|max:100',
             'order_uuids.*' => 'required|string',
-            'status'        => ['required', 'string', Rule::in(OrderStatus::values())],
-            'note'          => 'nullable|string|max:500',
+            'status' => ['required', 'string', Rule::in(OrderStatus::values())],
+            'note' => 'nullable|string|max:500',
         ]);
 
         $result = $this->orderService->bulkUpdateStatus(
@@ -198,20 +197,20 @@ class OrderController
     public function dispatch(Request $request, Order $order): JsonResponse
     {
         $validated = $request->validate([
-            'courier_uuid'          => 'nullable|exists:couriers,uuid',
-            'warehouse_uuid'        => 'nullable|exists:warehouses,uuid',
-            'shipping_carrier'      => 'nullable|string|max:100',
-            'tracking_number'       => 'nullable|string|max:100',
+            'courier_uuid' => 'nullable|exists:couriers,uuid',
+            'warehouse_uuid' => 'nullable|exists:warehouses,uuid',
+            'shipping_carrier' => 'nullable|string|max:100',
+            'tracking_number' => 'nullable|string|max:100',
             'carrier_tracking_code' => 'nullable|string|max:100',
-            'method'                => 'nullable|string|max:50|in:standard,express,same_day,overnight,freight',
-            'weight'                => 'nullable|numeric|min:0',
-            'shipping_cost'         => 'nullable|numeric|min:0',
-            'notes'                 => 'nullable|string|max:1000',
-            'schedule_pickup'       => 'boolean',
-            'pickup_date'           => 'required_if:schedule_pickup,true|nullable|date|after_or_equal:today',
-            'pickup_time_from'      => 'nullable|date_format:H:i',
-            'pickup_time_to'        => 'nullable|date_format:H:i',
-            'pickup_notes'          => 'nullable|string|max:1000',
+            'method' => 'nullable|string|max:50|in:standard,express,same_day,overnight,freight',
+            'weight' => 'nullable|numeric|min:0',
+            'shipping_cost' => 'nullable|numeric|min:0',
+            'notes' => 'nullable|string|max:1000',
+            'schedule_pickup' => 'boolean',
+            'pickup_date' => 'required_if:schedule_pickup,true|nullable|date|after_or_equal:today',
+            'pickup_time_from' => 'nullable|date_format:H:i',
+            'pickup_time_to' => 'nullable|date_format:H:i',
+            'pickup_notes' => 'nullable|string|max:1000',
         ]);
 
         try {
@@ -223,9 +222,9 @@ class OrderController
             );
 
             return $this->successResponse([
-                'order'    => new OrderResource($result['order']),
+                'order' => new OrderResource($result['order']),
                 'shipment' => $result['shipment'] ? new ShipmentResource($result['shipment']) : null,
-                'pickup'   => $result['pickup'] ? new PickupResource($result['pickup']) : null,
+                'pickup' => $result['pickup'] ? new PickupResource($result['pickup']) : null,
             ], 'Order dispatched to courier and marked ready to ship.');
         } catch (InvalidOrderTransitionException $e) {
             return $this->errorResponse($e->getMessage(), null, 422);

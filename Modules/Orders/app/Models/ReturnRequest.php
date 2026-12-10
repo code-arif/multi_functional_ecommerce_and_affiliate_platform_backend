@@ -18,17 +18,27 @@ class ReturnRequest extends Model
     use HasUuid;
     use SoftDeletes;
 
-    public const STATUS_REQUESTED             = 'requested';
-    public const STATUS_VENDOR_APPROVED       = 'vendor_approved';
-    public const STATUS_REJECTED              = 'rejected';
-    public const STATUS_PICKUP_SCHEDULED      = 'pickup_scheduled';
-    public const STATUS_IN_TRANSIT            = 'in_transit';
+    public const STATUS_REQUESTED = 'requested';
+
+    public const STATUS_VENDOR_APPROVED = 'vendor_approved';
+
+    public const STATUS_REJECTED = 'rejected';
+
+    public const STATUS_PICKUP_SCHEDULED = 'pickup_scheduled';
+
+    public const STATUS_IN_TRANSIT = 'in_transit';
+
     public const STATUS_RECEIVED_AT_WAREHOUSE = 'received_at_warehouse';
-    public const STATUS_QC_PASSED             = 'qc_passed';
-    public const STATUS_QC_FAILED             = 'qc_failed';
-    public const STATUS_REFUNDED              = 'refunded';
-    public const STATUS_DISPUTED              = 'disputed';
-    public const STATUS_CANCELLED             = 'cancelled';
+
+    public const STATUS_QC_PASSED = 'qc_passed';
+
+    public const STATUS_QC_FAILED = 'qc_failed';
+
+    public const STATUS_REFUNDED = 'refunded';
+
+    public const STATUS_DISPUTED = 'disputed';
+
+    public const STATUS_CANCELLED = 'cancelled';
 
     public const STATUSES = [
         self::STATUS_REQUESTED,
@@ -72,13 +82,13 @@ class ReturnRequest extends Model
 
     protected $casts = [
         'evidence_images' => 'array',
-        'refund_amount'   => 'decimal:2',
+        'refund_amount' => 'decimal:2',
         'refunded_amount' => 'decimal:2',
-        'approved_at'     => 'datetime',
-        'received_at'     => 'datetime',
-        'inspected_at'    => 'datetime',
-        'refunded_at'     => 'datetime',
-        'disputed_at'     => 'datetime',
+        'approved_at' => 'datetime',
+        'received_at' => 'datetime',
+        'inspected_at' => 'datetime',
+        'refunded_at' => 'datetime',
+        'disputed_at' => 'datetime',
     ];
 
     public function order(): BelongsTo
@@ -119,12 +129,12 @@ class ReturnRequest extends Model
     public static function generateRmaNumber(): string
     {
         $year = now()->format('Y');
-        $prefix = 'RMA-' . $year . '-';
+        $prefix = 'RMA-'.$year.'-';
         $sequenceService = app(SequenceService::class);
 
         $sequence = $sequenceService->next("rma:{$year}", function () use ($prefix) {
             $last = static::withTrashed()
-                ->where('rma_number', 'like', $prefix . '%')
+                ->where('rma_number', 'like', $prefix.'%')
                 ->orderByDesc('id')
                 ->value('rma_number');
 

@@ -35,27 +35,27 @@ class OrdersDatabaseSeeder extends Seeder
             $status = $statuses[array_rand($statuses)];
 
             $order = Order::create([
-                'order_number'           => Order::generateOrderNumber(),
-                'group_id'               => Order::generateGroupId(),
-                'user_id'                => $user->id,
-                'vendor_id'              => $vendor?->id,
-                'status'                 => $status,
-                'subtotal'               => 0,
-                'shipping_charge'        => 60,
-                'discount_amount'        => 0,
-                'coupon_discount'        => 0,
-                'tax_amount'             => 0,
-                'total_amount'           => 0,
-                'payment_method'         => collect(['cod', 'bkash', 'nagad'])->random(),
-                'payment_status'         => $status === 'delivered' ? 'paid' : 'pending',
-                'shipping_method'        => 'standard',
-                'shipping_name'          => $user->name,
-                'shipping_phone'         => $user->phone ?? '01700000000',
-                'shipping_email'         => $user->email,
+                'order_number' => Order::generateOrderNumber(),
+                'group_id' => Order::generateGroupId(),
+                'user_id' => $user->id,
+                'vendor_id' => $vendor?->id,
+                'status' => $status,
+                'subtotal' => 0,
+                'shipping_charge' => 60,
+                'discount_amount' => 0,
+                'coupon_discount' => 0,
+                'tax_amount' => 0,
+                'total_amount' => 0,
+                'payment_method' => collect(['cod', 'bkash', 'nagad'])->random(),
+                'payment_status' => $status === 'delivered' ? 'paid' : 'pending',
+                'shipping_method' => 'standard',
+                'shipping_name' => $user->name,
+                'shipping_phone' => $user->phone ?? '01700000000',
+                'shipping_email' => $user->email,
                 'shipping_address_line1' => 'House 12, Road 5, Dhanmondi',
-                'shipping_city'          => 'Dhaka',
-                'shipping_country'       => 'Bangladesh',
-                'tracking_token'         => Str::random(32),
+                'shipping_city' => 'Dhaka',
+                'shipping_country' => 'Bangladesh',
+                'tracking_token' => Str::random(32),
             ]);
 
             $subtotal = 0;
@@ -67,42 +67,42 @@ class OrdersDatabaseSeeder extends Seeder
                 $subtotal += $unitPrice * $quantity;
 
                 OrderItem::create([
-                    'order_id'     => $order->id,
-                    'product_id'   => $product->id,
-                    'vendor_id'    => $vendor?->id,
+                    'order_id' => $order->id,
+                    'product_id' => $product->id,
+                    'vendor_id' => $vendor?->id,
                     'product_name' => $product->name,
-                    'product_sku'  => $product->sku,
-                    'product_image'=> $product->thumbnail,
-                    'unit_price'   => $unitPrice,
-                    'quantity'     => $quantity,
-                    'subtotal'     => round($unitPrice * $quantity, 2),
+                    'product_sku' => $product->sku,
+                    'product_image' => $product->thumbnail,
+                    'unit_price' => $unitPrice,
+                    'quantity' => $quantity,
+                    'subtotal' => round($unitPrice * $quantity, 2),
                 ]);
             }
 
             $tax = round($subtotal * 0.05, 2);
 
             $order->update([
-                'subtotal'    => round($subtotal, 2),
-                'tax_amount'  => $tax,
-                'total_amount'=> round($subtotal + 60 + $tax, 2),
+                'subtotal' => round($subtotal, 2),
+                'tax_amount' => $tax,
+                'total_amount' => round($subtotal + 60 + $tax, 2),
             ]);
 
             if ($status === 'delivered') {
                 $order->update([
-                    'delivered_at'   => now(),
-                    'shipped_at'     => now()->subDays(2),
-                    'confirmed_at'   => now()->subDays(4),
-                    'paid_at'        => now(),
+                    'delivered_at' => now(),
+                    'shipped_at' => now()->subDays(2),
+                    'confirmed_at' => now()->subDays(4),
+                    'paid_at' => now(),
                 ]);
             } elseif ($status === 'shipped') {
                 $order->update([
-                    'shipped_at'   => now(),
+                    'shipped_at' => now(),
                     'confirmed_at' => now()->subDays(2),
                 ]);
             } elseif ($status === 'cancelled') {
                 $order->update([
                     'cancelled_at' => now()->subDay(),
-                    'cancel_reason'=> 'Customer cancelled the order.',
+                    'cancel_reason' => 'Customer cancelled the order.',
                 ]);
             }
         }

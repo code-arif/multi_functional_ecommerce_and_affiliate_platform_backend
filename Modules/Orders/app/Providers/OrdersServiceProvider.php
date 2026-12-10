@@ -9,6 +9,7 @@ use Nwidart\Modules\Support\ModuleServiceProvider;
 class OrdersServiceProvider extends ModuleServiceProvider
 {
     protected string $name = 'Orders';
+
     protected string $nameLower = 'orders';
 
     protected array $commands = [

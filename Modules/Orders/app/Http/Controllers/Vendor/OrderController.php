@@ -20,6 +20,7 @@ use Modules\Shipping\Services\ShippingService;
 use Modules\Shipping\Transformers\PickupResource;
 use Modules\Shipping\Transformers\ShipmentResource;
 use Modules\Vendor\Models\Vendor;
+use Modules\Vendor\Services\VendorContextService;
 
 class OrderController
 {
@@ -29,8 +30,7 @@ class OrderController
         private OrderService $orderService,
         private InvoiceService $invoiceService,
         private OrderStatsService $statsService,
-    ) {
-    }
+    ) {}
 
     /**
      * The shop this request acts for: the owner's shop, or the shop a staff
@@ -38,7 +38,7 @@ class OrderController
      */
     private function vendor(Request $request): Vendor
     {
-        return app(\Modules\Vendor\Services\VendorContextService::class)
+        return app(VendorContextService::class)
             ->fromRequest($request)?->vendor
             ?? $request->user()->vendor;
     }
@@ -77,7 +77,7 @@ class OrderController
      */
     public function show(Request $request, Order $order): JsonResponse
     {
-        if (!$this->assertOwns($request, $order)) {
+        if (! $this->assertOwns($request, $order)) {
             return $this->errorResponse('Order not found for your shop.', null, 404);
         }
 
@@ -105,7 +105,7 @@ class OrderController
      */
     public function updateStatus(VendorUpdateOrderStatusRequest $request, Order $order): JsonResponse
     {
-        if (!$this->assertOwns($request, $order)) {
+        if (! $this->assertOwns($request, $order)) {
             return $this->errorResponse('Order not found for your shop.', null, 404);
         }
 
@@ -129,7 +129,7 @@ class OrderController
      */
     public function updateTracking(VendorTrackingRequest $request, Order $order): JsonResponse
     {
-        if (!$this->assertOwns($request, $order)) {
+        if (! $this->assertOwns($request, $order)) {
             return $this->errorResponse('Order not found for your shop.', null, 404);
         }
 
@@ -147,7 +147,7 @@ class OrderController
      */
     public function invoice(Request $request, Order $order)
     {
-        if (!$this->assertOwns($request, $order)) {
+        if (! $this->assertOwns($request, $order)) {
             return $this->errorResponse('Order not found for your shop.', null, 404);
         }
 
@@ -155,7 +155,7 @@ class OrderController
 
         if ($request->query('format') === 'pdf') {
             return $this->invoiceService->renderPdf($invoice)
-                ->download($invoice->invoice_number . '.pdf');
+                ->download($invoice->invoice_number.'.pdf');
         }
 
         return $this->successResponse(new InvoiceResource($invoice));
@@ -167,10 +167,10 @@ class OrderController
     public function bulkStatus(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'order_uuids'   => 'required|array|min:1|max:100',
+            'order_uuids' => 'required|array|min:1|max:100',
             'order_uuids.*' => 'required|string',
-            'status'        => ['required', 'string', Rule::in(OrderStatus::values())],
-            'note'          => 'nullable|string|max:500',
+            'status' => ['required', 'string', Rule::in(OrderStatus::values())],
+            'note' => 'nullable|string|max:500',
         ]);
 
         $result = $this->orderService->bulkUpdateStatus(
@@ -195,18 +195,18 @@ class OrderController
         }
 
         $validated = $request->validate([
-            'mark_ready_to_ship'             => 'boolean',
-            'shipping_carrier'               => 'nullable|string|max:100',
-            'tracking_number'                => 'nullable|string|max:100',
-            'weight'                         => 'nullable|numeric|min:0',
-            'note'                           => 'nullable|string|max:500',
-            'packages'                       => 'nullable|array|min:1',
-            'packages.*.warehouse_uuid'      => 'nullable|exists:warehouses,uuid',
-            'packages.*.item_uuids'          => 'nullable|array',
-            'packages.*.courier_name'        => 'nullable|string|max:100',
-            'packages.*.tracking_number'     => 'nullable|string|max:100',
-            'packages.*.weight'              => 'nullable|numeric|min:0',
-            'packages.*.notes'               => 'nullable|string|max:500',
+            'mark_ready_to_ship' => 'boolean',
+            'shipping_carrier' => 'nullable|string|max:100',
+            'tracking_number' => 'nullable|string|max:100',
+            'weight' => 'nullable|numeric|min:0',
+            'note' => 'nullable|string|max:500',
+            'packages' => 'nullable|array|min:1',
+            'packages.*.warehouse_uuid' => 'nullable|exists:warehouses,uuid',
+            'packages.*.item_uuids' => 'nullable|array',
+            'packages.*.courier_name' => 'nullable|string|max:100',
+            'packages.*.tracking_number' => 'nullable|string|max:100',
+            'packages.*.weight' => 'nullable|numeric|min:0',
+            'packages.*.notes' => 'nullable|string|max:500',
         ]);
 
         try {
@@ -234,20 +234,20 @@ class OrderController
         }
 
         $validated = $request->validate([
-            'courier_uuid'          => 'nullable|exists:couriers,uuid',
-            'warehouse_uuid'        => 'nullable|exists:warehouses,uuid',
-            'shipping_carrier'      => 'nullable|string|max:100',
-            'tracking_number'       => 'nullable|string|max:100',
+            'courier_uuid' => 'nullable|exists:couriers,uuid',
+            'warehouse_uuid' => 'nullable|exists:warehouses,uuid',
+            'shipping_carrier' => 'nullable|string|max:100',
+            'tracking_number' => 'nullable|string|max:100',
             'carrier_tracking_code' => 'nullable|string|max:100',
-            'method'                => 'nullable|string|max:50|in:standard,express,same_day,overnight,freight',
-            'weight'                => 'nullable|numeric|min:0',
-            'shipping_cost'         => 'nullable|numeric|min:0',
-            'notes'                 => 'nullable|string|max:1000',
-            'schedule_pickup'       => 'boolean',
-            'pickup_date'           => 'required_if:schedule_pickup,true|nullable|date|after_or_equal:today',
-            'pickup_time_from'      => 'nullable|date_format:H:i',
-            'pickup_time_to'        => 'nullable|date_format:H:i',
-            'pickup_notes'          => 'nullable|string|max:1000',
+            'method' => 'nullable|string|max:50|in:standard,express,same_day,overnight,freight',
+            'weight' => 'nullable|numeric|min:0',
+            'shipping_cost' => 'nullable|numeric|min:0',
+            'notes' => 'nullable|string|max:1000',
+            'schedule_pickup' => 'boolean',
+            'pickup_date' => 'required_if:schedule_pickup,true|nullable|date|after_or_equal:today',
+            'pickup_time_from' => 'nullable|date_format:H:i',
+            'pickup_time_to' => 'nullable|date_format:H:i',
+            'pickup_notes' => 'nullable|string|max:1000',
         ]);
 
         try {
@@ -259,9 +259,9 @@ class OrderController
             );
 
             return $this->successResponse([
-                'order'    => new OrderResource($result['order']),
+                'order' => new OrderResource($result['order']),
                 'shipment' => $result['shipment'] ? new ShipmentResource($result['shipment']) : null,
-                'pickup'   => $result['pickup'] ? new PickupResource($result['pickup']) : null,
+                'pickup' => $result['pickup'] ? new PickupResource($result['pickup']) : null,
             ], 'Order dispatched to courier and marked ready to ship.');
         } catch (InvalidOrderTransitionException $e) {
             return $this->errorResponse($e->getMessage(), null, 422);

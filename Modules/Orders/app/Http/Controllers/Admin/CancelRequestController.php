@@ -14,9 +14,7 @@ class CancelRequestController
 {
     use ApiResponse;
 
-    public function __construct(private CancelRequestService $cancelRequestService)
-    {
-    }
+    public function __construct(private CancelRequestService $cancelRequestService) {}
 
     /**
      * GET /api/v1/admin/cancel-requests

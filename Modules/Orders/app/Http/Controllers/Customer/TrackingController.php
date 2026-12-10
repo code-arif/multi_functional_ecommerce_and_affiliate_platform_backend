@@ -17,18 +17,18 @@ class TrackingController
     public function trackGuest(string $token): JsonResponse
     {
         $order = Order::with([
-                'items',
-                'packages.warehouse',
-                'shipments.courier',
-                'shipments.warehouse',
-                'shipments.trackingHistories',
-                'statusHistories',
-                'vendor',
-            ])
+            'items',
+            'packages.warehouse',
+            'shipments.courier',
+            'shipments.warehouse',
+            'shipments.trackingHistories',
+            'statusHistories',
+            'vendor',
+        ])
             ->where('tracking_token', $token)
             ->first();
 
-        if (!$order) {
+        if (! $order) {
             return $this->errorResponse('Invalid tracking token.', null, 404);
         }
 

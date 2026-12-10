@@ -1,12 +1,12 @@
 <?php
 
-use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Modules\Orders\Models\Order;
 use Modules\RBAC\Database\Seeders\RBACSeeder;
 use Modules\Vendor\Models\Vendor;
+use Tests\TestCase;
 
-uses(Tests\TestCase::class)->use(RefreshDatabase::class);
+uses(TestCase::class)->use(RefreshDatabase::class);
 
 beforeEach(function () {
     $this->seed(RBACSeeder::class);
@@ -14,16 +14,16 @@ beforeEach(function () {
 
 // ─── Helpers ─────────────────────────────────────────────────────
 
-if (!function_exists('makeVendorUserForTest')) {
+if (! function_exists('makeVendorUserForTest')) {
     function makeVendorUserForTest(): array
     {
         $user = makeCustomerUser();
 
         $vendor = Vendor::create([
-            'user_id'         => $user->id,
-            'shop_name'       => 'Test Shop ' . uniqid(),
-            'slug'            => 'test-shop-' . uniqid(),
-            'status'          => 'active',
+            'user_id' => $user->id,
+            'shop_name' => 'Test Shop '.uniqid(),
+            'slug' => 'test-shop-'.uniqid(),
+            'status' => 'active',
             'commission_rate' => 10,
         ]);
 
@@ -52,7 +52,7 @@ it('vendor cannot view another shops order', function () {
     $otherOrder = Order::factory()->create(['vendor_id' => 99999]);
 
     $this->actingAs($user, 'sanctum')
-        ->getJson('/api/v1/vendor/orders/' . $otherOrder->uuid)
+        ->getJson('/api/v1/vendor/orders/'.$otherOrder->uuid)
         ->assertStatus(404);
 });
 
@@ -62,7 +62,7 @@ it('vendor can view their order detail with customer info', function () {
     $order = Order::factory()->create(['vendor_id' => $vendor->id, 'status' => 'confirmed']);
 
     $this->actingAs($user, 'sanctum')
-        ->getJson('/api/v1/vendor/orders/' . $order->uuid)
+        ->getJson('/api/v1/vendor/orders/'.$order->uuid)
         ->assertOk()
         ->assertJsonPath('data.vendor.id', $vendor->id);
 });
@@ -74,13 +74,13 @@ it('vendor can move order through allowed transitions', function () {
 
     $order = Order::factory()->create([
         'vendor_id' => $vendor->id,
-        'status'    => 'confirmed',
+        'status' => 'confirmed',
     ]);
 
     $this->actingAs($user, 'sanctum')
-        ->patchJson('/api/v1/vendor/orders/' . $order->uuid . '/status', [
+        ->patchJson('/api/v1/vendor/orders/'.$order->uuid.'/status', [
             'status' => 'processing',
-            'note'   => 'Preparing shipment',
+            'note' => 'Preparing shipment',
         ])
         ->assertOk()
         ->assertJsonPath('data.status', 'processing');
@@ -93,11 +93,11 @@ it('vendor cannot skip transitions', function () {
 
     $order = Order::factory()->create([
         'vendor_id' => $vendor->id,
-        'status'    => 'processing',
+        'status' => 'processing',
     ]);
 
     $this->actingAs($user, 'sanctum')
-        ->patchJson('/api/v1/vendor/orders/' . $order->uuid . '/status', [
+        ->patchJson('/api/v1/vendor/orders/'.$order->uuid.'/status', [
             'status' => 'delivered',
         ])
         ->assertStatus(422);
@@ -109,7 +109,7 @@ it('vendor cannot update another shops order status', function () {
     $otherOrder = Order::factory()->create(['vendor_id' => 99999, 'status' => 'confirmed']);
 
     $this->actingAs($user, 'sanctum')
-        ->patchJson('/api/v1/vendor/orders/' . $otherOrder->uuid . '/status', [
+        ->patchJson('/api/v1/vendor/orders/'.$otherOrder->uuid.'/status', [
             'status' => 'processing',
         ])
         ->assertStatus(404);
@@ -122,12 +122,12 @@ it('vendor can update tracking information', function () {
 
     $order = Order::factory()->create([
         'vendor_id' => $vendor->id,
-        'status'    => 'shipped',
+        'status' => 'shipped',
     ]);
 
     $this->actingAs($user, 'sanctum')
-        ->patchJson('/api/v1/vendor/orders/' . $order->uuid . '/tracking', [
-            'tracking_number'  => 'BD123456789',
+        ->patchJson('/api/v1/vendor/orders/'.$order->uuid.'/tracking', [
+            'tracking_number' => 'BD123456789',
             'shipping_carrier' => 'Pathao',
         ])
         ->assertOk()
@@ -140,7 +140,7 @@ it('vendor can view their shop invoice', function () {
     $order = Order::factory()->create(['vendor_id' => $vendor->id]);
 
     $this->actingAs($user, 'sanctum')
-        ->getJson('/api/v1/vendor/orders/' . $order->uuid . '/invoice')
+        ->getJson('/api/v1/vendor/orders/'.$order->uuid.'/invoice')
         ->assertOk()
         ->assertJsonPath('data.order_number', $order->order_number);
 });
@@ -152,7 +152,7 @@ it('vendor can view their shop stats', function () {
 
     Order::factory()->count(3)->create([
         'vendor_id' => $vendor->id,
-        'status'    => 'delivered',
+        'status' => 'delivered',
     ]);
 
     $this->actingAs($user, 'sanctum')

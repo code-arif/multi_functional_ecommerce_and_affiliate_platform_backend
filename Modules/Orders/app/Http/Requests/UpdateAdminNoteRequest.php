@@ -14,7 +14,7 @@ class UpdateAdminNoteRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'note'       => 'nullable|string|max:1000',
+            'note' => 'nullable|string|max:1000',
             'admin_note' => 'nullable|string|max:1000',
         ];
     }

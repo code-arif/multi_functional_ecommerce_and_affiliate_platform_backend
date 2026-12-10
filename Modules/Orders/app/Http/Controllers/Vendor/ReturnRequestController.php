@@ -50,10 +50,10 @@ class ReturnRequestController
         }
 
         $validated = $request->validate([
-            'action'          => 'required|string|in:approve,reject',
-            'note'            => 'nullable|string|max:1000',
-            'warehouse_uuid'  => 'nullable|exists:warehouses,uuid',
-            'courier_uuid'    => 'nullable|exists:couriers,uuid',
+            'action' => 'required|string|in:approve,reject',
+            'note' => 'nullable|string|max:1000',
+            'warehouse_uuid' => 'nullable|exists:warehouses,uuid',
+            'courier_uuid' => 'nullable|exists:couriers,uuid',
             'tracking_number' => 'nullable|string|max:100',
         ]);
 
@@ -70,14 +70,14 @@ class ReturnRequestController
         }
 
         $validated = $request->validate([
-            'warehouse_uuid'             => 'nullable|exists:warehouses,uuid',
-            'qc_result'                  => 'nullable|string|in:passed,failed',
-            'qc_notes'                   => 'nullable|string|max:1000',
-            'refund_amount'              => 'nullable|numeric|min:0',
-            'auto_refund'                => 'boolean',
-            'items'                      => 'nullable|array',
-            'items.*.return_item_uuid'   => 'required|uuid|exists:return_items,uuid',
-            'items.*.qc_outcome'         => 'required|string|in:restockable,damaged,missing',
+            'warehouse_uuid' => 'nullable|exists:warehouses,uuid',
+            'qc_result' => 'nullable|string|in:passed,failed',
+            'qc_notes' => 'nullable|string|max:1000',
+            'refund_amount' => 'nullable|numeric|min:0',
+            'auto_refund' => 'boolean',
+            'items' => 'nullable|array',
+            'items.*.return_item_uuid' => 'required|uuid|exists:return_items,uuid',
+            'items.*.qc_outcome' => 'required|string|in:restockable,damaged,missing',
             'items.*.restocked_quantity' => 'nullable|integer|min:0',
         ]);
 

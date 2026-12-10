@@ -46,8 +46,8 @@ class CancelRequestController
         }
 
         $validated = $request->validate([
-            'status'         => 'required|string|in:approved,rejected',
-            'response'       => 'nullable|string|max:500',
+            'status' => 'required|string|in:approved,rejected',
+            'response' => 'nullable|string|max:500',
             'admin_response' => 'nullable|string|max:500',
         ]);
 

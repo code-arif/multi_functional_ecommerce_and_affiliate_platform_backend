@@ -2,6 +2,7 @@
 
 namespace Modules\Orders\Services;
 
+use Barryvdh\DomPDF\PDF;
 use Modules\Orders\Models\Invoice;
 use Modules\Orders\Models\Order;
 
@@ -23,14 +24,14 @@ class InvoiceService
         }
 
         $invoice = $order->invoice()->create([
-            'invoice_number'   => Invoice::generateInvoiceNumber(),
-            'subtotal'         => $order->subtotal,
-            'shipping_charge'  => $order->shipping_charge,
-            'discount_amount'  => $order->discount_amount,
-            'tax_amount'       => $order->tax_amount,
-            'total_amount'     => $order->total_amount,
-            'status'           => 'issued',
-            'issued_at'        => now(),
+            'invoice_number' => Invoice::generateInvoiceNumber(),
+            'subtotal' => $order->subtotal,
+            'shipping_charge' => $order->shipping_charge,
+            'discount_amount' => $order->discount_amount,
+            'tax_amount' => $order->tax_amount,
+            'total_amount' => $order->total_amount,
+            'status' => 'issued',
+            'issued_at' => now(),
         ]);
 
         return $invoice->fresh();
@@ -49,7 +50,7 @@ class InvoiceService
         $data = [];
 
         if ($order->payment_status === 'paid' && $invoice->status !== 'paid') {
-            $data['status']  = 'paid';
+            $data['status'] = 'paid';
             $data['paid_at'] = $order->paid_at ?? now();
         }
 
@@ -65,13 +66,13 @@ class InvoiceService
     /**
      * Render the invoice as a PDF document (DomPDF).
      */
-    public function renderPdf(Invoice $invoice): \Barryvdh\DomPDF\PDF
+    public function renderPdf(Invoice $invoice): PDF
     {
         $invoice->loadMissing('order');
 
         return \Barryvdh\DomPDF\Facade\Pdf::loadView('orders::invoice', [
             'invoice' => $invoice,
-            'order'   => $invoice->order,
+            'order' => $invoice->order,
         ])->setPaper('a4');
     }
 }

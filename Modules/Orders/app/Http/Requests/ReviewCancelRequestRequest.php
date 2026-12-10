@@ -15,7 +15,7 @@ class ReviewCancelRequestRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'status'         => ['required', 'string', Rule::in(['approved', 'rejected'])],
+            'status' => ['required', 'string', Rule::in(['approved', 'rejected'])],
             'admin_response' => 'nullable|string|max:1000',
         ];
     }

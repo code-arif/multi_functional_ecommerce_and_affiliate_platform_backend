@@ -8,20 +8,18 @@ use Modules\Orders\Models\Order;
 
 class CancelRequestService
 {
-    public function __construct(private OrderService $orderService)
-    {
-    }
+    public function __construct(private OrderService $orderService) {}
 
     /**
      * Customer submits a cancellation request for their order.
      */
     public function request(Order $order, User $user, string $reason): CancelRequest
     {
-        if (!$order->is_guest_order && $order->user_id !== $user->id) {
+        if (! $order->is_guest_order && $order->user_id !== $user->id) {
             throw new \DomainException('This order does not belong to you.');
         }
 
-        if (!$order->can_be_cancelled) {
+        if (! $order->can_be_cancelled) {
             throw new \DomainException('This order can no longer be cancelled.');
         }
 
@@ -31,8 +29,8 @@ class CancelRequestService
 
         return $order->cancelRequests()->create([
             'user_id' => $user->id,
-            'reason'  => $reason,
-            'status'  => 'pending',
+            'reason' => $reason,
+            'status' => 'pending',
         ]);
     }
 
@@ -50,21 +48,21 @@ class CancelRequestService
             throw new \DomainException('This cancellation request has already been reviewed.');
         }
 
-        if (!in_array($status, ['approved', 'rejected'], true)) {
+        if (! in_array($status, ['approved', 'rejected'], true)) {
             throw new \InvalidArgumentException('Invalid review status.');
         }
 
         $cancelRequest->update([
-            'status'         => $status,
+            'status' => $status,
             'admin_response' => $response,
-            'reviewed_by'    => $actor?->id,
-            'reviewed_at'    => now(),
+            'reviewed_by' => $actor?->id,
+            'reviewed_at' => now(),
         ]);
 
         if ($status === 'approved') {
             $this->orderService->cancelOrder(
                 $cancelRequest->order,
-                'Cancellation approved: ' . ($response ?: $cancelRequest->reason),
+                'Cancellation approved: '.($response ?: $cancelRequest->reason),
                 $actor,
                 $actorType
             );

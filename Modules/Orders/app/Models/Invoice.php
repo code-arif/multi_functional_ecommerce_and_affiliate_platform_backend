@@ -26,13 +26,13 @@ class Invoice extends Model
     ];
 
     protected $casts = [
-        'subtotal'        => 'decimal:2',
+        'subtotal' => 'decimal:2',
         'shipping_charge' => 'decimal:2',
         'discount_amount' => 'decimal:2',
-        'tax_amount'      => 'decimal:2',
-        'total_amount'    => 'decimal:2',
-        'issued_at'       => 'datetime',
-        'paid_at'         => 'datetime',
+        'tax_amount' => 'decimal:2',
+        'total_amount' => 'decimal:2',
+        'issued_at' => 'datetime',
+        'paid_at' => 'datetime',
     ];
 
     protected static function booted(): void
@@ -62,11 +62,11 @@ class Invoice extends Model
     public static function generateInvoiceNumber(): string
     {
         $year = now()->format('Y');
-        $prefix = config('orders.invoice_number_prefix', 'INV') . '-' . $year . '-';
+        $prefix = config('orders.invoice_number_prefix', 'INV').'-'.$year.'-';
         $sequenceService = app(SequenceService::class);
 
         $sequence = $sequenceService->next("invoices:{$year}", function () use ($prefix) {
-            $last = static::where('invoice_number', 'like', $prefix . '%')
+            $last = static::where('invoice_number', 'like', $prefix.'%')
                 ->orderByDesc('id')
                 ->value('invoice_number');
 

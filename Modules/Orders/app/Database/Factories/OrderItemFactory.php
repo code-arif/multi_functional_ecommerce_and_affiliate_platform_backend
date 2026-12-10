@@ -16,17 +16,17 @@ class OrderItemFactory extends Factory
         $quantity = $this->faker->numberBetween(1, 5);
 
         return [
-            'order_id'         => Order::factory(),
-            'product_id'       => null,
+            'order_id' => Order::factory(),
+            'product_id' => null,
             'product_variant_id' => null,
-            'vendor_id'        => null,
-            'product_name'     => $this->faker->words(3, true),
-            'product_sku'      => 'SKU-' . strtoupper($this->faker->lexify('????')),
+            'vendor_id' => null,
+            'product_name' => $this->faker->words(3, true),
+            'product_sku' => 'SKU-'.strtoupper($this->faker->lexify('????')),
             'variant_attributes' => null,
-            'product_image'    => null,
-            'unit_price'       => $unitPrice,
-            'quantity'         => $quantity,
-            'subtotal'         => round($unitPrice * $quantity, 2),
+            'product_image' => null,
+            'unit_price' => $unitPrice,
+            'quantity' => $quantity,
+            'subtotal' => round($unitPrice * $quantity, 2),
         ];
     }
 }

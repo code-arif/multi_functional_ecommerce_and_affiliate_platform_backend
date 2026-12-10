@@ -10,10 +10,13 @@ class ReturnItem extends Model
 {
     use HasUuid;
 
-    public const QC_PENDING     = 'pending';
+    public const QC_PENDING = 'pending';
+
     public const QC_RESTOCKABLE = 'restockable';
-    public const QC_DAMAGED     = 'damaged';
-    public const QC_MISSING     = 'missing';
+
+    public const QC_DAMAGED = 'damaged';
+
+    public const QC_MISSING = 'missing';
 
     protected $fillable = [
         'return_request_id',
@@ -26,7 +29,7 @@ class ReturnItem extends Model
     ];
 
     protected $casts = [
-        'quantity'           => 'integer',
+        'quantity' => 'integer',
         'restocked_quantity' => 'integer',
         'unit_refund_amount' => 'decimal:2',
     ];
