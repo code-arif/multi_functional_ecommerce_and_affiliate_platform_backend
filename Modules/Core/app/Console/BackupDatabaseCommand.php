@@ -26,7 +26,7 @@ class BackupDatabaseCommand extends Command
         try {
             $manifest = $backups->create(! $this->option('no-offsite'));
         } catch (Throwable $e) {
-            $this->error('Backup failed: ' . $e->getMessage());
+            $this->error('Backup failed: '.$e->getMessage());
 
             return self::FAILURE;
         }
@@ -72,13 +72,13 @@ class BackupDatabaseCommand extends Command
     private function humanBytes(int $bytes): string
     {
         if ($bytes < 1024) {
-            return $bytes . ' B';
+            return $bytes.' B';
         }
 
         if ($bytes < 1024 * 1024) {
-            return round($bytes / 1024, 1) . ' KB';
+            return round($bytes / 1024, 1).' KB';
         }
 
-        return round($bytes / 1048576, 1) . ' MB';
+        return round($bytes / 1048576, 1).' MB';
     }
 }

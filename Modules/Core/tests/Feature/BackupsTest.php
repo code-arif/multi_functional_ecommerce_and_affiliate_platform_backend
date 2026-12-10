@@ -2,6 +2,7 @@
 
 namespace Modules\Core\Tests\Feature;
 
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
@@ -45,7 +46,7 @@ function backupsKey(string $byte = 'k'): string
 beforeEach(function () {
     config([
         'ecommerce.backups.enabled' => true,
-        'ecommerce.backups.path' => storage_path('framework/testing/backups-' . uniqid()),
+        'ecommerce.backups.path' => storage_path('framework/testing/backups-'.uniqid()),
         'ecommerce.backups.keep' => 3,
         'ecommerce.backups.offsite.disk' => null,
         'ecommerce.backups.offsite.prefix' => 'backups',
@@ -60,7 +61,7 @@ afterEach(function () {
 it('writes a backup and a manifest that describes what it holds', function () {
     $manifest = app(BackupService::class)->create();
 
-    $file = dirname($manifest['manifest']) . '/' . $manifest['file'];
+    $file = dirname($manifest['manifest']).'/'.$manifest['file'];
 
     expect(is_file($manifest['manifest']))->toBeTrue()
         ->and(is_file($file))->toBeTrue()
@@ -87,7 +88,7 @@ it('verifies a fresh backup with a real restore drill', function () {
 
 it('rejects a backup whose bytes changed after it was written', function () {
     $manifest = app(BackupService::class)->create();
-    $file = dirname($manifest['manifest']) . '/' . $manifest['file'];
+    $file = dirname($manifest['manifest']).'/'.$manifest['file'];
 
     $bytes = (string) file_get_contents($file);
     $bytes[strlen($bytes) - 6] = chr(ord($bytes[strlen($bytes) - 6]) ^ 0xFF);
@@ -102,7 +103,7 @@ it('rejects a backup whose bytes changed after it was written', function () {
 
 it('catches corruption that a matching checksum cannot hide', function () {
     $manifest = app(BackupService::class)->create();
-    $file = dirname($manifest['manifest']) . '/' . $manifest['file'];
+    $file = dirname($manifest['manifest']).'/'.$manifest['file'];
 
     // Truncate the dump and update the manifest, so the checksum is honest and
     // only the drill itself can notice that the backup is useless.
@@ -112,9 +113,9 @@ it('catches corruption that a matching checksum cannot hide', function () {
     $manifest['bytes'] = filesize($file);
     $manifest['sha256'] = hash_file('sha256', $file);
     unset($manifest['manifest']);
-    file_put_contents(dirname($file) . '/' . basename($file, '.sql.gz') . '.json', json_encode($manifest));
+    file_put_contents(dirname($file).'/'.basename($file, '.sql.gz').'.json', json_encode($manifest));
 
-    $result = app(BackupService::class)->verify(dirname($file) . '/' . basename($file, '.sql.gz') . '.json');
+    $result = app(BackupService::class)->verify(dirname($file).'/'.basename($file, '.sql.gz').'.json');
     $checks = array_column($result['checks'], 'ok', 'check');
 
     expect($result['ok'])->toBeFalse()
@@ -147,8 +148,8 @@ it('keeps only the configured number of backups', function () {
 
     expect($pruned['kept'])->toBe(2)
         ->and(count($pruned['deleted']))->toBe(1)
-        ->and(count(glob(backupsDir() . '/backup-*.json') ?: []))->toBe(2)
-        ->and(count(glob(backupsDir() . '/backup-*.sql.gz') ?: []))->toBe(2);
+        ->and(count(glob(backupsDir().'/backup-*.json') ?: []))->toBe(2)
+        ->and(count(glob(backupsDir().'/backup-*.sql.gz') ?: []))->toBe(2);
 });
 
 it('creates and prunes backups from the command', function () {
@@ -160,7 +161,7 @@ it('creates and prunes backups from the command', function () {
         ->expectsOutputToContain('Retention: 1 backup(s) kept, 2 removed.')
         ->assertExitCode(0);
 
-    expect(count(glob(backupsDir() . '/backup-*.json') ?: []))->toBe(1);
+    expect(count(glob(backupsDir().'/backup-*.json') ?: []))->toBe(1);
 });
 
 it('verifies the newest backup from the command', function () {
@@ -187,7 +188,7 @@ it('does nothing when backups are switched off', function () {
         ->expectsOutputToContain('Backups are disabled')
         ->assertExitCode(0);
 
-    expect(glob(backupsDir() . '/backup-*.json') ?: [])->toBe([]);
+    expect(glob(backupsDir().'/backup-*.json') ?: [])->toBe([]);
 });
 
 /*
@@ -274,7 +275,7 @@ it('fails the off-site drill when the stored object was replaced', function () {
     backupsOffsite();
 
     $manifest = app(BackupService::class)->create();
-    Storage::disk('offsite')->put($manifest['offsite']['object'], BackupCipher::MAGIC . str_repeat('x', 64));
+    Storage::disk('offsite')->put($manifest['offsite']['object'], BackupCipher::MAGIC.str_repeat('x', 64));
 
     $result = app(BackupService::class)->verifyOffsite();
     $checks = array_column($result['checks'], 'ok', 'check');
@@ -303,7 +304,7 @@ it('fails loudly when the upload itself fails', function () {
 
     // A disk with throw=false reports a failed upload by returning false. That
     // must fail the backup instead of logging it as shipped.
-    $disk = \Mockery::mock(\Illuminate\Filesystem\FilesystemAdapter::class);
+    $disk = \Mockery::mock(FilesystemAdapter::class);
     $disk->shouldReceive('put')->once()->andReturn(false);
 
     app('filesystem')->set('offsite', $disk);
@@ -342,7 +343,7 @@ it('fetches and decrypts the off-site backup for a restore', function () {
     backupsOffsite();
 
     $manifest = app(BackupService::class)->create();
-    $to = storage_path('framework/testing/restore-' . uniqid() . '.sql.gz');
+    $to = storage_path('framework/testing/restore-'.uniqid().'.sql.gz');
 
     $this->artisan('backups:fetch', ['--to' => $to])
         ->expectsOutputToContain('Fetched')

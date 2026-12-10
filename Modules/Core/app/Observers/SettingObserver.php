@@ -2,17 +2,18 @@
 
 namespace Modules\Core\Observers;
 
+use Illuminate\Support\Facades\Cache;
 use Modules\Core\Models\Setting;
 
 class SettingObserver
 {
     public function saved(Setting $setting): void
     {
-        \Illuminate\Support\Facades\Cache::tags(['settings'])->flush();
+        Cache::tags(['settings'])->flush();
     }
 
     public function deleted(Setting $setting): void
     {
-        \Illuminate\Support\Facades\Cache::tags(['settings'])->flush();
+        Cache::tags(['settings'])->flush();
     }
 }

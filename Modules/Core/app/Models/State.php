@@ -10,6 +10,7 @@ use Modules\Core\Traits\HasUuid;
 class State extends Model
 {
     use HasUuid;
+
     protected $fillable = [
         'country_id',
         'name',

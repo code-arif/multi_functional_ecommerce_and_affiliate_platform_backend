@@ -28,10 +28,10 @@ class SequenceService
                 $now = now();
 
                 Sequence::query()->insertOrIgnore([
-                    'name'          => $name,
+                    'name' => $name,
                     'current_value' => $baseline,
-                    'created_at'    => $now,
-                    'updated_at'    => $now,
+                    'created_at' => $now,
+                    'updated_at' => $now,
                 ]);
 
                 $row = Sequence::query()
@@ -52,7 +52,7 @@ class SequenceService
      */
     public function formatDocumentNumber(string $prefix, int $sequence, int $minDigits = 6): string
     {
-        return $prefix . str_pad((string) $sequence, $minDigits, '0', STR_PAD_LEFT);
+        return $prefix.str_pad((string) $sequence, $minDigits, '0', STR_PAD_LEFT);
     }
 
     /**

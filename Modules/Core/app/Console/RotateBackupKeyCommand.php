@@ -31,7 +31,7 @@ class RotateBackupKeyCommand extends Command
                 $this->option('manifest') ?: null,
             );
         } catch (Throwable $e) {
-            $this->error('Key rotation failed: ' . $e->getMessage());
+            $this->error('Key rotation failed: '.$e->getMessage());
 
             return self::FAILURE;
         }

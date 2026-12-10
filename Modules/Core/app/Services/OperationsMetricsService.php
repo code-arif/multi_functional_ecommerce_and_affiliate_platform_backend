@@ -3,6 +3,7 @@
 namespace Modules\Core\Services;
 
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Modules\Core\Models\OperationsSnapshot;
 use Modules\Orders\Enums\OrderStatus;
 use Modules\Orders\Models\Order;
@@ -47,7 +48,7 @@ class OperationsMetricsService
 
         // Query builder, not Eloquent: `Order` casts `status` to an enum, which
         // cannot be an array key.
-        $ordersByStatus = \Illuminate\Support\Facades\DB::table('orders')
+        $ordersByStatus = DB::table('orders')
             ->selectRaw('status, COUNT(*) as total')
             ->groupBy('status')
             ->pluck('total', 'status')
@@ -64,12 +65,12 @@ class OperationsMetricsService
 
         return [
             'generated_at' => now()->toIso8601String(),
-            'window_days'  => 30,
+            'window_days' => 30,
 
-            'gmv'              => round((float) (clone $paid)->where('paid_at', '>=', $since)->sum('total_amount'), 2),
-            'gmv_all_time'     => round((float) (clone $paid)->sum('total_amount'), 2),
-            'total_orders'     => Order::query()->count(),
-            'orders_30d'       => Order::query()->where('created_at', '>=', $since)->count(),
+            'gmv' => round((float) (clone $paid)->where('paid_at', '>=', $since)->sum('total_amount'), 2),
+            'gmv_all_time' => round((float) (clone $paid)->sum('total_amount'), 2),
+            'total_orders' => Order::query()->count(),
+            'orders_30d' => Order::query()->where('created_at', '>=', $since)->count(),
             'orders_by_status' => $ordersByStatus,
 
             'sla_breaches' => Order::query()
@@ -83,12 +84,12 @@ class OperationsMetricsService
                 ->count(),
 
             'refund_rate' => $paidOrders > 0 ? round($refunds / $paidOrders * 100, 2) : 0.0,
-            'refunds'     => $refunds,
+            'refunds' => $refunds,
             'paid_orders' => $paidOrders,
 
             'vendor_health' => [
-                'active'    => Vendor::query()->where('status', 'active')->count(),
-                'pending'   => Vendor::query()->where('status', 'pending')->count(),
+                'active' => Vendor::query()->where('status', 'active')->count(),
+                'pending' => Vendor::query()->where('status', 'pending')->count(),
                 'suspended' => Vendor::query()->whereIn('status', ['suspended', 'rejected'])->count(),
             ],
 
@@ -110,7 +111,7 @@ class OperationsMetricsService
         // `whereDate`, because the date cast stores midnight timestamps and an
         // equality match on "Y-m-d" would insert a second row for the same day.
         $snapshot = OperationsSnapshot::query()->whereDate('captured_on', today())->first()
-            ?? new OperationsSnapshot();
+            ?? new OperationsSnapshot;
 
         $snapshot->captured_on = today();
         $snapshot->metrics = $this->build();
@@ -130,7 +131,7 @@ class OperationsMetricsService
             ->get()
             ->map(fn (OperationsSnapshot $snapshot) => [
                 'captured_on' => $snapshot->captured_on->toDateString(),
-                'metrics'     => $snapshot->metrics,
+                'metrics' => $snapshot->metrics,
             ])
             ->all();
     }

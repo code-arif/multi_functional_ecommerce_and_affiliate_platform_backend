@@ -69,12 +69,12 @@ class CheckAlertsCommand extends Command
             ];
 
             if ($rule['level'] === AlertRuleService::CRITICAL) {
-                Log::critical('[alerts] ' . $rule['message'], $context);
+                Log::critical('[alerts] '.$rule['message'], $context);
 
                 continue;
             }
 
-            Log::warning('[alerts] ' . $rule['message'], $context);
+            Log::warning('[alerts] '.$rule['message'], $context);
         }
     }
 
@@ -85,10 +85,10 @@ class CheckAlertsCommand extends Command
     {
         foreach ($evaluation['rules'] as $rule) {
             match ($rule['level']) {
-                AlertRuleService::CRITICAL => $this->error('[CRITICAL] ' . $rule['message']),
-                AlertRuleService::WARNING => $this->warn('[WARNING] ' . $rule['message']),
-                AlertRuleService::UNKNOWN => $this->warn('[UNKNOWN] ' . $rule['message']),
-                default => $this->line('[ok] ' . $rule['message']),
+                AlertRuleService::CRITICAL => $this->error('[CRITICAL] '.$rule['message']),
+                AlertRuleService::WARNING => $this->warn('[WARNING] '.$rule['message']),
+                AlertRuleService::UNKNOWN => $this->warn('[UNKNOWN] '.$rule['message']),
+                default => $this->line('[ok] '.$rule['message']),
             };
         }
 
@@ -132,7 +132,7 @@ class CheckAlertsCommand extends Command
         $count = count($pending);
         $subject = sprintf('[Alerts] %s: %d rule(s) firing', ucfirst((string) $evaluation['status']), $count);
 
-        $lines = array_map(fn (array $rule) => '  - ' . $rule['message'], $pending);
+        $lines = array_map(fn (array $rule) => '  - '.$rule['message'], $pending);
 
         try {
             Mail::raw(
@@ -150,7 +150,7 @@ class CheckAlertsCommand extends Command
             );
         } catch (Throwable $e) {
             // A broken alert path is itself an incident: do not let it pass.
-            $this->error('Could not send the alert email: ' . $e->getMessage());
+            $this->error('Could not send the alert email: '.$e->getMessage());
 
             return self::FAILURE;
         }

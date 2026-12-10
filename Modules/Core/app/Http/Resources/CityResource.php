@@ -10,17 +10,17 @@ class CityResource extends JsonResource
     {
         return [
             'uuid' => $this->uuid,
-            'state_id'   => $this->state_id,
+            'state_id' => $this->state_id,
             'country_id' => $this->country_id,
-            'state'      => $this->whenLoaded('state', fn() => [
+            'state' => $this->whenLoaded('state', fn () => [
                 'uuid' => $this->state?->uuid,
                 'name' => $this->state->name,
             ]),
-            'name'       => $this->name,
-            'code'       => $this->code,
-            'latitude'   => (float) $this->latitude,
-            'longitude'  => (float) $this->longitude,
-            'is_active'  => $this->is_active,
+            'name' => $this->name,
+            'code' => $this->code,
+            'latitude' => (float) $this->latitude,
+            'longitude' => (float) $this->longitude,
+            'is_active' => $this->is_active,
             'created_at' => $this->created_at,
         ];
     }

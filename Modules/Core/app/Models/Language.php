@@ -8,6 +8,7 @@ use Modules\Core\Traits\HasUuid;
 class Language extends Model
 {
     use HasUuid;
+
     protected $fillable = [
         'name',
         'code',
@@ -18,7 +19,7 @@ class Language extends Model
 
     protected $casts = [
         'is_default' => 'boolean',
-        'is_active'  => 'boolean',
+        'is_active' => 'boolean',
     ];
 
     public function scopeActive($query)

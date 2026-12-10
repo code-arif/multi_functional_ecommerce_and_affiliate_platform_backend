@@ -24,9 +24,7 @@ class VendorMiddleware
 {
     use ApiResponse;
 
-    public function __construct(private VendorContextService $contexts)
-    {
-    }
+    public function __construct(private VendorContextService $contexts) {}
 
     public function handle(Request $request, Closure $next)
     {
@@ -45,8 +43,8 @@ class VendorMiddleware
                 return response()->json([
                     'success' => false,
                     'message' => 'Your staff access to this shop has been deactivated.',
-                    'code'    => 'VENDOR_STAFF_INACTIVE',
-                    'data'    => ['staff_uuid' => $staff->uuid],
+                    'code' => 'VENDOR_STAFF_INACTIVE',
+                    'data' => ['staff_uuid' => $staff->uuid],
                 ], 403);
             }
 
@@ -57,18 +55,18 @@ class VendorMiddleware
 
         if ($vendor->status !== 'active') {
             $message = match ($vendor->status) {
-                'pending'   => 'Your shop is currently pending verification or review.',
+                'pending' => 'Your shop is currently pending verification or review.',
                 'suspended' => 'Your shop has been suspended.',
-                'rejected'  => 'Your vendor application was rejected.',
-                default     => 'Your vendor account is not active.',
+                'rejected' => 'Your vendor application was rejected.',
+                default => 'Your vendor account is not active.',
             };
 
             return response()->json([
                 'success' => false,
                 'message' => $message,
-                'code'    => 'VENDOR_NOT_ACTIVE',
-                'data'    => [
-                    'status'           => $vendor->status,
+                'code' => 'VENDOR_NOT_ACTIVE',
+                'data' => [
+                    'status' => $vendor->status,
                     'rejection_reason' => $vendor->rejection_reason,
                 ],
             ], 403);

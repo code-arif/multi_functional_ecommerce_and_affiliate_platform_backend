@@ -2,12 +2,14 @@
 
 namespace Modules\Core\Models;
 
+use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Modules\Core\Traits\HasUuid;
 
 class Medium extends Model
 {
     use HasUuid;
+
     protected $table = 'media';
 
     protected $fillable = [
@@ -27,10 +29,10 @@ class Medium extends Model
     ];
 
     protected $casts = [
-        'file_size'  => 'integer',
-        'width'      => 'integer',
-        'height'     => 'integer',
-        'is_public'  => 'boolean',
+        'file_size' => 'integer',
+        'width' => 'integer',
+        'height' => 'integer',
+        'is_public' => 'boolean',
     ];
 
     public function mediable()
@@ -40,7 +42,7 @@ class Medium extends Model
 
     public function uploader()
     {
-        return $this->belongsTo(\App\Models\User::class, 'uploaded_by');
+        return $this->belongsTo(User::class, 'uploaded_by');
     }
 
     public function scopePublic($query)
@@ -58,6 +60,7 @@ class Medium extends Model
         $path = $this->directory
             ? "{$this->directory}/{$this->file_name}"
             : $this->file_name;
+
         return asset("storage/{$path}");
     }
 

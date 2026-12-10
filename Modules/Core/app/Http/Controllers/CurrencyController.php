@@ -2,11 +2,11 @@
 
 namespace Modules\Core\Http\Controllers;
 
-use Modules\Core\Models\Currency;
-use Modules\Core\Http\Resources\CurrencyResource;
-use Modules\Core\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Modules\Core\Http\Resources\CurrencyResource;
+use Modules\Core\Models\Currency;
+use Modules\Core\Traits\ApiResponse;
 
 class CurrencyController
 {
@@ -15,6 +15,7 @@ class CurrencyController
     public function index(): JsonResponse
     {
         $currencies = Currency::active()->orderBy('name')->get();
+
         return $this->successResponse(CurrencyResource::collection($currencies));
     }
 
@@ -34,13 +35,13 @@ class CurrencyController
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'name'          => 'required|string|max:100',
-            'code'          => 'required|string|max:10|unique:currencies,code',
-            'symbol'        => 'required|string|max:10',
+            'name' => 'required|string|max:100',
+            'code' => 'required|string|max:10|unique:currencies,code',
+            'symbol' => 'required|string|max:10',
             'exchange_rate' => 'required|numeric|min:0',
-            'precision'     => 'nullable|integer|min:0|max:8',
-            'is_default'    => 'boolean',
-            'is_active'     => 'boolean',
+            'precision' => 'nullable|integer|min:0|max:8',
+            'is_default' => 'boolean',
+            'is_active' => 'boolean',
         ]);
 
         $currency = Currency::create($validated);
@@ -55,18 +56,18 @@ class CurrencyController
     public function update(Currency $currency, Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'name'          => 'sometimes|string|max:100',
-            'code'          => 'sometimes|string|max:10|unique:currencies,code,' . $currency->id,
-            'symbol'        => 'sometimes|string|max:10',
+            'name' => 'sometimes|string|max:100',
+            'code' => 'sometimes|string|max:10|unique:currencies,code,'.$currency->id,
+            'symbol' => 'sometimes|string|max:10',
             'exchange_rate' => 'sometimes|numeric|min:0',
-            'precision'     => 'nullable|integer|min:0|max:8',
-            'is_default'    => 'boolean',
-            'is_active'     => 'boolean',
+            'precision' => 'nullable|integer|min:0|max:8',
+            'is_default' => 'boolean',
+            'is_active' => 'boolean',
         ]);
 
         $currency->update($validated);
 
-        if (!empty($validated['is_default'])) {
+        if (! empty($validated['is_default'])) {
             Currency::where('id', '!=', $currency->id)->update(['is_default' => false]);
         }
 
@@ -79,6 +80,7 @@ class CurrencyController
             return $this->errorResponse('Cannot delete the default currency.', null, 400);
         }
         $currency->delete();
+
         return $this->noContentResponse('Currency deleted.');
     }
 }

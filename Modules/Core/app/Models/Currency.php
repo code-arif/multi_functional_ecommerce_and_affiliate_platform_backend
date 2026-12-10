@@ -8,6 +8,7 @@ use Modules\Core\Traits\HasUuid;
 class Currency extends Model
 {
     use HasUuid;
+
     protected $fillable = [
         'name',
         'code',
@@ -20,9 +21,9 @@ class Currency extends Model
 
     protected $casts = [
         'exchange_rate' => 'decimal:8',
-        'precision'     => 'integer',
-        'is_default'    => 'boolean',
-        'is_active'     => 'boolean',
+        'precision' => 'integer',
+        'is_default' => 'boolean',
+        'is_active' => 'boolean',
     ];
 
     public function scopeActive($query)

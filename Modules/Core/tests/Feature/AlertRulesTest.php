@@ -28,8 +28,8 @@ function alertsUser(): User
 {
     return User::create([
         'name' => 'Alert Buyer',
-        'email' => 'alert-' . uniqid() . '@example.com',
-        'phone' => '+88017' . mt_rand(10000000, 99999999),
+        'email' => 'alert-'.uniqid().'@example.com',
+        'phone' => '+88017'.mt_rand(10000000, 99999999),
         'password' => Hash::make('password'),
         'status' => 'active',
     ]);
@@ -42,7 +42,7 @@ function alertsOrder(array $overrides = []): Order
 
     return Order::create(array_merge([
         'user_id' => alertsUser()->id,
-        'order_number' => 'ORD-ALERT-' . $n,
+        'order_number' => 'ORD-ALERT-'.$n,
         'subtotal' => 1000.00,
         'shipping_charge' => 0,
         'tax_amount' => 0,
@@ -50,7 +50,7 @@ function alertsOrder(array $overrides = []): Order
         'status' => 'shipped',
         'payment_status' => 'paid',
         'paid_at' => now(),
-        'tracking_token' => 'tok-alert-' . $n,
+        'tracking_token' => 'tok-alert-'.$n,
         'shipping_name' => 'Alert Buyer',
         'shipping_phone' => '01911000888',
         'shipping_address_line1' => 'House 8, Banani',
@@ -86,7 +86,7 @@ function alertsBackup(string $dir, float $ageHours): string
     File::ensureDirectoryExists($dir);
 
     $at = now()->subMinutes((int) round($ageHours * 60));
-    $path = $dir . '/backup-' . $at->format('Ymd-His') . '-' . uniqid() . '.json';
+    $path = $dir.'/backup-'.$at->format('Ymd-His').'-'.uniqid().'.json';
 
     file_put_contents($path, json_encode([
         'format' => 1,
@@ -94,7 +94,7 @@ function alertsBackup(string $dir, float $ageHours): string
         'created_by' => 'test',
         'driver' => 'sqlite',
         'database' => ':memory:',
-        'file' => basename($path, '.json') . '.sql.gz',
+        'file' => basename($path, '.json').'.sql.gz',
         'bytes' => 1024,
         'sha256' => str_repeat('0', 64),
         'tables' => ['users' => 1],
@@ -129,7 +129,7 @@ beforeEach(function () {
     // The readiness probe is faked (see alertsHealthy) and the log-directory
     // rule points at nothing, so a default install is quiet. A store that is
     // healthy also has a fresh backup, which is what the fixture writes.
-    $backups = storage_path('framework/testing/alerts-backups-' . uniqid());
+    $backups = storage_path('framework/testing/alerts-backups-'.uniqid());
 
     config([
         'ecommerce.alerts.enabled' => true,
@@ -326,7 +326,7 @@ it('treats a failing readiness check as critical', function () {
 });
 
 it('measures the log directory the config points at', function () {
-    $dir = storage_path('framework/testing/logs-alerts-' . Str::random(6));
+    $dir = storage_path('framework/testing/logs-alerts-'.Str::random(6));
     mkdir($dir, 0775, true);
     file_put_contents("{$dir}/laravel-2026-06-01.log", str_repeat('x', 1024 * 1024));
 
@@ -387,7 +387,7 @@ it('measures the newest backup, not the oldest one lying around', function () {
 });
 
 it('reports an unknown backup age when no backup exists at all', function () {
-    $empty = storage_path('framework/testing/alerts-backups-empty-' . uniqid());
+    $empty = storage_path('framework/testing/alerts-backups-empty-'.uniqid());
     config(['ecommerce.backups.path' => $empty]);
 
     $rule = app(AlertRuleService::class)->evaluate()['rules']['backup_age_hours'];

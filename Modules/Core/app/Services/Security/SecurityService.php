@@ -20,14 +20,14 @@ class SecurityService
     public function blockIp(string $ip, int $duration = 3600, string $reason = ''): void
     {
         Cache::put("blocked_ip:{$ip}", [
-            'reason'   => $reason,
+            'reason' => $reason,
             'blocked_at' => now(),
         ], $duration);
 
         Log::warning('IP blocked', [
-            'ip'       => $ip,
+            'ip' => $ip,
             'duration' => $duration,
-            'reason'   => $reason,
+            'reason' => $reason,
         ]);
     }
 

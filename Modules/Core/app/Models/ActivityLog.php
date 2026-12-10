@@ -2,12 +2,14 @@
 
 namespace Modules\Core\Models;
 
+use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
 use Modules\Core\Traits\HasUuid;
 
 class ActivityLog extends Model
 {
     use HasUuid;
+
     protected $table = 'activity_logs';
 
     protected $fillable = [
@@ -29,7 +31,7 @@ class ActivityLog extends Model
 
     public function user()
     {
-        return $this->belongsTo(\App\Models\User::class);
+        return $this->belongsTo(User::class);
     }
 
     public function subject()

@@ -11,9 +11,7 @@ class VendorAuthMiddleware
 {
     use ApiResponse;
 
-    public function __construct(private VendorContextService $contexts)
-    {
-    }
+    public function __construct(private VendorContextService $contexts) {}
 
     /**
      * Allow any authenticated user who works for a vendor shop (owner or active

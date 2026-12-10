@@ -9,6 +9,7 @@ use Modules\Core\Traits\HasUuid;
 class Country extends Model
 {
     use HasUuid;
+
     protected $fillable = [
         'name',
         'iso2',
@@ -22,8 +23,8 @@ class Country extends Model
     ];
 
     protected $casts = [
-        'is_active'   => 'boolean',
-        'is_default'  => 'boolean',
+        'is_active' => 'boolean',
+        'is_default' => 'boolean',
     ];
 
     public function states(): HasMany
@@ -48,7 +49,10 @@ class Country extends Model
 
     public function getFlagUrlAttribute(): ?string
     {
-        if (!$this->flag) return null;
-        return asset('storage/' . $this->flag);
+        if (! $this->flag) {
+            return null;
+        }
+
+        return asset('storage/'.$this->flag);
     }
 }

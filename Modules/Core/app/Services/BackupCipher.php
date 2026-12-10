@@ -112,7 +112,7 @@ class BackupCipher
             };
 
             $prefix = random_bytes(self::NONCE_PREFIX_BYTES);
-            $write(self::MAGIC_V2 . $prefix);
+            $write(self::MAGIC_V2.$prefix);
 
             $size = $this->chunkBytes();
 
@@ -130,10 +130,10 @@ class BackupCipher
                 );
 
                 if ($ciphertext === false) {
-                    throw new RuntimeException('Encrypting the backup failed: ' . (openssl_error_string() ?: 'unknown error'));
+                    throw new RuntimeException('Encrypting the backup failed: '.(openssl_error_string() ?: 'unknown error'));
                 }
 
-                $write(pack('N', strlen($ciphertext)) . $tag . $ciphertext);
+                $write(pack('N', strlen($ciphertext)).$tag.$ciphertext);
                 $plaintextBytes += strlen($chunk);
                 $chunks++;
             }
@@ -157,7 +157,7 @@ class BackupCipher
                 throw new RuntimeException('Sealing the end of the backup stream failed.');
             }
 
-            $write(pack('N', self::FINAL_LENGTH) . $tag . $end);
+            $write(pack('N', self::FINAL_LENGTH).$tag.$end);
 
             return [
                 'bytes' => $bytes,
@@ -406,7 +406,7 @@ class BackupCipher
 
         if ($key === false || strlen($key) !== self::KEY_BYTES) {
             throw new RuntimeException(
-                "{$name} must be " . self::KEY_BYTES . ' bytes of base64 (openssl rand -base64 32).',
+                "{$name} must be ".self::KEY_BYTES.' bytes of base64 (openssl rand -base64 32).',
             );
         }
 
@@ -453,12 +453,12 @@ class BackupCipher
 
     private function nonce(string $prefix, int $index): string
     {
-        return $prefix . pack('N', $index);
+        return $prefix.pack('N', $index);
     }
 
     private function additionalData(int $index, bool $final): string
     {
-        return self::MAGIC_V2 . pack('N', $index) . ($final ? 'F' : 'C');
+        return self::MAGIC_V2.pack('N', $index).($final ? 'F' : 'C');
     }
 
     private function openSingleMessage(string $key, string $rest): string

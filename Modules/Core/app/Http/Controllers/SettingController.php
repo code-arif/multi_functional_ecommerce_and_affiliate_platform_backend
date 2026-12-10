@@ -16,6 +16,7 @@ class SettingController
     public function index(): JsonResponse
     {
         $settings = Setting::orderBy('group')->orderBy('key')->get();
+
         return $this->successResponse(SettingResource::collection($settings));
     }
 
@@ -37,7 +38,7 @@ class SettingController
 
         return $this->successResponse([
             'path' => $path,
-            'url'  => asset('storage/' . $path),
+            'url' => asset('storage/'.$path),
         ], 'File uploaded.');
     }
 }

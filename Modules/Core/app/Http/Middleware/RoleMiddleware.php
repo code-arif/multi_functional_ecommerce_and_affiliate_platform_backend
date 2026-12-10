@@ -2,10 +2,10 @@
 
 namespace Modules\Core\Http\Middleware;
 
-use Modules\Core\Traits\ApiResponse;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Modules\Core\Traits\ApiResponse;
 
 class RoleMiddleware
 {
@@ -15,7 +15,7 @@ class RoleMiddleware
     {
         $user = $request->user();
 
-        if (!$user) {
+        if (! $user) {
             return $this->errorResponse('Authentication required.', null, 401);
         }
 
@@ -26,10 +26,10 @@ class RoleMiddleware
         }
 
         Log::channel('security')->warning('Unauthorized role access attempt', [
-            'user_id'        => $user->id,
+            'user_id' => $user->id,
             'required_roles' => $roles,
-            'url'            => $request->fullUrl(),
-            'ip'             => $request->ip(),
+            'url' => $request->fullUrl(),
+            'ip' => $request->ip(),
         ]);
 
         return $this->forbiddenResponse(

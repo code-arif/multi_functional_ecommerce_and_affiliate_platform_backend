@@ -30,7 +30,7 @@ trait ApiResponse
         return response()->json([
             'success' => false,
             'message' => $message,
-            'errors'  => $errors,
+            'errors' => $errors,
         ], $statusCode);
     }
 
@@ -43,29 +43,29 @@ trait ApiResponse
 
         if ($paginator instanceof AbstractCursorPaginator) {
             return response()->json([
-                'success'    => true,
-                'message'    => $message,
-                'data'       => $data->items(),
+                'success' => true,
+                'message' => $message,
+                'data' => $data->items(),
                 'pagination' => [
-                    'per_page'    => $paginator->perPage(),
+                    'per_page' => $paginator->perPage(),
                     'next_cursor' => $paginator->nextCursor()?->encode(),
                     'prev_cursor' => $paginator->previousCursor()?->encode(),
-                    'has_more'    => $paginator->hasMorePages(),
+                    'has_more' => $paginator->hasMorePages(),
                 ],
             ]);
         }
 
         return response()->json([
-            'success'    => true,
-            'message'    => $message,
-            'data'       => $data->items(),
+            'success' => true,
+            'message' => $message,
+            'data' => $data->items(),
             'pagination' => [
-                'total'        => $data->total(),
-                'per_page'     => $data->perPage(),
+                'total' => $data->total(),
+                'per_page' => $data->perPage(),
                 'current_page' => $data->currentPage(),
-                'last_page'    => $data->lastPage(),
-                'from'         => $data->firstItem(),
-                'to'           => $data->lastItem(),
+                'last_page' => $data->lastPage(),
+                'from' => $data->firstItem(),
+                'to' => $data->lastItem(),
             ],
         ]);
     }
@@ -96,7 +96,7 @@ trait ApiResponse
         return response()->json([
             'success' => false,
             'message' => $message,
-            'errors'  => $errors,
+            'errors' => $errors,
         ], 403);
     }
 

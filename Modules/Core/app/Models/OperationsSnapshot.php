@@ -19,6 +19,6 @@ class OperationsSnapshot extends Model
 
     protected $casts = [
         'captured_on' => 'date',
-        'metrics'     => 'array',
+        'metrics' => 'array',
     ];
 }

@@ -2,9 +2,9 @@
 
 namespace Modules\Core\Http\Middleware;
 
-use Modules\Core\Traits\ApiResponse;
 use Closure;
 use Illuminate\Http\Request;
+use Modules\Core\Traits\ApiResponse;
 
 class AdminMiddleware
 {

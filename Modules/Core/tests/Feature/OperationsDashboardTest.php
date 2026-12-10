@@ -38,11 +38,11 @@ class OperationsDashboardTest extends TestCase
     private function admin(): User
     {
         $user = User::create([
-            'name'     => 'Ops Admin',
-            'email'    => 'ops-' . uniqid() . '@example.com',
-            'phone'    => '+88017' . mt_rand(10000000, 99999999),
+            'name' => 'Ops Admin',
+            'email' => 'ops-'.uniqid().'@example.com',
+            'phone' => '+88017'.mt_rand(10000000, 99999999),
             'password' => Hash::make('password'),
-            'status'   => 'active',
+            'status' => 'active',
         ]);
         $user->assignRole('super-admin');
 
@@ -52,22 +52,22 @@ class OperationsDashboardTest extends TestCase
     private function vendor(string $status = 'active'): Vendor
     {
         $owner = User::create([
-            'name'     => 'Ops Vendor',
-            'email'    => 'ops-vendor-' . uniqid() . '@example.com',
-            'phone'    => '+88017' . mt_rand(10000000, 99999999),
+            'name' => 'Ops Vendor',
+            'email' => 'ops-vendor-'.uniqid().'@example.com',
+            'phone' => '+88017'.mt_rand(10000000, 99999999),
             'password' => Hash::make('password'),
-            'status'   => 'active',
+            'status' => 'active',
         ]);
         $owner->assignRole('vendor');
 
         return Vendor::create([
-            'user_id'         => $owner->id,
-            'shop_name'       => 'Ops Shop ' . uniqid(),
-            'slug'            => 'ops-shop-' . uniqid(),
-            'status'          => $status,
+            'user_id' => $owner->id,
+            'shop_name' => 'Ops Shop '.uniqid(),
+            'slug' => 'ops-shop-'.uniqid(),
+            'status' => $status,
             'commission_rate' => 10,
             'commission_type' => 'percentage',
-            'wallet_balance'  => 0,
+            'wallet_balance' => 0,
         ]);
     }
 
@@ -77,20 +77,20 @@ class OperationsDashboardTest extends TestCase
         $n++;
 
         return Order::create(array_merge([
-            'user_id'          => $this->vendor()->user_id,
-            'order_number'     => 'ORD-OPS-' . $n,
-            'subtotal'         => 1000.00,
-            'shipping_charge'  => 0,
-            'tax_amount'       => 0,
-            'total_amount'     => 1000.00,
-            'status'           => 'delivered',
-            'payment_status'   => 'paid',
-            'paid_at'          => now(),
-            'tracking_token'   => 'tok-ops-' . $n,
-            'shipping_name'    => 'Ops Buyer',
-            'shipping_phone'   => '01911000888',
+            'user_id' => $this->vendor()->user_id,
+            'order_number' => 'ORD-OPS-'.$n,
+            'subtotal' => 1000.00,
+            'shipping_charge' => 0,
+            'tax_amount' => 0,
+            'total_amount' => 1000.00,
+            'status' => 'delivered',
+            'payment_status' => 'paid',
+            'paid_at' => now(),
+            'tracking_token' => 'tok-ops-'.$n,
+            'shipping_name' => 'Ops Buyer',
+            'shipping_phone' => '01911000888',
             'shipping_address_line1' => 'House 8, Banani',
-            'shipping_city'    => 'Dhaka',
+            'shipping_city' => 'Dhaka',
             'shipping_country' => 'Bangladesh',
         ], $overrides));
     }
@@ -112,7 +112,7 @@ class OperationsDashboardTest extends TestCase
         Product::create([
             'vendor_id' => $this->vendor()->id,
             'name' => 'Low Stock Item',
-            'slug' => 'low-stock-' . uniqid(),
+            'slug' => 'low-stock-'.uniqid(),
             'price' => 10,
             'stock_quantity' => 2,
             'low_stock_threshold' => 5,
@@ -138,7 +138,7 @@ class OperationsDashboardTest extends TestCase
             ->getJson('/api/v1/admin/dashboard')
             ->assertOk();
 
-        $metrics = $response->json("data.operations");
+        $metrics = $response->json('data.operations');
 
         $this->assertSame(2000.0, (float) $metrics['gmv'], 'only paid orders count');
         $this->assertSame(3, $metrics['total_orders']);
@@ -196,11 +196,11 @@ class OperationsDashboardTest extends TestCase
         $this->getJson('/api/v1/admin/dashboard')->assertStatus(401);
 
         $customer = User::create([
-            'name'     => 'Buyer',
-            'email'    => 'buyer-' . uniqid() . '@example.com',
-            'phone'    => '+88017' . mt_rand(10000000, 99999999),
+            'name' => 'Buyer',
+            'email' => 'buyer-'.uniqid().'@example.com',
+            'phone' => '+88017'.mt_rand(10000000, 99999999),
             'password' => Hash::make('password'),
-            'status'   => 'active',
+            'status' => 'active',
         ]);
         $customer->assignRole('customer');
 

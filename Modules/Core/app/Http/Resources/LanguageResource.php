@@ -10,11 +10,11 @@ class LanguageResource extends JsonResource
     {
         return [
             'uuid' => $this->uuid,
-            'name'       => $this->name,
-            'code'       => $this->code,
-            'direction'  => $this->direction,
+            'name' => $this->name,
+            'code' => $this->code,
+            'direction' => $this->direction,
             'is_default' => $this->is_default,
-            'is_active'  => $this->is_active,
+            'is_active' => $this->is_active,
             'created_at' => $this->created_at,
         ];
     }

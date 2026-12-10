@@ -65,7 +65,7 @@ class PruneLogsCommand extends Command
 
         if ($failed !== []) {
             foreach ($failed as $file) {
-                $this->error('Could not delete ' . $file);
+                $this->error('Could not delete '.$file);
             }
 
             return self::FAILURE;
@@ -84,13 +84,13 @@ class PruneLogsCommand extends Command
     private function humanBytes(int $bytes): string
     {
         if ($bytes < 1024) {
-            return $bytes . ' B';
+            return $bytes.' B';
         }
 
         if ($bytes < 1024 * 1024) {
-            return round($bytes / 1024, 1) . ' KB';
+            return round($bytes / 1024, 1).' KB';
         }
 
-        return round($bytes / (1024 * 1024), 1) . ' MB';
+        return round($bytes / (1024 * 1024), 1).' MB';
     }
 }

@@ -19,7 +19,7 @@ function cipherKey(string $byte = 'k'): string
 }
 
 beforeEach(function () {
-    $this->dir = storage_path('framework/testing/cipher-' . uniqid());
+    $this->dir = storage_path('framework/testing/cipher-'.uniqid());
     File::ensureDirectoryExists($this->dir);
 
     config([
@@ -125,7 +125,7 @@ it('still opens a copy sealed with the old single-message format', function () {
     $tag = '';
     $ciphertext = openssl_encrypt('legacy dump contents', 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag, BackupCipher::MAGIC, 16);
 
-    file_put_contents($legacy = "{$this->dir}/legacy.enc", BackupCipher::MAGIC . $iv . $tag . $ciphertext);
+    file_put_contents($legacy = "{$this->dir}/legacy.enc", BackupCipher::MAGIC.$iv.$tag.$ciphertext);
 
     $result = app(BackupCipher::class)->openStream($legacy, $out = "{$this->dir}/legacy.out");
 

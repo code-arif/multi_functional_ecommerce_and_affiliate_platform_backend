@@ -21,15 +21,15 @@ class ActivityLogger
     public function log(string $module, string $action, Model $subject, array $old = [], array $new = [], ?int $actorId = null): ActivityLog
     {
         return ActivityLog::create([
-            'user_id'      => $actorId ?? Auth::id(),
-            'module'       => $module,
-            'action'       => $action,
+            'user_id' => $actorId ?? Auth::id(),
+            'module' => $module,
+            'action' => $action,
             'subject_type' => $subject::class,
-            'subject_id'   => $subject->getKey(),
-            'old_values'   => $old ?: null,
-            'new_values'   => $new ?: null,
-            'ip'           => request()?->ip(),
-            'user_agent'   => request()?->userAgent(),
+            'subject_id' => $subject->getKey(),
+            'old_values' => $old ?: null,
+            'new_values' => $new ?: null,
+            'ip' => request()?->ip(),
+            'user_agent' => request()?->userAgent(),
         ]);
     }
 

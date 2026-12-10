@@ -34,9 +34,7 @@ class AlertRuleService
 
     private const NOTIFIED_KEY = 'alerts:notified:';
 
-    public function __construct(private HealthService $health, private BackupService $backups)
-    {
-    }
+    public function __construct(private HealthService $health, private BackupService $backups) {}
 
     public function enabled(): bool
     {
@@ -84,7 +82,7 @@ class AlertRuleService
                 }
 
                 try {
-                    return ! Cache::has(self::NOTIFIED_KEY . $rule['key']);
+                    return ! Cache::has(self::NOTIFIED_KEY.$rule['key']);
                 } catch (Throwable) {
                     // A broken cache must not silence the alert path.
                     return true;
@@ -102,7 +100,7 @@ class AlertRuleService
 
         foreach ($keys as $key) {
             try {
-                Cache::put(self::NOTIFIED_KEY . $key, now()->toIso8601String(), now()->addMinutes($minutes));
+                Cache::put(self::NOTIFIED_KEY.$key, now()->toIso8601String(), now()->addMinutes($minutes));
             } catch (Throwable) {
                 // Nothing to do: the next run simply reports the rule again.
             }
@@ -121,7 +119,7 @@ class AlertRuleService
             try {
                 $readings[$key] = $this->probe($key);
             } catch (Throwable $e) {
-                $readings[$key] = ['value' => null, 'detail' => 'could not be measured: ' . $e->getMessage()];
+                $readings[$key] = ['value' => null, 'detail' => 'could not be measured: '.$e->getMessage()];
             }
         }
 
@@ -157,8 +155,8 @@ class AlertRuleService
         return [
             'value' => (float) count($failing),
             'detail' => $failing === []
-                ? count($checks) . ' dependency check(s) answered'
-                : 'failing: ' . implode(', ', $failing),
+                ? count($checks).' dependency check(s) answered'
+                : 'failing: '.implode(', ', $failing),
         ];
     }
 
@@ -268,7 +266,7 @@ class AlertRuleService
         $bytes = 0;
         $files = 0;
 
-        foreach (glob(rtrim($path, '/') . '/*.log') ?: [] as $file) {
+        foreach (glob(rtrim($path, '/').'/*.log') ?: [] as $file) {
             $bytes += (int) @filesize($file);
             $files++;
         }
@@ -304,7 +302,7 @@ class AlertRuleService
         $level = $this->classify($reading['value'], $rule);
         $label = (string) ($rule['label'] ?? $key);
         $unit = (string) ($rule['unit'] ?? '');
-        $suffix = $unit === '' ? '' : ' ' . $unit;
+        $suffix = $unit === '' ? '' : ' '.$unit;
 
         $limits = collect([
             'warning' => $rule['warning'] ?? null,
@@ -319,10 +317,10 @@ class AlertRuleService
         $message = match ($level) {
             self::UNKNOWN => "{$label}: not measured ({$reading['detail']})",
             self::OK => "{$label}: {$amount}{$suffix} within limits"
-                . ($limits === '' ? '' : " ({$limits})"),
+                .($limits === '' ? '' : " ({$limits})"),
             default => "{$label}: {$amount}{$suffix} is {$level}"
-                . ($limits === '' ? '' : " ({$limits})")
-                . " — {$reading['detail']}",
+                .($limits === '' ? '' : " ({$limits})")
+                ." — {$reading['detail']}",
         };
 
         return [

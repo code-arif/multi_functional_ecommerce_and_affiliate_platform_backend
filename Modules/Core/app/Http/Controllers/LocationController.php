@@ -2,15 +2,14 @@
 
 namespace Modules\Core\Http\Controllers;
 
-use Modules\Core\Models\Country;
-use Modules\Core\Models\State;
-use Modules\Core\Models\City;
+use Illuminate\Http\JsonResponse;
+use Modules\Core\Http\Resources\CityResource;
 use Modules\Core\Http\Resources\CountryResource;
 use Modules\Core\Http\Resources\StateResource;
-use Modules\Core\Http\Resources\CityResource;
+use Modules\Core\Models\City;
+use Modules\Core\Models\Country;
+use Modules\Core\Models\State;
 use Modules\Core\Traits\ApiResponse;
-use Illuminate\Http\JsonResponse;
-use Illuminate\Http\Request;
 
 class LocationController
 {
@@ -30,7 +29,8 @@ class LocationController
 
     public function countryShow(Country $country): JsonResponse
     {
-        $country->load(['states' => fn($q) => $q->active()->orderBy('name')]);
+        $country->load(['states' => fn ($q) => $q->active()->orderBy('name')]);
+
         return $this->successResponse(new CountryResource($country));
     }
 
@@ -50,6 +50,7 @@ class LocationController
     public function stateShow(State $state): JsonResponse
     {
         $state->load('country');
+
         return $this->successResponse(new StateResource($state));
     }
 
@@ -68,6 +69,7 @@ class LocationController
     public function cityShow(City $city): JsonResponse
     {
         $city->load('state', 'country');
+
         return $this->successResponse(new CityResource($city));
     }
 }

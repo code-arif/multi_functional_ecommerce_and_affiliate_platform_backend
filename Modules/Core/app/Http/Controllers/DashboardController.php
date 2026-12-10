@@ -27,14 +27,14 @@ class DashboardController
             // ─── Operations (P5) ────────────────────────────────
             // Cached for a minute; `snapshots` is the frozen daily history.
             'operations' => $this->metrics->current(),
-            'snapshots'  => $this->metrics->recentSnapshots(7),
+            'snapshots' => $this->metrics->recentSnapshots(7),
 
             // ─── Vendor Performance ─────────────────────────────
             'vendor_stats' => $this->getVendorStats(),
-            'top_vendors'  => $this->getTopVendors(),
+            'top_vendors' => $this->getTopVendors(),
 
             // ─── Commission / Platform Revenue ──────────────────
-            'commission_stats'         => $this->getCommissionStats(),
+            'commission_stats' => $this->getCommissionStats(),
             'monthly_commission_trend' => $this->getMonthlyCommissionTrend(),
 
             // ─── Vendor Approval Queue ──────────────────────────
@@ -54,12 +54,12 @@ class DashboardController
     private function getCoreStats(): array
     {
         return [
-            'total_products'  => Product::count(),
-            'total_orders'    => Order::count(),
-            'total_revenue'   => Order::sum('total_amount'),
+            'total_products' => Product::count(),
+            'total_orders' => Order::count(),
+            'total_revenue' => Order::sum('total_amount'),
             'total_customers' => User::count(),
-            'total_vendors'   => Vendor::count(),
-            'total_reviews'   => Review::count(),
+            'total_vendors' => Vendor::count(),
+            'total_reviews' => Review::count(),
             'pending_reviews' => Review::pending()->count(),
         ];
     }
@@ -67,12 +67,12 @@ class DashboardController
     private function getVendorStats(): array
     {
         return [
-            'active_vendors'       => Vendor::active()->count(),
-            'pending_approval'     => Vendor::pending()->count(),
-            'total_earned'         => (float) Vendor::sum('total_earned'),
-            'total_withdrawn'      => (float) Vendor::sum('total_withdrawn'),
+            'active_vendors' => Vendor::active()->count(),
+            'pending_approval' => Vendor::pending()->count(),
+            'total_earned' => (float) Vendor::sum('total_earned'),
+            'total_withdrawn' => (float) Vendor::sum('total_withdrawn'),
             'total_wallet_balance' => (float) Vendor::sum('wallet_balance'),
-            'avg_commission_rate'  => (float) (Vendor::active()->avg('commission_rate') ?? 0),
+            'avg_commission_rate' => (float) (Vendor::active()->avg('commission_rate') ?? 0),
         ];
     }
 
@@ -88,11 +88,11 @@ class DashboardController
             ->orderByDesc('revenue')
             ->limit(10)
             ->get()
-            ->map(fn($v) => [
-                'id'          => $v->id,
-                'shop_name'   => $v->shop_name,
-                'slug'        => $v->slug,
-                'revenue'     => (float) $v->revenue,
+            ->map(fn ($v) => [
+                'id' => $v->id,
+                'shop_name' => $v->shop_name,
+                'slug' => $v->slug,
+                'revenue' => (float) $v->revenue,
                 'order_count' => (int) $v->order_count,
             ])
             ->toArray();
@@ -102,19 +102,19 @@ class DashboardController
 
     private function getCommissionStats(): array
     {
-        $totalCommission    = Commission::sum('commission_amount');
-        $pendingCommission  = Commission::pending()->sum('commission_amount');
+        $totalCommission = Commission::sum('commission_amount');
+        $pendingCommission = Commission::pending()->sum('commission_amount');
         $approvedCommission = Commission::approved()->sum('commission_amount');
-        $totalOrdersValue   = Commission::sum('order_total');
-        $commissionCount    = Commission::count();
+        $totalOrdersValue = Commission::sum('order_total');
+        $commissionCount = Commission::count();
 
         return [
-            'total_commission'       => (float) $totalCommission,
-            'pending_commission'     => (float) $pendingCommission,
-            'approved_commission'    => (float) $approvedCommission,
-            'total_orders_value'     => (float) $totalOrdersValue,
+            'total_commission' => (float) $totalCommission,
+            'pending_commission' => (float) $pendingCommission,
+            'approved_commission' => (float) $approvedCommission,
+            'total_orders_value' => (float) $totalOrdersValue,
             'total_commission_lines' => $commissionCount,
-            'effective_rate'         => $totalOrdersValue > 0
+            'effective_rate' => $totalOrdersValue > 0
                 ? round(($totalCommission / $totalOrdersValue) * 100, 2)
                 : 0,
         ];
@@ -135,7 +135,7 @@ class DashboardController
             ->groupBy('month')
             ->orderBy('month')
             ->get()
-            ->map(fn($row) => [
+            ->map(fn ($row) => [
                 'month' => $row->month,
                 'total' => (float) $row->total,
                 'count' => (int) $row->count,
@@ -151,14 +151,14 @@ class DashboardController
             ->latest()
             ->limit(10)
             ->get()
-            ->map(fn($v) => [
-                'id'              => $v->id,
-                'shop_name'       => $v->shop_name,
-                'slug'            => $v->slug,
-                'owner_name'      => $v->user?->name,
-                'owner_email'     => $v->user?->email,
+            ->map(fn ($v) => [
+                'id' => $v->id,
+                'shop_name' => $v->shop_name,
+                'slug' => $v->slug,
+                'owner_name' => $v->user?->name,
+                'owner_email' => $v->user?->email,
                 'commission_rate' => (float) $v->commission_rate,
-                'created_at'      => $v->created_at,
+                'created_at' => $v->created_at,
             ])
             ->toArray();
     }

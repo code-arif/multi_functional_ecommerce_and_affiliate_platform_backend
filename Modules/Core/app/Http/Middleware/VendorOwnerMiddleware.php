@@ -18,9 +18,7 @@ class VendorOwnerMiddleware
 {
     use ApiResponse;
 
-    public function __construct(private VendorContextService $contexts)
-    {
-    }
+    public function __construct(private VendorContextService $contexts) {}
 
     public function handle(Request $request, Closure $next)
     {

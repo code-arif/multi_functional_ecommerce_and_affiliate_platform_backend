@@ -9,6 +9,7 @@ use Modules\Core\Traits\HasUuid;
 class City extends Model
 {
     use HasUuid;
+
     protected $fillable = [
         'country_id',
         'state_id',
@@ -20,7 +21,7 @@ class City extends Model
     ];
 
     protected $casts = [
-        'latitude'  => 'decimal:7',
+        'latitude' => 'decimal:7',
         'longitude' => 'decimal:7',
         'is_active' => 'boolean',
     ];

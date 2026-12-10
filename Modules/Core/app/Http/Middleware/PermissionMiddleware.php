@@ -2,10 +2,10 @@
 
 namespace Modules\Core\Http\Middleware;
 
-use Modules\Core\Traits\ApiResponse;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Modules\Core\Traits\ApiResponse;
 
 class PermissionMiddleware
 {
@@ -15,7 +15,7 @@ class PermissionMiddleware
     {
         $user = $request->user();
 
-        if (!$user) {
+        if (! $user) {
             return $this->errorResponse('Authentication required.', null, 401);
         }
 
@@ -31,9 +31,9 @@ class PermissionMiddleware
         }
 
         Log::channel('security')->warning('Unauthorized permission access', [
-            'user_id'     => $user->id,
+            'user_id' => $user->id,
             'permissions' => $permissions,
-            'url'         => $request->fullUrl(),
+            'url' => $request->fullUrl(),
         ]);
 
         return $this->forbiddenResponse(

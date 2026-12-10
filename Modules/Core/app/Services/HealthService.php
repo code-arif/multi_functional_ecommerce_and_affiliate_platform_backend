@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Modules\Search\Services\ElasticsearchService;
 use Throwable;
 
 /**
@@ -28,7 +29,7 @@ class HealthService
         return [
             'database' => $this->probe(fn () => DB::select('select 1')),
             'cache' => $this->probe(function () {
-                $key = 'health:probe:' . Str::random(10);
+                $key = 'health:probe:'.Str::random(10);
 
                 Cache::put($key, 'ok', 10);
                 $value = Cache::get($key);
@@ -41,7 +42,7 @@ class HealthService
             'queue' => $this->queueProbe(),
             'storage' => $this->probe(function () {
                 $disk = Storage::disk(config('filesystems.default'));
-                $path = 'health/probe-' . Str::random(10) . '.txt';
+                $path = 'health/probe-'.Str::random(10).'.txt';
 
                 $disk->put($path, 'ok');
                 $value = $disk->get($path);
@@ -138,7 +139,7 @@ class HealthService
             return ['ok' => true, 'message' => 'database driver (SQL fallback)', 'ms' => 0.0];
         }
 
-        $available = app(\Modules\Search\Services\ElasticsearchService::class)->isAvailable();
+        $available = app(ElasticsearchService::class)->isAvailable();
 
         return [
             'ok' => true,

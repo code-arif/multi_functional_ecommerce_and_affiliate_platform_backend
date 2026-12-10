@@ -86,7 +86,7 @@ class LogRetentionService
         $directory = dirname($path);
         $base = basename($path, '.log');
 
-        $files = glob($directory . DIRECTORY_SEPARATOR . $base . '-*.log') ?: [];
+        $files = glob($directory.DIRECTORY_SEPARATOR.$base.'-*.log') ?: [];
 
         // Cutoff is the start of the first day that must survive: with 14 days of
         // retention and a run on the 20th, files dated the 7th and later stay.

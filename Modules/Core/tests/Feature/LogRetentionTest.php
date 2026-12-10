@@ -14,7 +14,7 @@ uses(TestCase::class);
  */
 function logsTmpDir(): string
 {
-    $dir = storage_path('framework/testing/logs-' . Str::random(8));
+    $dir = storage_path('framework/testing/logs-'.Str::random(8));
     mkdir($dir, 0775, true);
 
     return $dir;

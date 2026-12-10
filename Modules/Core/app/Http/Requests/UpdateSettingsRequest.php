@@ -14,9 +14,9 @@ class UpdateSettingsRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'settings'          => 'required|array',
-            'settings.*.key'    => 'required|string|max:100',
-            'settings.*.value'  => 'nullable|string',
+            'settings' => 'required|array',
+            'settings.*.key' => 'required|string|max:100',
+            'settings.*.value' => 'nullable|string',
         ];
     }
 }

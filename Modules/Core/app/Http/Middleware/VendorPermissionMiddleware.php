@@ -21,9 +21,7 @@ class VendorPermissionMiddleware
 {
     use ApiResponse;
 
-    public function __construct(private VendorContextService $contexts)
-    {
-    }
+    public function __construct(private VendorContextService $contexts) {}
 
     public function handle(Request $request, Closure $next, string ...$permissions)
     {
@@ -40,11 +38,11 @@ class VendorPermissionMiddleware
         }
 
         Log::channel('security')->warning('Unauthorized vendor staff access', [
-            'user_id'     => $request->user()?->id,
-            'vendor_id'   => $context->vendor->id,
-            'staff_id'    => $context->staff?->id,
+            'user_id' => $request->user()?->id,
+            'vendor_id' => $context->vendor->id,
+            'staff_id' => $context->staff?->id,
             'permissions' => $permissions,
-            'url'         => $request->fullUrl(),
+            'url' => $request->fullUrl(),
         ]);
 
         return $this->forbiddenResponse(

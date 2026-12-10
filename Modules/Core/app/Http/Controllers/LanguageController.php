@@ -2,11 +2,11 @@
 
 namespace Modules\Core\Http\Controllers;
 
-use Modules\Core\Models\Language;
-use Modules\Core\Http\Resources\LanguageResource;
-use Modules\Core\Traits\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Modules\Core\Http\Resources\LanguageResource;
+use Modules\Core\Models\Language;
+use Modules\Core\Traits\ApiResponse;
 
 class LanguageController
 {
@@ -15,6 +15,7 @@ class LanguageController
     public function index(): JsonResponse
     {
         $languages = Language::active()->orderBy('name')->get();
+
         return $this->successResponse(LanguageResource::collection($languages));
     }
 
@@ -34,8 +35,8 @@ class LanguageController
     public function store(Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'name'      => 'required|string|max:80',
-            'code'      => 'required|string|max:10|unique:languages,code',
+            'name' => 'required|string|max:80',
+            'code' => 'required|string|max:10|unique:languages,code',
             'direction' => 'nullable|string|in:ltr,rtl',
             'is_default' => 'boolean',
             'is_active' => 'boolean',
@@ -53,8 +54,8 @@ class LanguageController
     public function update(Language $language, Request $request): JsonResponse
     {
         $validated = $request->validate([
-            'name'      => 'sometimes|string|max:80',
-            'code'      => 'sometimes|string|max:10|unique:languages,code,' . $language->id,
+            'name' => 'sometimes|string|max:80',
+            'code' => 'sometimes|string|max:10|unique:languages,code,'.$language->id,
             'direction' => 'nullable|string|in:ltr,rtl',
             'is_default' => 'boolean',
             'is_active' => 'boolean',
@@ -62,7 +63,7 @@ class LanguageController
 
         $language->update($validated);
 
-        if (!empty($validated['is_default'])) {
+        if (! empty($validated['is_default'])) {
             Language::where('id', '!=', $language->id)->update(['is_default' => false]);
         }
 
@@ -75,6 +76,7 @@ class LanguageController
             return $this->errorResponse('Cannot delete the default language.', null, 400);
         }
         $language->delete();
+
         return $this->noContentResponse('Language deleted.');
     }
 }

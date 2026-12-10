@@ -33,9 +33,7 @@ class BackupService
 {
     public const FORMAT = 1;
 
-    public function __construct(private BackupCipher $cipher)
-    {
-    }
+    public function __construct(private BackupCipher $cipher) {}
 
     public function directory(): string
     {
@@ -87,7 +85,7 @@ class BackupService
                 'path' => $newest,
                 'created_at' => null,
                 'directory' => $directory,
-                'detail' => 'the newest manifest (' . basename($newest) . ') has no created_at',
+                'detail' => 'the newest manifest ('.basename($newest).') has no created_at',
             ];
         }
 
@@ -99,7 +97,7 @@ class BackupService
                 'path' => $newest,
                 'created_at' => $created,
                 'directory' => $directory,
-                'detail' => 'the newest manifest (' . basename($newest) . ") has an unreadable created_at: {$created}",
+                'detail' => 'the newest manifest ('.basename($newest).") has an unreadable created_at: {$created}",
             ];
         }
 
@@ -111,7 +109,7 @@ class BackupService
             'path' => $newest,
             'created_at' => $at->toIso8601String(),
             'directory' => $directory,
-            'detail' => 'newest backup ' . basename($newest) . ' written ' . $at->toIso8601String(),
+            'detail' => 'newest backup '.basename($newest).' written '.$at->toIso8601String(),
         ];
     }
 
@@ -124,7 +122,7 @@ class BackupService
         $connection = DB::connection();
         $driver = $connection->getDriverName();
         $directory = $this->directory();
-        $base = 'backup-' . now()->format('Ymd-His') . '-' . bin2hex(random_bytes(3));
+        $base = 'backup-'.now()->format('Ymd-His').'-'.bin2hex(random_bytes(3));
         $file = "{$directory}/{$base}.sql.gz";
 
         $tables = $this->counts($connection, $driver);
@@ -151,7 +149,7 @@ class BackupService
 
         file_put_contents(
             $manifestPath,
-            json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n",
+            json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n",
         );
 
         $manifest['manifest'] = $manifestPath;
@@ -163,7 +161,7 @@ class BackupService
             // `backups:fetch` and retention do not have to guess object names.
             file_put_contents(
                 $manifestPath,
-                json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n",
+                json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n",
             );
         }
 
@@ -218,7 +216,7 @@ class BackupService
             'No off-site disk is configured (BACKUP_OFFSITE_DISK).',
         );
 
-        $file = dirname($manifestPath) . '/' . (string) ($manifest['file'] ?? '');
+        $file = dirname($manifestPath).'/'.(string) ($manifest['file'] ?? '');
 
         if (! is_file($file)) {
             throw new RuntimeException("Cannot ship the backup: {$file} is missing.");
@@ -239,8 +237,8 @@ class BackupService
         }
 
         $base = basename($manifestPath, '.json');
-        $object = $this->offsitePath($base . '.sql.gz.enc');
-        $manifestObject = $this->offsitePath($base . '.json');
+        $object = $this->offsitePath($base.'.sql.gz.enc');
+        $manifestObject = $this->offsitePath($base.'.json');
 
         $offsite = [
             'disk' => $diskName,
@@ -385,7 +383,7 @@ class BackupService
             return $fail();
         }
 
-        $add('offsite', true, "{$diskName}:{$object} shipped " . ($offsite['shipped_at'] ?? 'unknown'));
+        $add('offsite', true, "{$diskName}:{$object} shipped ".($offsite['shipped_at'] ?? 'unknown'));
 
         if (! $disk->exists($object)) {
             $add('object', false, "missing from {$diskName}: {$object}");
@@ -448,7 +446,7 @@ class BackupService
             $opened = $this->cipher->openStream($sealedPath, (string) $target);
         } catch (Throwable $e) {
             $discard();
-            $add('decrypt', false, 'cannot open the sealed object: ' . $e->getMessage());
+            $add('decrypt', false, 'cannot open the sealed object: '.$e->getMessage());
 
             return $fail();
         }
@@ -548,7 +546,7 @@ class BackupService
             ];
         }
 
-        $file = dirname($manifestPath) . '/' . (string) ($manifest['file'] ?? '');
+        $file = dirname($manifestPath).'/'.(string) ($manifest['file'] ?? '');
         $result = $this->check($manifest, $file, $restore, $keepScratch, $file);
 
         array_unshift($result['checks'], [
@@ -662,14 +660,14 @@ class BackupService
                 try {
                     $opened = $this->cipher->openStreamWith($oldKey, $sealedPath, $plainPath);
                 } catch (Throwable $e) {
-                    $objects[] = ['object' => $object, 'status' => 'failed', 'detail' => 'the previous key does not open it: ' . $e->getMessage()];
+                    $objects[] = ['object' => $object, 'status' => 'failed', 'detail' => 'the previous key does not open it: '.$e->getMessage()];
                     $failed++;
 
                     continue;
                 }
 
                 if ($dryRun) {
-                    $objects[] = ['object' => $object, 'status' => 'would-rotate', 'detail' => number_format($opened['plaintext_bytes']) . ' byte(s) would be re-sealed'];
+                    $objects[] = ['object' => $object, 'status' => 'would-rotate', 'detail' => number_format($opened['plaintext_bytes']).' byte(s) would be re-sealed'];
                     $rotated++;
 
                     continue;
@@ -718,7 +716,7 @@ class BackupService
                     continue;
                 }
 
-                $objects[] = ['object' => $object, 'status' => 'rotated', 'detail' => number_format($opened['plaintext_bytes']) . ' byte(s) re-sealed'];
+                $objects[] = ['object' => $object, 'status' => 'rotated', 'detail' => number_format($opened['plaintext_bytes']).' byte(s) re-sealed'];
                 $rotated++;
             } finally {
                 @unlink($sealedPath);
@@ -794,7 +792,7 @@ class BackupService
             fclose($out);
         }
 
-        return ['ok' => true, 'detail' => number_format($bytes) . ' byte(s) downloaded', 'sha256' => hash_final($hash), 'bytes' => $bytes];
+        return ['ok' => true, 'detail' => number_format($bytes).' byte(s) downloaded', 'sha256' => hash_final($hash), 'bytes' => $bytes];
     }
 
     /**
@@ -827,7 +825,7 @@ class BackupService
 
         // The local manifest records the same block; a stale digest there would
         // make a later local check disagree with the bucket.
-        $local = $this->storagePath() . '/' . basename($path);
+        $local = $this->storagePath().'/'.basename($path);
 
         if (is_file($local)) {
             $decoded = $this->readManifest($local);
@@ -855,7 +853,7 @@ class BackupService
             $checks[] = ['check' => $check, 'ok' => $ok, 'detail' => $detail];
         };
         $drill = 'none';
-        $add('format', ($manifest['format'] ?? null) === self::FORMAT, 'format ' . ($manifest['format'] ?? 'missing') . ' (this build reads ' . self::FORMAT . ')');
+        $add('format', ($manifest['format'] ?? null) === self::FORMAT, 'format '.($manifest['format'] ?? 'missing').' (this build reads '.self::FORMAT.')');
 
         $exists = is_file($file);
         $add('file', $exists, $exists ? $label : "missing: {$label}");
@@ -865,10 +863,10 @@ class BackupService
         }
 
         $bytes = (int) filesize($file);
-        $add('size', $bytes === (int) ($manifest['bytes'] ?? -1), "{$bytes} byte(s), manifest says " . ($manifest['bytes'] ?? 'nothing'));
+        $add('size', $bytes === (int) ($manifest['bytes'] ?? -1), "{$bytes} byte(s), manifest says ".($manifest['bytes'] ?? 'nothing'));
 
         $digest = (string) hash_file('sha256', $file);
-        $add('checksum', hash_equals((string) ($manifest['sha256'] ?? ''), $digest), 'sha256 ' . $digest);
+        $add('checksum', hash_equals((string) ($manifest['sha256'] ?? ''), $digest), 'sha256 '.$digest);
 
         $tables = (array) ($manifest['tables'] ?? []);
         $driver = (string) ($manifest['driver'] ?? '');
@@ -877,10 +875,10 @@ class BackupService
             $drill = 'sqlite-restore';
             [$ok, $detail] = $this->sqliteDrill($file, $tables);
             $add('restore', $ok, $detail);
-            $add('tables', $ok, $ok ? count($tables) . ' table(s) restored with matching row counts' : 'row counts differ after restore');
+            $add('tables', $ok, $ok ? count($tables).' table(s) restored with matching row counts' : 'row counts differ after restore');
         } else {
             $scan = $this->scanGzip($file, array_map(
-                fn (string $table) => 'CREATE TABLE `' . $table . '`',
+                fn (string $table) => 'CREATE TABLE `'.$table.'`',
                 array_keys($tables),
             ));
 
@@ -889,8 +887,8 @@ class BackupService
             if ($scan['ok']) {
                 $missing = array_keys(array_filter($scan['found'], fn (bool $found) => ! $found));
                 $add('tables', $missing === [], $missing === []
-                    ? count($tables) . ' table(s) present in the dump'
-                    : 'missing from the dump: ' . implode(', ', array_slice($missing, 0, 5)));
+                    ? count($tables).' table(s) present in the dump'
+                    : 'missing from the dump: '.implode(', ', array_slice($missing, 0, 5)));
             }
 
             if ($restore) {
@@ -927,7 +925,7 @@ class BackupService
             $offsiteDeleted = array_merge($offsiteDeleted, $this->removeOffsite($manifest, $manifestPath));
 
             if (isset($manifest['file'])) {
-                $file = dirname($manifestPath) . '/' . (string) $manifest['file'];
+                $file = dirname($manifestPath).'/'.(string) $manifest['file'];
 
                 if (is_file($file)) {
                     @unlink($file);
@@ -972,7 +970,7 @@ class BackupService
 
         if ($objects === []) {
             $base = basename($manifestPath, '.json');
-            $objects = [$this->offsitePath($base . '.json'), $this->offsitePath($base . '.sql.gz.enc')];
+            $objects = [$this->offsitePath($base.'.json'), $this->offsitePath($base.'.sql.gz.enc')];
         }
 
         $disk = Storage::disk($diskName);
@@ -1005,7 +1003,7 @@ class BackupService
      */
     private function manifestFiles(): array
     {
-        $files = glob($this->storagePath() . '/backup-*.json') ?: [];
+        $files = glob($this->storagePath().'/backup-*.json') ?: [];
 
         usort($files, function (string $left, string $right): int {
             $a = (string) ($this->readManifest($left)['created_at'] ?? '');
@@ -1076,15 +1074,15 @@ class BackupService
 
         $arguments = [
             $binary,
-            '--host=' . ($config['host'] ?? '127.0.0.1'),
-            '--port=' . ($config['port'] ?? '3306'),
-            '--user=' . ($config['username'] ?? 'root'),
+            '--host='.($config['host'] ?? '127.0.0.1'),
+            '--port='.($config['port'] ?? '3306'),
+            '--user='.($config['username'] ?? 'root'),
             '--single-transaction',
             '--quick',
             '--skip-lock-tables',
             '--routines',
             '--no-tablespaces',
-            '--default-character-set=' . ($config['charset'] ?? 'utf8mb4'),
+            '--default-character-set='.($config['charset'] ?? 'utf8mb4'),
         ];
 
         // MySQL 8 dumps carry the server's executed GTID set, which an import
@@ -1124,7 +1122,7 @@ class BackupService
         if (! $process->isSuccessful()) {
             @unlink($file);
 
-            throw new RuntimeException('mysqldump failed: ' . trim($errors !== '' ? $errors : $process->getErrorOutput()));
+            throw new RuntimeException('mysqldump failed: '.trim($errors !== '' ? $errors : $process->getErrorOutput()));
         }
     }
 
@@ -1138,7 +1136,7 @@ class BackupService
     private function dumpSqlite(ConnectionInterface $connection): string
     {
         $pdo = $connection->getPdo();
-        $sql = "-- logical backup, format " . self::FORMAT . "\nPRAGMA foreign_keys=OFF;\nBEGIN TRANSACTION;\n";
+        $sql = '-- logical backup, format '.self::FORMAT."\nPRAGMA foreign_keys=OFF;\nBEGIN TRANSACTION;\n";
 
         foreach ($this->tableNames($connection, 'sqlite') as $table) {
             $schema = $connection->selectOne('select sql from sqlite_master where type = ? and name = ?', ['table', $table]);
@@ -1152,11 +1150,11 @@ class BackupService
 
             $columns = array_map(
                 fn (object $column) => (string) $column->name,
-                $connection->select('PRAGMA table_info("' . str_replace('"', '""', $table) . '")'),
+                $connection->select('PRAGMA table_info("'.str_replace('"', '""', $table).'")'),
             );
 
-            $quoted = implode(', ', array_map(fn (string $column) => '"' . str_replace('"', '""', $column) . '"', $columns));
-            $into = 'INSERT INTO "' . str_replace('"', '""', $table) . "\" ({$quoted}) VALUES (";
+            $quoted = implode(', ', array_map(fn (string $column) => '"'.str_replace('"', '""', $column).'"', $columns));
+            $into = 'INSERT INTO "'.str_replace('"', '""', $table)."\" ({$quoted}) VALUES (";
 
             foreach ($connection->table($table)->cursor() as $row) {
                 $values = array_map(
@@ -1164,11 +1162,11 @@ class BackupService
                     $columns,
                 );
 
-                $sql .= $into . implode(', ', $values) . ");\n";
+                $sql .= $into.implode(', ', $values).");\n";
             }
         }
 
-        return $sql . "\nCOMMIT;\n";
+        return $sql."\nCOMMIT;\n";
     }
 
     private function literal(PDO $pdo, mixed $value): string
@@ -1216,18 +1214,18 @@ class BackupService
         @unlink($temp);
 
         try {
-            $pdo = new PDO('sqlite:' . $temp, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+            $pdo = new PDO('sqlite:'.$temp, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
             $pdo->exec($contents['sql']);
 
             $restored = [];
             foreach ($pdo->query("select name from sqlite_master where type = 'table' and name not like 'sqlite_%'") as $row) {
                 $name = (string) $row['name'];
-                $restored[$name] = (int) $pdo->query('select count(*) from "' . str_replace('"', '""', $name) . '"')->fetchColumn();
+                $restored[$name] = (int) $pdo->query('select count(*) from "'.str_replace('"', '""', $name).'"')->fetchColumn();
             }
 
             $pdo = null;
         } catch (Throwable $e) {
-            return [false, 'restore failed: ' . $e->getMessage()];
+            return [false, 'restore failed: '.$e->getMessage()];
         } finally {
             @unlink($temp);
         }
@@ -1245,10 +1243,10 @@ class BackupService
         }
 
         if ($mismatches !== []) {
-            return [false, 'restored database differs: ' . implode('; ', array_slice($mismatches, 0, 5))];
+            return [false, 'restored database differs: '.implode('; ', array_slice($mismatches, 0, 5))];
         }
 
-        return [true, count($tables) . ' table(s) restored into a temporary database with matching row counts'];
+        return [true, count($tables).' table(s) restored into a temporary database with matching row counts'];
     }
 
     /**
@@ -1280,20 +1278,20 @@ class BackupService
 
         try {
             $server = $this->mysqlPdo($config, null);
-            $server->exec('DROP DATABASE IF EXISTS `' . $scratch . '`');
-            $server->exec('CREATE DATABASE `' . $scratch . '` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
+            $server->exec('DROP DATABASE IF EXISTS `'.$scratch.'`');
+            $server->exec('CREATE DATABASE `'.$scratch.'` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci');
         } catch (Throwable $e) {
-            return ['ok' => false, 'detail' => 'cannot create the scratch database: ' . $e->getMessage()];
+            return ['ok' => false, 'detail' => 'cannot create the scratch database: '.$e->getMessage()];
         }
 
         try {
             $process = new Process([
                 (string) config('ecommerce.backups.mysql', 'mysql'),
-                '--host=' . ($config['host'] ?? '127.0.0.1'),
-                '--port=' . ($config['port'] ?? '3306'),
-                '--user=' . ($config['username'] ?? 'root'),
-                '--default-character-set=' . ($config['charset'] ?? 'utf8mb4'),
-                '--database=' . $scratch,
+                '--host='.($config['host'] ?? '127.0.0.1'),
+                '--port='.($config['port'] ?? '3306'),
+                '--user='.($config['username'] ?? 'root'),
+                '--default-character-set='.($config['charset'] ?? 'utf8mb4'),
+                '--database='.$scratch,
             ], null, ['MYSQL_PWD' => (string) ($config['password'] ?? '')]);
             $process->setTimeout(1800);
 
@@ -1311,7 +1309,7 @@ class BackupService
             }
 
             if (! $process->isSuccessful()) {
-                return ['ok' => false, 'detail' => 'mysql import failed: ' . trim($process->getErrorOutput())];
+                return ['ok' => false, 'detail' => 'mysql import failed: '.trim($process->getErrorOutput())];
             }
 
             $pdo = $this->mysqlPdo($config, $scratch);
@@ -1319,9 +1317,10 @@ class BackupService
 
             foreach ($tables as $table => $expected) {
                 try {
-                    $actual = (int) $pdo->query('SELECT COUNT(*) FROM `' . $table . '`')->fetchColumn();
+                    $actual = (int) $pdo->query('SELECT COUNT(*) FROM `'.$table.'`')->fetchColumn();
                 } catch (Throwable) {
                     $mismatches[] = "{$table}: missing";
+
                     continue;
                 }
 
@@ -1333,20 +1332,20 @@ class BackupService
             $pdo = null;
 
             if ($mismatches !== []) {
-                return ['ok' => false, 'detail' => 'restored database differs: ' . implode('; ', array_slice($mismatches, 0, 5))];
+                return ['ok' => false, 'detail' => 'restored database differs: '.implode('; ', array_slice($mismatches, 0, 5))];
             }
 
             return [
                 'ok' => true,
-                'detail' => count($tables) . " table(s) imported into {$scratch} with matching row counts"
-                    . ($keepScratch ? ' (kept)' : ''),
+                'detail' => count($tables)." table(s) imported into {$scratch} with matching row counts"
+                    .($keepScratch ? ' (kept)' : ''),
             ];
         } catch (Throwable $e) {
-            return ['ok' => false, 'detail' => 'restore failed: ' . $e->getMessage()];
+            return ['ok' => false, 'detail' => 'restore failed: '.$e->getMessage()];
         } finally {
             if (! $keepScratch) {
                 try {
-                    $this->mysqlPdo($config, null)->exec('DROP DATABASE IF EXISTS `' . $scratch . '`');
+                    $this->mysqlPdo($config, null)->exec('DROP DATABASE IF EXISTS `'.$scratch.'`');
                 } catch (Throwable) {
                     // A leftover scratch database is harmless; the next drill drops it.
                 }
@@ -1363,7 +1362,7 @@ class BackupService
             'mysql:host=%s;port=%s%s;charset=%s',
             $config['host'] ?? '127.0.0.1',
             $config['port'] ?? '3306',
-            $database === null ? '' : ';dbname=' . $database,
+            $database === null ? '' : ';dbname='.$database,
             $config['charset'] ?? 'utf8mb4',
         );
 
@@ -1402,7 +1401,7 @@ class BackupService
 
         gzclose($handle);
 
-        return ['ok' => true, 'sql' => $sql, 'detail' => number_format(strlen($sql)) . ' byte(s) decompressed'];
+        return ['ok' => true, 'sql' => $sql, 'detail' => number_format(strlen($sql)).' byte(s) decompressed'];
     }
 
     /**
@@ -1434,7 +1433,7 @@ class BackupService
             }
 
             $bytes += strlen($chunk);
-            $haystack = $carry . $chunk;
+            $haystack = $carry.$chunk;
 
             foreach ($found as $needle => $seen) {
                 if (! $seen && str_contains($haystack, (string) $needle)) {
@@ -1451,6 +1450,6 @@ class BackupService
             return ['ok' => false, 'detail' => 'the gzip stream is empty', 'found' => $found];
         }
 
-        return ['ok' => true, 'detail' => number_format($bytes) . ' byte(s) decompressed to the end', 'found' => $found];
+        return ['ok' => true, 'detail' => number_format($bytes).' byte(s) decompressed to the end', 'found' => $found];
     }
 }

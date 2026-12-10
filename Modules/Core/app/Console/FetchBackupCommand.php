@@ -3,6 +3,7 @@
 namespace Modules\Core\Console;
 
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Storage;
 use Modules\Core\Services\BackupService;
 
 class FetchBackupCommand extends Command
@@ -35,7 +36,7 @@ class FetchBackupCommand extends Command
         $base = preg_replace('/\.sql\.gz\.enc$/', '', basename((string) $pull['object']))
             ?: basename((string) $pull['object']);
 
-        $destination = (string) ($this->option('to') ?: $backups->directory() . '/restore/' . $base . '.sql.gz');
+        $destination = (string) ($this->option('to') ?: $backups->directory().'/restore/'.$base.'.sql.gz');
         $directory = dirname($destination);
 
         if (! is_dir($directory) && ! @mkdir($directory, 0775, true) && ! is_dir($directory)) {
@@ -97,7 +98,7 @@ class FetchBackupCommand extends Command
         }
 
         foreach ($manifests as $manifest) {
-            $decoded = json_decode((string) \Illuminate\Support\Facades\Storage::disk($disk)->get($manifest), true);
+            $decoded = json_decode((string) Storage::disk($disk)->get($manifest), true);
 
             $this->line(sprintf(
                 '%s  %s  %s  %d table(s)',
@@ -118,6 +119,6 @@ class FetchBackupCommand extends Command
         }
 
         return "Restore it with: gunzip -c {$file} | mysql --host=<host> --user=<user> {$database}"
-            . ' — import into a scratch database first and compare row counts with the manifest.';
+            .' — import into a scratch database first and compare row counts with the manifest.';
     }
 }
