@@ -17,7 +17,7 @@ class StoreRoleRequest extends FormRequest
             'name' => 'required|string|max:100|unique:roles,name',
             'display_name' => 'nullable|string|max:150',
             'description' => 'nullable|string|max:500',
-            'guard_name'  => 'nullable|string|max:50|in:web,api',
+            'guard_name' => 'nullable|string|max:50|in:web,api',
             'permissions' => 'nullable|array',
             'permissions.*' => 'string|exists:permissions,name',
         ];

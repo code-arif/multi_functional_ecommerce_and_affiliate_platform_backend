@@ -120,10 +120,10 @@ class AdminStaffAccessTest extends TestCase
             if (! in_array(PermissionMiddleware::class, $middleware, true)
                 && ! in_array('permission', $middleware, true)
                 && ! collect($middleware)->contains(fn ($m) => str_contains((string) $m, 'permission'))) {
-                $ungated[] = implode('|', $route->methods()) . ' ' . $uri;
+                $ungated[] = implode('|', $route->methods()).' '.$uri;
             }
         }
 
-        $this->assertSame([], $ungated, 'Every /admin route must declare a permission: ' . implode(', ', $ungated));
+        $this->assertSame([], $ungated, 'Every /admin route must declare a permission: '.implode(', ', $ungated));
     }
 }

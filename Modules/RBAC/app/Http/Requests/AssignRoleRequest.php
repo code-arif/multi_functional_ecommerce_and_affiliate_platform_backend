@@ -15,7 +15,7 @@ class AssignRoleRequest extends FormRequest
     {
         return [
             'user_uuid' => 'required|exists:users,uuid',
-            'roles'   => 'required|array',
+            'roles' => 'required|array',
             'roles.*' => 'string|exists:roles,name',
         ];
     }
@@ -24,9 +24,9 @@ class AssignRoleRequest extends FormRequest
     {
         return [
             'user_uuid.required' => 'User UUID is required.',
-            'user_uuid.exists'   => 'The selected user does not exist.',
-            'roles.required'     => 'At least one role is required.',
-            'roles.*.exists'     => 'One or more selected roles do not exist.',
+            'user_uuid.exists' => 'The selected user does not exist.',
+            'roles.required' => 'At least one role is required.',
+            'roles.*.exists' => 'One or more selected roles do not exist.',
         ];
     }
 }

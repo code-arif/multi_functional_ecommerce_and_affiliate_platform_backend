@@ -118,7 +118,7 @@ class RBACSeeder extends Seeder
             Permission::findOrCreate($permission, 'web');
         }
 
-        $this->command?->info('Permissions seeded: ' . count($permissions));
+        $this->command?->info('Permissions seeded: '.count($permissions));
     }
 
     private function createRoles(): void
@@ -230,12 +230,12 @@ class RBACSeeder extends Seeder
             [
                 'name' => 'Super Admin',
                 'password' => Hash::make('12345678'),
-                'status'   => 'active',
+                'status' => 'active',
                 'email_verified_at' => now(),
             ]
         );
 
-        if (!$admin->hasRole('super-admin')) {
+        if (! $admin->hasRole('super-admin')) {
             $admin->assignRole('super-admin');
             $this->command?->info("Super-admin role assigned to {$admin->email}");
         }

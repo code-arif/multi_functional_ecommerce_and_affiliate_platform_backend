@@ -7,12 +7,12 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Modules\Core\Traits\ApiResponse;
 use Modules\RBAC\Http\Requests\StoreRoleRequest;
-use Symfony\Component\HttpKernel\Exception\HttpException;
 use Modules\RBAC\Http\Requests\SyncRolePermissionsRequest;
 use Modules\RBAC\Http\Requests\UpdateRoleRequest;
 use Modules\RBAC\Services\RBACService;
 use Modules\RBAC\Transformers\RoleListResource;
 use Modules\RBAC\Transformers\RoleResource;
+use Symfony\Component\HttpKernel\Exception\HttpException;
 
 class RoleController
 {
@@ -26,7 +26,7 @@ class RoleController
     public function index(Request $request): JsonResponse
     {
         $roles = $this->rbacService->listRoles($request->only([
-            'search', 'guard', 'sort', 'order', 'per_page'
+            'search', 'guard', 'sort', 'order', 'per_page',
         ]));
 
         return $this->paginatedResponse(
@@ -54,6 +54,7 @@ class RoleController
     public function store(StoreRoleRequest $request): JsonResponse
     {
         $role = $this->rbacService->createRole($request->validated());
+
         return $this->createdResponse(
             new RoleResource($role),
             'Role created successfully.'
@@ -66,6 +67,7 @@ class RoleController
     public function update(UpdateRoleRequest $request, int $id): JsonResponse
     {
         $role = $this->rbacService->updateRole($id, $request->validated(), $request->user());
+
         return $this->successResponse(
             new RoleResource($role),
             'Role updated successfully.'
@@ -94,6 +96,7 @@ class RoleController
     public function syncPermissions(SyncRolePermissionsRequest $request, int $id): JsonResponse
     {
         $role = $this->rbacService->syncRolePermissions($id, $request->validated('permissions'), $request->user());
+
         return $this->successResponse(
             new RoleResource($role),
             'Permissions synced successfully.'

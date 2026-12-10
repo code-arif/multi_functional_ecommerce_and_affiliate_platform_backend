@@ -23,13 +23,13 @@ class UpdateAdminStaffRequest extends FormRequest
                 ->value('id');
 
         return [
-            'name'     => 'sometimes|required|string|max:100',
-            'email'    => ['sometimes', 'required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($userId)],
-            'phone'    => ['nullable', 'string', 'max:20', Rule::unique('users', 'phone')->ignore($userId)],
-            'role'     => 'sometimes|string|exists:roles,name',
-            'roles'    => 'sometimes|array|min:1',
-            'roles.*'  => 'string|exists:roles,name',
-            'status'   => 'sometimes|string|in:active,inactive,banned',
+            'name' => 'sometimes|required|string|max:100',
+            'email' => ['sometimes', 'required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($userId)],
+            'phone' => ['nullable', 'string', 'max:20', Rule::unique('users', 'phone')->ignore($userId)],
+            'role' => 'sometimes|string|exists:roles,name',
+            'roles' => 'sometimes|array|min:1',
+            'roles.*' => 'string|exists:roles,name',
+            'status' => 'sometimes|string|in:active,inactive,banned',
             'password' => 'nullable|string|min:8|confirmed',
         ];
     }

@@ -16,7 +16,7 @@ class EventServiceProvider extends ServiceProvider
      * @var array<class-string, class-string>
      */
     protected $policies = [
-        Role::class       => RolePolicy::class,
+        Role::class => RolePolicy::class,
         Permission::class => PermissionPolicy::class,
     ];
 

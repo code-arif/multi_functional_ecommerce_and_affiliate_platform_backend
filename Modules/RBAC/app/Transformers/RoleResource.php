@@ -2,7 +2,6 @@
 
 namespace Modules\RBAC\Transformers;
 
-use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 class RoleResource extends JsonResource
@@ -17,10 +16,9 @@ class RoleResource extends JsonResource
             'guard_name' => $this->guard_name,
             'users_count' => $this->whenCounted('users', $this->users_count),
             'permissions' => PermissionResource::collection($this->whenLoaded('permissions')),
-            'permissions_list' => $this->whenLoaded('permissions', fn() => $this->permissions->pluck('name')),
+            'permissions_list' => $this->whenLoaded('permissions', fn () => $this->permissions->pluck('name')),
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
         ];
     }
 }
-

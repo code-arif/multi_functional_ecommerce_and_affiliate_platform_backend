@@ -40,9 +40,9 @@ class UserRoleController
         );
 
         return $this->successResponse([
-            'user'  => [
-                'uuid'  => $user->uuid,
-                'name'  => $user->name,
+            'user' => [
+                'uuid' => $user->uuid,
+                'name' => $user->name,
                 'email' => $user->email,
             ],
             'roles' => $user->roles->pluck('name'),
@@ -57,6 +57,7 @@ class UserRoleController
         $permissions = $this->rbacService->getUserPermissions(
             User::findByUuidOrFail($userId)->id
         );
+
         return $this->successResponse($permissions->pluck('name'));
     }
 
@@ -66,8 +67,9 @@ class UserRoleController
     public function myRoles(Request $request): JsonResponse
     {
         $user = $request->user()->load('roles.permissions');
+
         return $this->successResponse([
-            'roles'       => $user->roles->pluck('name'),
+            'roles' => $user->roles->pluck('name'),
             'permissions' => $user->getAllPermissions()
                 ->pluck('name')
                 ->unique()

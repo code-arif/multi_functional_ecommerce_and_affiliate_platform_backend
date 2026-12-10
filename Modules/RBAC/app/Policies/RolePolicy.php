@@ -25,7 +25,7 @@ class RolePolicy
     public function update(User $user, Role $role): bool
     {
         // Prevent non-super-admins from modifying super-admin role
-        if ($role->name === 'super-admin' && !$user->hasRole('super-admin')) {
+        if ($role->name === 'super-admin' && ! $user->hasRole('super-admin')) {
             return false;
         }
 
@@ -44,7 +44,7 @@ class RolePolicy
 
     public function syncPermissions(User $user, Role $role): bool
     {
-        if ($role->name === 'super-admin' && !$user->hasRole('super-admin')) {
+        if ($role->name === 'super-admin' && ! $user->hasRole('super-admin')) {
             return false;
         }
 

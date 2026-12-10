@@ -14,7 +14,7 @@ class SyncRolePermissionsRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'permissions'   => 'required|array',
+            'permissions' => 'required|array',
             'permissions.*' => 'string|exists:permissions,name',
         ];
     }
@@ -22,8 +22,8 @@ class SyncRolePermissionsRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'permissions.required'  => 'Permissions list is required.',
-            'permissions.*.exists'  => 'One or more selected permissions do not exist.',
+            'permissions.required' => 'Permissions list is required.',
+            'permissions.*.exists' => 'One or more selected permissions do not exist.',
         ];
     }
 }

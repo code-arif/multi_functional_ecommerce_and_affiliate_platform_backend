@@ -2,7 +2,6 @@
 
 namespace Modules\RBAC\Transformers;
 
-use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
 class RoleListResource extends JsonResource
@@ -20,4 +19,3 @@ class RoleListResource extends JsonResource
         ];
     }
 }
-

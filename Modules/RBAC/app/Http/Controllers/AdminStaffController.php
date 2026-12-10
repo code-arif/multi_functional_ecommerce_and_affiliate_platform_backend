@@ -38,10 +38,10 @@ class AdminStaffController
 
         $data = (new AdminStaffResource($record))->toArray(request());
         $data['activity_logs'] = $logs->map(fn ($log) => [
-            'id'         => $log->id,
-            'module'     => $log->module,
-            'action'     => $log->action,
-            'ip'         => $log->ip,
+            'id' => $log->id,
+            'module' => $log->module,
+            'action' => $log->action,
+            'ip' => $log->ip,
             'created_at' => $log->created_at,
         ])->values();
 

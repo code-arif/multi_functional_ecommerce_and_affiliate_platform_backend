@@ -24,7 +24,7 @@ class PermissionController
     public function index(Request $request): JsonResponse
     {
         $permissions = $this->rbacService->listPermissions($request->only([
-            'search', 'group', 'guard', 'sort', 'order', 'per_page'
+            'search', 'group', 'guard', 'sort', 'order', 'per_page',
         ]));
 
         return $this->paginatedResponse(
@@ -38,6 +38,7 @@ class PermissionController
     public function show(int $id): JsonResponse
     {
         $permission = $this->rbacService->getPermission($id);
+
         return $this->successResponse(new PermissionResource($permission));
     }
 
@@ -47,6 +48,7 @@ class PermissionController
     public function store(StorePermissionRequest $request): JsonResponse
     {
         $permission = $this->rbacService->createPermission($request->validated());
+
         return $this->createdResponse(
             new PermissionResource($permission),
             'Permission created successfully.'
@@ -59,6 +61,7 @@ class PermissionController
     public function update(UpdatePermissionRequest $request, int $id): JsonResponse
     {
         $permission = $this->rbacService->updatePermission($id, $request->validated());
+
         return $this->successResponse(
             new PermissionResource($permission),
             'Permission updated successfully.'
@@ -87,6 +90,7 @@ class PermissionController
     public function groups(): JsonResponse
     {
         $groups = $this->rbacService->getAllPermissionGroups();
+
         return $this->successResponse($groups);
     }
 

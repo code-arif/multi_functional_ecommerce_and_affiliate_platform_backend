@@ -13,6 +13,7 @@ class RBACApiTest extends TestCase
     use RefreshDatabase;
 
     private User $superAdmin;
+
     private User $admin;
 
     protected function setUp(): void
@@ -31,10 +32,10 @@ class RBACApiTest extends TestCase
     {
         $create = $this->actingAs($this->superAdmin, 'sanctum')
             ->postJson('/api/v1/admin/rbac/admins', [
-                'name'                  => 'Ops Moderator',
-                'email'                 => 'ops-mod@example.com',
-                'role'                  => 'moderator',
-                'password'              => 'Password123!',
+                'name' => 'Ops Moderator',
+                'email' => 'ops-mod@example.com',
+                'role' => 'moderator',
+                'password' => 'Password123!',
                 'password_confirmation' => 'Password123!',
             ]);
 
@@ -72,7 +73,7 @@ class RBACApiTest extends TestCase
         $this->actingAs($this->admin, 'sanctum')
             ->postJson('/api/v1/admin/rbac/users/assign', [
                 'user_uuid' => $this->admin->uuid,
-                'roles'     => ['super-admin'],
+                'roles' => ['super-admin'],
             ])
             ->assertForbidden();
     }

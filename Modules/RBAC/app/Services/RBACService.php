@@ -80,7 +80,7 @@ class RBACService
 
         $role = $query->find($id);
 
-        if (!$role) {
+        if (! $role) {
             throw new ModelNotFoundException("Role with ID {$id} not found.");
         }
 
@@ -90,7 +90,7 @@ class RBACService
     public function createRole(array $data): Role
     {
         $roleData = [
-            'name'       => $data['name'],
+            'name' => $data['name'],
             'guard_name' => $data['guard_name'] ?? config('auth.defaults.guard', 'web'),
         ];
 
@@ -103,7 +103,7 @@ class RBACService
 
         $role = Role::create($roleData);
 
-        if (!empty($data['permissions'])) {
+        if (! empty($data['permissions'])) {
             $role->syncPermissions($data['permissions']);
         }
 
@@ -116,7 +116,7 @@ class RBACService
     {
         $role = Role::findOrFail($id);
 
-        if ($role->name === 'super-admin' && $actor && !$actor->hasRole('super-admin')) {
+        if ($role->name === 'super-admin' && $actor && ! $actor->hasRole('super-admin')) {
             abort(403, 'Only a super-admin can modify the super-admin role.');
         }
 
@@ -137,7 +137,7 @@ class RBACService
             $updateData['guard_name'] = $data['guard_name'];
         }
 
-        if (!empty($updateData)) {
+        if (! empty($updateData)) {
             $role->update($updateData);
         }
 
@@ -154,7 +154,7 @@ class RBACService
     {
         $role = Role::find($id);
 
-        if (!$role) {
+        if (! $role) {
             throw new ModelNotFoundException("Role with ID {$id} not found.");
         }
 
@@ -172,7 +172,7 @@ class RBACService
     {
         $role = Role::findOrFail($roleId);
 
-        if ($role->name === 'super-admin' && $actor && !$actor->hasRole('super-admin')) {
+        if ($role->name === 'super-admin' && $actor && ! $actor->hasRole('super-admin')) {
             abort(403, 'Only a super-admin can modify permissions of the super-admin role.');
         }
 
@@ -207,7 +207,7 @@ class RBACService
     public function createPermission(array $data): Permission
     {
         $permData = [
-            'name'       => $data['name'],
+            'name' => $data['name'],
             'guard_name' => $data['guard_name'] ?? config('auth.defaults.guard', 'web'),
         ];
 
@@ -242,7 +242,7 @@ class RBACService
             $updateData['guard_name'] = $data['guard_name'];
         }
 
-        if (!empty($updateData)) {
+        if (! empty($updateData)) {
             $permission->update($updateData);
         }
 
@@ -303,6 +303,7 @@ class RBACService
     public function getUserPermissions(int $userId): Collection
     {
         $user = User::findOrFail($userId);
+
         return $user->getAllPermissions();
     }
 
@@ -314,8 +315,7 @@ class RBACService
                 $sq->where('name', 'like', "%{$s}%")
                     ->orWhere('email', 'like', "%{$s}%");
             }))
-            ->when($filters['role'] ?? null, fn (Builder $q, string $r) =>
-                $q->whereHas('roles', fn (Builder $qr) => $qr->where('name', $r))
+            ->when($filters['role'] ?? null, fn (Builder $q, string $r) => $q->whereHas('roles', fn (Builder $qr) => $qr->where('name', $r))
             )
             ->orderBy($filters['sort'] ?? 'created_at', $filters['order'] ?? 'desc')
             ->paginate($filters['per_page'] ?? 20);
@@ -333,8 +333,7 @@ class RBACService
                     ->orWhere('email', 'like', "%{$s}%")
                     ->orWhere('phone', 'like', "%{$s}%");
             }))
-            ->when($filters['role'] ?? null, fn (Builder $q, string $r) =>
-                $q->whereHas('roles', fn (Builder $qr) => $qr->where('name', $r))
+            ->when($filters['role'] ?? null, fn (Builder $q, string $r) => $q->whereHas('roles', fn (Builder $qr) => $qr->where('name', $r))
             )
             ->when($filters['status'] ?? null, fn (Builder $q, string $st) => $q->where('status', $st))
             ->latest('id')
@@ -347,12 +346,12 @@ class RBACService
         $base = User::query()->whereHas('roles', fn (Builder $q) => $q->whereIn('name', $staffRoles));
 
         return [
-            'total'       => (clone $base)->count(),
+            'total' => (clone $base)->count(),
             'super_admin' => (clone $base)->whereHas('roles', fn (Builder $q) => $q->where('name', 'super-admin'))->count(),
-            'admin'       => (clone $base)->whereHas('roles', fn (Builder $q) => $q->where('name', 'admin'))->count(),
-            'moderator'   => (clone $base)->whereHas('roles', fn (Builder $q) => $q->where('name', 'moderator'))->count(),
-            'finance'     => (clone $base)->whereHas('roles', fn (Builder $q) => $q->where('name', 'finance'))->count(),
-            'support'     => (clone $base)->whereHas('roles', fn (Builder $q) => $q->where('name', 'support'))->count(),
+            'admin' => (clone $base)->whereHas('roles', fn (Builder $q) => $q->where('name', 'admin'))->count(),
+            'moderator' => (clone $base)->whereHas('roles', fn (Builder $q) => $q->where('name', 'moderator'))->count(),
+            'finance' => (clone $base)->whereHas('roles', fn (Builder $q) => $q->where('name', 'finance'))->count(),
+            'support' => (clone $base)->whereHas('roles', fn (Builder $q) => $q->where('name', 'support'))->count(),
         ];
     }
 
@@ -367,7 +366,7 @@ class RBACService
             )
             ->first();
 
-        if (!$user) {
+        if (! $user) {
             throw new ModelNotFoundException('Admin user not found.');
         }
 
@@ -387,16 +386,16 @@ class RBACService
     {
         $roles = isset($data['roles']) ? $data['roles'] : [$data['role']];
 
-        if (in_array('super-admin', $roles, true) && $actor && !$actor->hasRole('super-admin')) {
+        if (in_array('super-admin', $roles, true) && $actor && ! $actor->hasRole('super-admin')) {
             abort(403, 'Only a super-admin can create another super-admin.');
         }
 
         $user = User::create([
-            'name'              => $data['name'],
-            'email'             => $data['email'],
-            'phone'             => $data['phone'] ?? null,
-            'password'          => Hash::make($data['password']),
-            'status'            => $data['status'] ?? 'active',
+            'name' => $data['name'],
+            'email' => $data['email'],
+            'phone' => $data['phone'] ?? null,
+            'password' => Hash::make($data['password']),
+            'status' => $data['status'] ?? 'active',
             'email_verified_at' => now(),
         ]);
 
@@ -419,9 +418,9 @@ class RBACService
         }
 
         $updates = array_filter([
-            'name'   => $data['name'] ?? null,
-            'email'  => $data['email'] ?? null,
-            'phone'  => array_key_exists('phone', $data) ? $data['phone'] : null,
+            'name' => $data['name'] ?? null,
+            'email' => $data['email'] ?? null,
+            'phone' => array_key_exists('phone', $data) ? $data['phone'] : null,
             'status' => $data['status'] ?? null,
         ], fn ($v) => $v !== null);
 
@@ -429,11 +428,11 @@ class RBACService
             $updates['phone'] = null;
         }
 
-        if (!empty($data['password'])) {
+        if (! empty($data['password'])) {
             $updates['password'] = Hash::make($data['password']);
         }
 
-        if (!empty($updates)) {
+        if (! empty($updates)) {
             $target->update($updates);
         }
 
@@ -465,7 +464,7 @@ class RBACService
         }
 
         if ($target->hasRole('super-admin')) {
-            if ($actor && !$actor->hasRole('super-admin')) {
+            if ($actor && ! $actor->hasRole('super-admin')) {
                 abort(403, 'Only a super-admin can delete a super-admin account.');
             }
             if (User::role('super-admin')->count() <= 1) {
@@ -482,11 +481,11 @@ class RBACService
         $assigningSuperAdmin = in_array('super-admin', $newRoles, true);
         $wasSuperAdmin = $target->hasRole('super-admin');
 
-        if (($assigningSuperAdmin || $wasSuperAdmin) && $actor && !$actor->hasRole('super-admin')) {
+        if (($assigningSuperAdmin || $wasSuperAdmin) && $actor && ! $actor->hasRole('super-admin')) {
             abort(403, 'Only a super-admin can assign or modify the super-admin role.');
         }
 
-        if ($wasSuperAdmin && !$assigningSuperAdmin && User::role('super-admin')->count() <= 1) {
+        if ($wasSuperAdmin && ! $assigningSuperAdmin && User::role('super-admin')->count() <= 1) {
             abort(422, 'Cannot remove super-admin role from the last super-admin.');
         }
     }
@@ -498,7 +497,7 @@ class RBACService
         }
 
         if ($target->hasRole('super-admin') && $status !== 'active') {
-            if ($actor && !$actor->hasRole('super-admin')) {
+            if ($actor && ! $actor->hasRole('super-admin')) {
                 abort(403, 'Only a super-admin can change the status of a super-admin account.');
             }
             if (User::role('super-admin')->where('status', 'active')->count() <= 1) {
