@@ -65,6 +65,10 @@ jobs:
       - name: Assert routes compile for caching
         run: php artisan route:cache
 
-      # Style gate deliberately disabled: `pint --test` reports 608 issues
-      # across 837 files, so a full gate is red today. See Part 4b/4c notes in
-      # docs/DEVELOPMENT_PROGRESS.md before enabling it here.
+      - name: Style gate (Pint)
+        run: ./vendor/bin/pint --test
+
+      # The style gate was red (737 files failed on 2026-12-10) and is now
+      # clean: every module was formatted in its own commit, then app/, config/,
+      # routes/, database/, bootstrap/ and tests/. `pint --test` reports PASS
+      # across 1003 files.
