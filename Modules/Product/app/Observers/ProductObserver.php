@@ -39,6 +39,7 @@ class ProductObserver
 
         if (Cache::getStore() instanceof TaggableStore) {
             Cache::tags(['products'])->flush();
+
             return;
         }
 
@@ -48,4 +49,3 @@ class ProductObserver
             : Cache::forever('products_cache_version', 2);
     }
 }
-

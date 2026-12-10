@@ -30,7 +30,7 @@ class NewProductController
         $response = $this->paginatedResponse(ProductListResource::collection($products));
 
         // On initial infinite-scroll load (no cursor yet), include total match count once without running COUNT(*) on scroll pages
-        if ($request->input('pagination') === 'cursor' && !$request->filled('cursor')) {
+        if ($request->input('pagination') === 'cursor' && ! $request->filled('cursor')) {
             $payload = $response->getData(true);
             $payload['pagination']['total'] = $this->productService->getProductsTotal($filters);
             $response->setData($payload);

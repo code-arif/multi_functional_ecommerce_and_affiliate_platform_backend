@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('products', function (Blueprint $table) {
-            if (!Schema::hasColumn('products', 'vendor_id')) {
+            if (! Schema::hasColumn('products', 'vendor_id')) {
                 $table->foreignId('vendor_id')
                     ->nullable()
                     ->after('brand_id')
@@ -17,7 +17,7 @@ return new class extends Migration
                     ->nullOnDelete();
             }
 
-            if (!Schema::hasColumn('products', 'created_by')) {
+            if (! Schema::hasColumn('products', 'created_by')) {
                 $table->foreignId('created_by')
                     ->nullable()
                     ->after('published_at')
@@ -25,7 +25,7 @@ return new class extends Migration
                     ->nullOnDelete();
             }
 
-            if (!Schema::hasColumn('products', 'updated_by')) {
+            if (! Schema::hasColumn('products', 'updated_by')) {
                 $table->foreignId('updated_by')
                     ->nullable()
                     ->after('created_by')

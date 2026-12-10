@@ -61,7 +61,7 @@ class RecommendationApiTest extends TestCase
                 'order_id' => $order->id,
                 'product_id' => $productId,
                 'product_name' => 'Item',
-                'product_sku' => 'SKU-' . $productId,
+                'product_sku' => 'SKU-'.$productId,
                 'unit_price' => 100,
                 'quantity' => 1,
                 'subtotal' => 100,

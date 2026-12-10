@@ -33,12 +33,12 @@ class ProductVideo extends Model
     ];
 
     protected $casts = [
-        'file_size'        => 'integer',
+        'file_size' => 'integer',
         'duration_seconds' => 'integer',
-        'width'            => 'integer',
-        'height'           => 'integer',
-        'is_primary'       => 'boolean',
-        'sort_order'       => 'integer',
+        'width' => 'integer',
+        'height' => 'integer',
+        'is_primary' => 'boolean',
+        'sort_order' => 'integer',
     ];
 
     public function product(): BelongsTo
@@ -59,12 +59,13 @@ class ProductVideo extends Model
         if ($this->external_url) {
             return $this->external_url;
         }
-        if (!$this->video_path) {
+        if (! $this->video_path) {
             return null;
         }
+
         return str_starts_with($this->video_path, 'http')
             ? $this->video_path
-            : asset('storage/' . $this->video_path);
+            : asset('storage/'.$this->video_path);
     }
 
     public function getPosterUrlAttribute(): ?string
@@ -72,7 +73,7 @@ class ProductVideo extends Model
         if ($this->poster_path) {
             return str_starts_with($this->poster_path, 'http')
                 ? $this->poster_path
-                : asset('storage/' . $this->poster_path);
+                : asset('storage/'.$this->poster_path);
         }
 
         if ($this->source_type === 'youtube' && $this->embed_id) {
@@ -84,14 +85,14 @@ class ProductVideo extends Model
 
     public function getEmbedUrlAttribute(): ?string
     {
-        if (!$this->embed_id) {
+        if (! $this->embed_id) {
             return null;
         }
 
         return match ($this->source_type) {
             'youtube' => "https://www.youtube.com/embed/{$this->embed_id}",
-            'vimeo'   => "https://player.vimeo.com/video/{$this->embed_id}",
-            default   => null,
+            'vimeo' => "https://player.vimeo.com/video/{$this->embed_id}",
+            default => null,
         };
     }
 

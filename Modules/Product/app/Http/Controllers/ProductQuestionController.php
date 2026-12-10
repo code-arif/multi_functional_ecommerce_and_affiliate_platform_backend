@@ -27,10 +27,10 @@ class ProductQuestionController
         $product = Product::active()->where('slug', $slug)->firstOrFail();
 
         $validated = $request->validate([
-            'search'   => 'nullable|string|max:120',
-            'status'   => 'nullable|in:all,answered,pending',
+            'search' => 'nullable|string|max:120',
+            'status' => 'nullable|in:all,answered,pending',
             'per_page' => 'nullable|integer|min:1|max:50',
-            'page'     => 'nullable|integer|min:1',
+            'page' => 'nullable|integer|min:1',
         ]);
 
         $res = $this->questionService->getPublicQuestions($product, $validated);
@@ -39,15 +39,15 @@ class ProductQuestionController
         return response()->json([
             'success' => true,
             'message' => 'Product questions retrieved successfully.',
-            'data'    => ProductQuestionResource::collection($paginator->items()),
+            'data' => ProductQuestionResource::collection($paginator->items()),
             'summary' => $res['summary'],
             'pagination' => [
-                'total'        => $paginator->total(),
-                'per_page'     => $paginator->perPage(),
+                'total' => $paginator->total(),
+                'per_page' => $paginator->perPage(),
                 'current_page' => $paginator->currentPage(),
-                'last_page'    => $paginator->lastPage(),
-                'from'         => $paginator->firstItem(),
-                'to'           => $paginator->lastItem(),
+                'last_page' => $paginator->lastPage(),
+                'from' => $paginator->firstItem(),
+                'to' => $paginator->lastItem(),
             ],
         ]);
     }
@@ -61,7 +61,7 @@ class ProductQuestionController
         $product = Product::active()->where('slug', $slug)->firstOrFail();
 
         $validated = $request->validate([
-            'question'   => 'required|string|min:5|max:1000',
+            'question' => 'required|string|min:5|max:1000',
             'asker_name' => 'nullable|string|max:120',
         ]);
 

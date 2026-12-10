@@ -31,10 +31,10 @@ class ProductQuestion extends Model
     ];
 
     protected $casts = [
-        'answered_at'      => 'datetime',
+        'answered_at' => 'datetime',
         'response_seconds' => 'integer',
-        'helpful_count'    => 'integer',
-        'is_public'        => 'boolean',
+        'helpful_count' => 'integer',
+        'is_public' => 'boolean',
     ];
 
     public function product(): BelongsTo
@@ -64,7 +64,7 @@ class ProductQuestion extends Model
 
     public function getWaitingSecondsAttribute(): ?int
     {
-        if ($this->status !== 'pending' || !$this->created_at) {
+        if ($this->status !== 'pending' || ! $this->created_at) {
             return null;
         }
 

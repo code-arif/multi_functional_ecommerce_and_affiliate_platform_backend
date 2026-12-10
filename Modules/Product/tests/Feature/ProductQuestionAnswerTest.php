@@ -43,9 +43,9 @@ class ProductQuestionAnswerTest extends TestCase
         $vendorUser = User::factory()->create(['status' => 'active']);
         $vendorUser->assignRole('vendor');
         $vendor = Vendor::factory()->create([
-            'user_id'   => $vendorUser->id,
+            'user_id' => $vendorUser->id,
             'shop_name' => 'VoltStore Official',
-            'status'    => 'active',
+            'status' => 'active',
         ]);
 
         $otherVendorUser = User::factory()->create(['status' => 'active']);
@@ -57,9 +57,9 @@ class ProductQuestionAnswerTest extends TestCase
 
         $product = Product::factory()->create([
             'vendor_id' => $vendor->id,
-            'name'      => 'Anker GaN 65W Charger',
-            'slug'      => 'anker-gan-65w-charger',
-            'status'    => 'active',
+            'name' => 'Anker GaN 65W Charger',
+            'slug' => 'anker-gan-65w-charger',
+            'status' => 'active',
         ]);
 
         // 1. Customer submits question -> vendor and admin receive notification
@@ -129,9 +129,9 @@ class ProductQuestionAnswerTest extends TestCase
         $vendorUser = User::factory()->create(['status' => 'active']);
         $vendorUser->assignRole('vendor');
         $vendor = Vendor::factory()->create([
-            'user_id'   => $vendorUser->id,
+            'user_id' => $vendorUser->id,
             'shop_name' => 'SlowVendor Shop',
-            'status'    => 'active',
+            'status' => 'active',
         ]);
 
         $customer = User::factory()->create(['status' => 'active', 'name' => 'Farhan Buyer']);
@@ -139,36 +139,36 @@ class ProductQuestionAnswerTest extends TestCase
 
         $product = Product::factory()->create([
             'vendor_id' => $vendor->id,
-            'name'      => 'Studio Mic USB',
-            'status'    => 'active',
+            'name' => 'Studio Mic USB',
+            'status' => 'active',
         ]);
 
         // Unanswered overdue (> 24h) question waiting on vendor
         $overdueQ = ProductQuestion::create([
             'product_id' => $product->id,
-            'vendor_id'  => $vendor->id,
-            'user_id'    => $customer->id,
+            'vendor_id' => $vendor->id,
+            'user_id' => $customer->id,
             'asker_name' => 'Farhan Buyer',
-            'question'   => 'Is a shock mount included inside the retail box?',
-            'status'     => 'pending',
-            'is_public'  => true,
+            'question' => 'Is a shock mount included inside the retail box?',
+            'status' => 'pending',
+            'is_public' => true,
         ]);
         $overdueQ->forceFill(['created_at' => now()->subHours(30)])->saveQuietly();
 
         // Fast vendor-answered question (under 1h)
         ProductQuestion::create([
-            'product_id'       => $product->id,
-            'vendor_id'        => $vendor->id,
-            'user_id'          => $customer->id,
-            'asker_name'       => 'Farhan Buyer',
-            'question'         => 'Compatible with Windows 11?',
-            'answer'           => 'Yes, plug and play on Windows 11 and macOS.',
-            'answered_by'      => $vendorUser->id,
+            'product_id' => $product->id,
+            'vendor_id' => $vendor->id,
+            'user_id' => $customer->id,
+            'asker_name' => 'Farhan Buyer',
+            'question' => 'Compatible with Windows 11?',
+            'answer' => 'Yes, plug and play on Windows 11 and macOS.',
+            'answered_by' => $vendorUser->id,
             'answered_by_role' => 'vendor',
-            'answered_at'      => now(),
+            'answered_at' => now(),
             'response_seconds' => 1200,
-            'status'           => 'answered',
-            'is_public'        => true,
+            'status' => 'answered',
+            'is_public' => true,
         ]);
 
         // 1. Admin Monitor returns SLA timing ratios & vendor overdue queue

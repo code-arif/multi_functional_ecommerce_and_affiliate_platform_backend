@@ -2,10 +2,10 @@
 
 namespace Modules\Catalog\Listeners;
 
-use Modules\Catalog\Events\ProductCreated;
-use Modules\Catalog\Events\ProductUpdated;
-use Modules\Catalog\Events\ProductDeleted;
 use Illuminate\Support\Facades\Log;
+use Modules\Catalog\Events\ProductCreated;
+use Modules\Catalog\Events\ProductDeleted;
+use Modules\Catalog\Events\ProductUpdated;
 
 class LogProductActivity
 {
@@ -22,7 +22,7 @@ class LogProductActivity
             ProductCreated::class => 'created',
             ProductUpdated::class => 'updated',
             ProductDeleted::class => 'deleted',
-            default               => 'modified',
+            default => 'modified',
         };
     }
 }

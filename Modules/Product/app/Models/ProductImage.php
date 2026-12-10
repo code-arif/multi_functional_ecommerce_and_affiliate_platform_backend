@@ -8,6 +8,7 @@ use Modules\Core\Traits\HasUuid;
 class ProductImage extends Model
 {
     use HasUuid;
+
     protected $fillable = ['product_id', 'image_path', 'alt_text', 'is_primary', 'sort_order'];
 
     protected $casts = [
@@ -24,6 +25,6 @@ class ProductImage extends Model
     {
         return str_starts_with($this->image_path, 'http')
             ? $this->image_path
-            : asset('storage/' . $this->image_path);
+            : asset('storage/'.$this->image_path);
     }
 }

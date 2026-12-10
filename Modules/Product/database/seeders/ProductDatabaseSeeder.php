@@ -39,10 +39,11 @@ class ProductDatabaseSeeder extends Seeder
         $categories = Category::active()->where('status', 'approved')->get();
         $brands = Brand::active()->where('status', 'approved')->get();
         $vendors = Vendor::active()->with('user')->get();
-        $adminId = User::whereHas('roles', fn($q) => $q->whereIn('name', ['super-admin', 'admin']))->value('id');
+        $adminId = User::whereHas('roles', fn ($q) => $q->whereIn('name', ['super-admin', 'admin']))->value('id');
 
         if ($categories->isEmpty() || $brands->isEmpty() || $vendors->isEmpty()) {
             $this->command?->warn('ProductDatabaseSeeder: missing categories, brands, or vendors.');
+
             return;
         }
 
@@ -99,37 +100,37 @@ class ProductDatabaseSeeder extends Seeder
             $product = Product::updateOrCreate(
                 ['sku' => $sku],
                 [
-                    'category_id'         => $category->id,
-                    'brand_id'            => $brand->id,
-                    'vendor_id'           => $isPlatformProduct ? null : $ownerVendor->id,
-                    'created_by'          => $isPlatformProduct ? $adminId : $ownerVendor->user_id,
-                    'updated_by'          => $isPlatformProduct ? $adminId : $ownerVendor->user_id,
-                    'name'                => $name,
-                    'slug'                => $slug,
-                    'type'                => $isVariable ? 'variable' : 'simple',
-                    'price'               => $price,
-                    'sale_price'          => $salePrice,
-                    'cost_price'          => round($price * 0.62, 2),
-                    'stock_quantity'      => $stock,
+                    'category_id' => $category->id,
+                    'brand_id' => $brand->id,
+                    'vendor_id' => $isPlatformProduct ? null : $ownerVendor->id,
+                    'created_by' => $isPlatformProduct ? $adminId : $ownerVendor->user_id,
+                    'updated_by' => $isPlatformProduct ? $adminId : $ownerVendor->user_id,
+                    'name' => $name,
+                    'slug' => $slug,
+                    'type' => $isVariable ? 'variable' : 'simple',
+                    'price' => $price,
+                    'sale_price' => $salePrice,
+                    'cost_price' => round($price * 0.62, 2),
+                    'stock_quantity' => $stock,
                     'low_stock_threshold' => 5,
-                    'manage_stock'        => true,
-                    'stock_status'        => 'in_stock',
-                    'short_description'   => fake()->sentence(14),
-                    'description'         => '<p>' . fake()->paragraph(3) . '</p><ul><li>' . fake()->sentence(8) . '</li><li>' . fake()->sentence(8) . '</li><li>Official brand warranty included.</li></ul>',
-                    'average_rating'      => round(fake()->randomFloat(2, 3.8, 5.0), 2),
-                    'total_reviews'       => fake()->numberBetween(3, 180),
-                    'total_sold'          => fake()->numberBetween(5, 650),
-                    'weight'              => round(fake()->randomFloat(2, 0.25, 4.5), 2),
-                    'weight_unit'         => 'kg',
-                    'tags'                => [Str::slug($category->name), Str::slug($brand->name), $isVariable ? 'variable' : 'featured'],
-                    'is_featured'         => $i <= 32 || fake()->boolean(20),
-                    'is_new'              => $i > 120 || fake()->boolean(25),
-                    'is_bestseller'       => $i % 6 === 0,
-                    'meta_title'          => "{$name} | Z-SHOP",
-                    'meta_description'    => fake()->sentence(15),
-                    'meta_keywords'       => "{$brand->name}, {$category->name}, online shopping",
-                    'status'              => 'active',
-                    'published_at'        => now()->subDays($totalProducts - $i),
+                    'manage_stock' => true,
+                    'stock_status' => 'in_stock',
+                    'short_description' => fake()->sentence(14),
+                    'description' => '<p>'.fake()->paragraph(3).'</p><ul><li>'.fake()->sentence(8).'</li><li>'.fake()->sentence(8).'</li><li>Official brand warranty included.</li></ul>',
+                    'average_rating' => round(fake()->randomFloat(2, 3.8, 5.0), 2),
+                    'total_reviews' => fake()->numberBetween(3, 180),
+                    'total_sold' => fake()->numberBetween(5, 650),
+                    'weight' => round(fake()->randomFloat(2, 0.25, 4.5), 2),
+                    'weight_unit' => 'kg',
+                    'tags' => [Str::slug($category->name), Str::slug($brand->name), $isVariable ? 'variable' : 'featured'],
+                    'is_featured' => $i <= 32 || fake()->boolean(20),
+                    'is_new' => $i > 120 || fake()->boolean(25),
+                    'is_bestseller' => $i % 6 === 0,
+                    'meta_title' => "{$name} | Z-SHOP",
+                    'meta_description' => fake()->sentence(15),
+                    'meta_keywords' => "{$brand->name}, {$category->name}, online shopping",
+                    'status' => 'active',
+                    'published_at' => now()->subDays($totalProducts - $i),
                 ]
             );
 
@@ -138,7 +139,7 @@ class ProductDatabaseSeeder extends Seeder
                 ProductImage::create([
                     'product_id' => $product->id,
                     'image_path' => 'images/no_image.jpg',
-                    'alt_text'   => $product->name,
+                    'alt_text' => $product->name,
                     'is_primary' => true,
                     'sort_order' => 0,
                 ]);
@@ -148,13 +149,13 @@ class ProductDatabaseSeeder extends Seeder
             if ($isVariable && $product->variants()->count() === 0) {
                 $colorAttr = ProductAttribute::create([
                     'product_id' => $product->id,
-                    'name'       => 'Color',
+                    'name' => 'Color',
                     'sort_order' => 0,
                 ]);
 
                 $editionAttr = ProductAttribute::create([
                     'product_id' => $product->id,
-                    'name'       => 'Edition',
+                    'name' => 'Edition',
                     'sort_order' => 1,
                 ]);
 
@@ -162,8 +163,8 @@ class ProductDatabaseSeeder extends Seeder
                 foreach ($colors as $cIdx => $colorName) {
                     ProductAttributeValue::create([
                         'product_attribute_id' => $colorAttr->id,
-                        'value'                => $colorName,
-                        'sort_order'           => $cIdx,
+                        'value' => $colorName,
+                        'sort_order' => $cIdx,
                     ]);
                 }
 
@@ -171,8 +172,8 @@ class ProductDatabaseSeeder extends Seeder
                 foreach ($editions as $eIdx => $editionName) {
                     ProductAttributeValue::create([
                         'product_attribute_id' => $editionAttr->id,
-                        'value'                => $editionName,
-                        'sort_order'           => $eIdx,
+                        'value' => $editionName,
+                        'sort_order' => $eIdx,
                     ]);
                 }
 
@@ -183,15 +184,15 @@ class ProductDatabaseSeeder extends Seeder
                         $variantSale = $salePrice ? round($variantPrice * 0.85, 2) : null;
 
                         ProductVariant::create([
-                            'product_id'     => $product->id,
-                            'sku'            => "{$sku}-V" . ($vIndex + 1),
-                            'name'           => "{$colorName} / {$editionName}",
-                            'attributes'     => ['Color' => $colorName, 'Edition' => $editionName],
-                            'price'          => $variantPrice,
-                            'sale_price'     => $variantSale,
+                            'product_id' => $product->id,
+                            'sku' => "{$sku}-V".($vIndex + 1),
+                            'name' => "{$colorName} / {$editionName}",
+                            'attributes' => ['Color' => $colorName, 'Edition' => $editionName],
+                            'price' => $variantPrice,
+                            'sale_price' => $variantSale,
                             'stock_quantity' => fake()->numberBetween(4, 30),
-                            'is_active'      => true,
-                            'sort_order'     => $vIndex++,
+                            'is_active' => true,
+                            'sort_order' => $vIndex++,
                         ]);
                     }
                 }
@@ -211,16 +212,16 @@ class ProductDatabaseSeeder extends Seeder
 
                 VendorProductPrice::updateOrCreate(
                     [
-                        'vendor_id'  => $seller->id,
+                        'vendor_id' => $seller->id,
                         'product_id' => $product->id,
                     ],
                     [
-                        'price'               => $offerPrice,
-                        'sale_price'          => $offerSale,
-                        'stock_quantity'      => $product->total_stock ?? $stock,
+                        'price' => $offerPrice,
+                        'sale_price' => $offerSale,
+                        'stock_quantity' => $product->total_stock ?? $stock,
                         'low_stock_threshold' => 5,
-                        'manage_stock'        => true,
-                        'is_active'           => true,
+                        'manage_stock' => true,
+                        'is_active' => true,
                     ]
                 );
             }

@@ -22,14 +22,16 @@ class ProcessProductVideoJob implements ShouldQueue
 
     public function handle(): void
     {
-        if ($this->video->source_type !== 'upload' || !$this->video->video_path) {
+        if ($this->video->source_type !== 'upload' || ! $this->video->video_path) {
             $this->video->update(['processing_status' => 'ready']);
+
             return;
         }
 
         $disk = Storage::disk('public');
-        if (!$disk->exists($this->video->video_path)) {
+        if (! $disk->exists($this->video->video_path)) {
             $this->video->update(['processing_status' => 'failed']);
+
             return;
         }
 
@@ -37,8 +39,8 @@ class ProcessProductVideoJob implements ShouldQueue
 
         $fullPath = $disk->path($this->video->video_path);
         $updates = [
-            'file_size'         => $this->video->file_size ?? $disk->size($this->video->video_path),
-            'mime_type'         => $this->video->mime_type ?? $disk->mimeType($this->video->video_path),
+            'file_size' => $this->video->file_size ?? $disk->size($this->video->video_path),
+            'mime_type' => $this->video->mime_type ?? $disk->mimeType($this->video->video_path),
             'processing_status' => 'ready',
         ];
 
@@ -55,10 +57,10 @@ class ProcessProductVideoJob implements ShouldQueue
                 $stream = $json['streams'][0] ?? [];
                 $duration = $json['format']['duration'] ?? null;
 
-                if (!empty($stream['width'])) {
+                if (! empty($stream['width'])) {
                     $updates['width'] = (int) $stream['width'];
                 }
-                if (!empty($stream['height'])) {
+                if (! empty($stream['height'])) {
                     $updates['height'] = (int) $stream['height'];
                 }
                 if ($duration !== null) {
@@ -66,8 +68,8 @@ class ProcessProductVideoJob implements ShouldQueue
                 }
             }
 
-            if (!$this->video->poster_path) {
-                $posterRel = 'products/video-posters/' . pathinfo($this->video->video_path, PATHINFO_FILENAME) . '.jpg';
+            if (! $this->video->poster_path) {
+                $posterRel = 'products/video-posters/'.pathinfo($this->video->video_path, PATHINFO_FILENAME).'.jpg';
                 $disk->makeDirectory('products/video-posters');
                 $posterAbs = $disk->path($posterRel);
 

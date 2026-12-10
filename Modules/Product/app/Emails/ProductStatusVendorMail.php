@@ -16,6 +16,7 @@ class ProductStatusVendorMail extends Mailable implements ShouldQueue
     use Queueable, SerializesModels;
 
     public int $tries = 3;
+
     public int $backoff = 3;
 
     public function __construct(
@@ -28,11 +29,11 @@ class ProductStatusVendorMail extends Mailable implements ShouldQueue
     public function envelope(): Envelope
     {
         $label = match ($this->status) {
-            'active'   => 'Product Approved & Active',
+            'active' => 'Product Approved & Active',
             'inactive' => 'Product Status: Inactive',
-            'draft'    => 'Product Status: Draft',
-            'pending'  => 'Product Status: Pending Review',
-            default    => 'Product Status Updated',
+            'draft' => 'Product Status: Draft',
+            'pending' => 'Product Status: Pending Review',
+            default => 'Product Status Updated',
         };
 
         return new Envelope(
@@ -46,9 +47,9 @@ class ProductStatusVendorMail extends Mailable implements ShouldQueue
             view: 'emails.vendor.product-status',
             with: [
                 'product' => $this->product->loadMissing(['category', 'brand']),
-                'vendor'  => $this->vendor->loadMissing(['user']),
-                'status'  => $this->status,
-                'reason'  => $this->reason,
+                'vendor' => $this->vendor->loadMissing(['user']),
+                'status' => $this->status,
+                'reason' => $this->reason,
             ]
         );
     }

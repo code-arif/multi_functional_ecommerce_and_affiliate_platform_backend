@@ -17,16 +17,16 @@ return new class extends Migration
         }
 
         Schema::table('products', function (Blueprint $table) {
-            if (!Schema::hasColumn('products', 'effective_price')) {
+            if (! Schema::hasColumn('products', 'effective_price')) {
                 $table->decimal('effective_price', 12, 2)->default(0)->after('cost_price');
             }
-            if (!Schema::hasColumn('products', 'min_price')) {
+            if (! Schema::hasColumn('products', 'min_price')) {
                 $table->decimal('min_price', 12, 2)->nullable()->after('effective_price');
             }
-            if (!Schema::hasColumn('products', 'max_price')) {
+            if (! Schema::hasColumn('products', 'max_price')) {
                 $table->decimal('max_price', 12, 2)->nullable()->after('min_price');
             }
-            if (!Schema::hasColumn('products', 'total_stock')) {
+            if (! Schema::hasColumn('products', 'total_stock')) {
                 $table->integer('total_stock')->default(0)->after('stock_quantity');
             }
         });
@@ -34,9 +34,9 @@ return new class extends Migration
         // Backfill denormalized price/stock metrics for existing rows
         DB::table('products')->update([
             'effective_price' => DB::raw('COALESCE(sale_price, price, 0)'),
-            'min_price'       => DB::raw('COALESCE(sale_price, price, 0)'),
-            'max_price'       => DB::raw('COALESCE(sale_price, price, 0)'),
-            'total_stock'     => DB::raw('COALESCE(stock_quantity, 0)'),
+            'min_price' => DB::raw('COALESCE(sale_price, price, 0)'),
+            'max_price' => DB::raw('COALESCE(sale_price, price, 0)'),
+            'total_stock' => DB::raw('COALESCE(stock_quantity, 0)'),
         ]);
 
         // Drop redundant single-column index on slug (already covered by unique constraint)
@@ -44,7 +44,7 @@ return new class extends Migration
             Schema::table('products', function (Blueprint $table) {
                 $table->dropIndex('products_slug_index');
             });
-        } catch (\Throwable) {
+        } catch (Throwable) {
             // Index may already be absent on some engines
         }
 

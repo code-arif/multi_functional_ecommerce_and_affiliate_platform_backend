@@ -18,9 +18,7 @@ use Modules\Product\Models\ProductCooccurrence;
  */
 class RecommendationService
 {
-    public function __construct()
-    {
-    }
+    public function __construct() {}
 
     /**
      * @return array{also_bought: Collection, similar: Collection}

@@ -16,6 +16,7 @@ class NewProductAdminAlertMail extends Mailable implements ShouldQueue
     use Queueable, SerializesModels;
 
     public int $tries = 3;
+
     public int $backoff = 3;
 
     public function __construct(
@@ -29,7 +30,7 @@ class NewProductAdminAlertMail extends Mailable implements ShouldQueue
         $prefix = $this->isReapproval ? 'Product Update Needs Re-approval - ' : 'New Product Added - ';
 
         return new Envelope(
-            subject: $prefix . $this->product->name,
+            subject: $prefix.$this->product->name,
         );
     }
 
@@ -38,8 +39,8 @@ class NewProductAdminAlertMail extends Mailable implements ShouldQueue
         return new Content(
             view: 'emails.admin.new-product-alert',
             with: [
-                'product'      => $this->product->loadMissing(['category', 'brand', 'variants']),
-                'vendor'       => $this->vendor->loadMissing(['user']),
+                'product' => $this->product->loadMissing(['category', 'brand', 'variants']),
+                'vendor' => $this->vendor->loadMissing(['user']),
                 'isReapproval' => $this->isReapproval,
             ]
         );

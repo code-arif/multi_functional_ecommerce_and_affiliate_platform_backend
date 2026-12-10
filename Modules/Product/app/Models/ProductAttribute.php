@@ -1,4 +1,5 @@
 <?php
+
 namespace Modules\Product\Models;
 
 use Illuminate\Database\Eloquent\Model;
@@ -8,6 +9,7 @@ use Modules\Core\Traits\HasUuid;
 class ProductAttribute extends Model
 {
     use HasUuid;
+
     protected $fillable = ['product_id', 'name', 'sort_order'];
 
     public function values(): HasMany

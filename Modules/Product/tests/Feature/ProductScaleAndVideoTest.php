@@ -29,7 +29,9 @@ class ProductScaleAndVideoTest extends TestCase
     use RefreshDatabase;
 
     private User $admin;
+
     private Category $category;
+
     private Brand $brand;
 
     protected function setUp(): void
@@ -41,14 +43,14 @@ class ProductScaleAndVideoTest extends TestCase
         $this->admin->assignRole('admin');
 
         $this->category = Category::factory()->create([
-            'name'      => 'Phones',
-            'slug'      => 'phones',
+            'name' => 'Phones',
+            'slug' => 'phones',
             'is_active' => true,
         ]);
 
         $this->brand = Brand::factory()->create([
-            'name'      => 'TechBrand',
-            'slug'      => 'techbrand',
+            'name' => 'TechBrand',
+            'slug' => 'techbrand',
             'is_active' => true,
         ]);
     }
@@ -61,15 +63,15 @@ class ProductScaleAndVideoTest extends TestCase
 
         $create = $this->actingAs($this->admin, 'sanctum')
             ->postJson('/api/v1/admin/products', [
-                'name'        => 'Modular Phone',
-                'type'        => 'variable',
-                'status'      => 'active',
+                'name' => 'Modular Phone',
+                'type' => 'variable',
+                'status' => 'active',
                 'category_id' => $this->category->id,
-                'brand_id'    => $this->brand->id,
-                'attributes'  => [
+                'brand_id' => $this->brand->id,
+                'attributes' => [
                     ['name' => 'Storage', 'values' => [['value' => '128GB'], ['value' => '256GB']]],
                 ],
-                'variants'    => [
+                'variants' => [
                     ['attributes' => ['Storage' => '128GB'], 'price' => 500, 'stock_quantity' => 5, 'sku' => 'MP-128'],
                     ['attributes' => ['Storage' => '256GB'], 'price' => 650, 'stock_quantity' => 8, 'sku' => 'MP-256'],
                 ],
@@ -107,11 +109,11 @@ class ProductScaleAndVideoTest extends TestCase
         for ($i = 1; $i <= 5; $i++) {
             Product::factory()->create([
                 'category_id' => $this->category->id,
-                'brand_id'    => $this->brand->id,
-                'name'        => "Scale Item {$i}",
-                'slug'        => "scale-item-{$i}",
-                'price'       => 100 * $i,
-                'status'      => 'active',
+                'brand_id' => $this->brand->id,
+                'name' => "Scale Item {$i}",
+                'slug' => "scale-item-{$i}",
+                'price' => 100 * $i,
+                'status' => 'active',
             ]);
         }
 
@@ -143,25 +145,25 @@ class ProductScaleAndVideoTest extends TestCase
 
         $createRes = $this->actingAs($this->admin, 'sanctum')
             ->postJson('/api/v1/admin/products', [
-                'name'           => 'Cinema Camera',
-                'type'           => 'simple',
-                'price'          => 1500,
+                'name' => 'Cinema Camera',
+                'type' => 'simple',
+                'price' => 1500,
                 'stock_quantity' => 4,
-                'status'         => 'active',
-                'videos'         => [
+                'status' => 'active',
+                'videos' => [
                     [
                         'source_type' => 'upload',
-                        'title'       => 'Unboxing Clip',
-                        'video_path'  => $uploadRes->json('data.path'),
-                        'mime_type'   => 'video/mp4',
-                        'file_size'   => 524288,
-                        'is_primary'  => true,
+                        'title' => 'Unboxing Clip',
+                        'video_path' => $uploadRes->json('data.path'),
+                        'mime_type' => 'video/mp4',
+                        'file_size' => 524288,
+                        'is_primary' => true,
                     ],
                     [
-                        'source_type'  => 'youtube',
-                        'title'        => 'Official Trailer',
+                        'source_type' => 'youtube',
+                        'title' => 'Official Trailer',
                         'external_url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
-                        'is_primary'   => false,
+                        'is_primary' => false,
                     ],
                 ],
             ])
@@ -177,10 +179,10 @@ class ProductScaleAndVideoTest extends TestCase
         $vendorUser = User::factory()->create(['status' => 'active']);
         $vendorUser->assignRole('vendor');
         Vendor::factory()->create([
-            'user_id'   => $vendorUser->id,
+            'user_id' => $vendorUser->id,
             'shop_name' => 'Studio Shop',
-            'slug'      => 'studio-shop',
-            'status'    => 'active',
+            'slug' => 'studio-shop',
+            'status' => 'active',
         ]);
 
         $vendorUpload = $this->actingAs($vendorUser, 'sanctum')
@@ -191,15 +193,15 @@ class ProductScaleAndVideoTest extends TestCase
 
         $this->actingAs($vendorUser, 'sanctum')
             ->postJson('/api/v1/vendor/products', [
-                'name'           => 'Vendor Tripod',
-                'price'          => 95,
+                'name' => 'Vendor Tripod',
+                'price' => 95,
                 'stock_quantity' => 12,
-                'videos'         => [
+                'videos' => [
                     [
                         'source_type' => 'upload',
-                        'title'       => 'Vendor Setup',
-                        'video_path'  => $vendorUpload->json('data.path'),
-                        'is_primary'  => true,
+                        'title' => 'Vendor Setup',
+                        'video_path' => $vendorUpload->json('data.path'),
+                        'is_primary' => true,
                     ],
                 ],
             ])
@@ -212,31 +214,31 @@ class ProductScaleAndVideoTest extends TestCase
         $vendorUserA = User::factory()->create(['status' => 'active', 'name' => 'Seller Alpha']);
         $vendorUserA->assignRole('vendor');
         $vendorA = Vendor::factory()->create([
-            'user_id'   => $vendorUserA->id,
+            'user_id' => $vendorUserA->id,
             'shop_name' => 'Alpha Store',
-            'slug'      => 'alpha-store',
-            'status'    => 'active',
+            'slug' => 'alpha-store',
+            'status' => 'active',
         ]);
 
         $vendorUserB = User::factory()->create(['status' => 'active', 'name' => 'Seller Beta']);
         $vendorUserB->assignRole('vendor');
         $vendorB = Vendor::factory()->create([
-            'user_id'   => $vendorUserB->id,
+            'user_id' => $vendorUserB->id,
             'shop_name' => 'Beta Store',
-            'slug'      => 'beta-store',
-            'status'    => 'active',
+            'slug' => 'beta-store',
+            'status' => 'active',
         ]);
 
         // 1. Admin creates a platform catalog product
         $platformRes = $this->actingAs($this->admin, 'sanctum')
             ->postJson('/api/v1/admin/products', [
-                'name'           => 'Platform Shared Headphones',
-                'type'           => 'simple',
-                'price'          => 150,
+                'name' => 'Platform Shared Headphones',
+                'type' => 'simple',
+                'price' => 150,
                 'stock_quantity' => 40,
-                'status'         => 'active',
-                'category_id'    => $this->category->id,
-                'brand_id'       => $this->brand->id,
+                'status' => 'active',
+                'category_id' => $this->category->id,
+                'brand_id' => $this->brand->id,
             ])
             ->assertStatus(201)
             ->assertJsonPath('data.owner_type', 'platform')
@@ -251,9 +253,9 @@ class ProductScaleAndVideoTest extends TestCase
         // 2. Vendor A creates an exclusive vendor-owned product
         $vendorCreate = $this->actingAs($vendorUserA, 'sanctum')
             ->postJson('/api/v1/vendor/products', [
-                'name'              => 'Alpha Exclusive Charger',
-                'price'             => 45,
-                'stock_quantity'    => 20,
+                'name' => 'Alpha Exclusive Charger',
+                'price' => 45,
+                'stock_quantity' => 20,
                 'short_description' => 'Fast 65W charger',
             ])
             ->assertStatus(201)
@@ -282,8 +284,8 @@ class ProductScaleAndVideoTest extends TestCase
         // 4. Vendor A can edit their own exclusive product's master fields + pricing
         $this->actingAs($vendorUserA, 'sanctum')
             ->putJson("/api/v1/vendor/products/{$vendorProductUuid}", [
-                'name'           => 'Alpha Exclusive GaN Charger',
-                'price'          => 55,
+                'name' => 'Alpha Exclusive GaN Charger',
+                'price' => 55,
                 'stock_quantity' => 15,
             ])
             ->assertOk()
@@ -297,8 +299,8 @@ class ProductScaleAndVideoTest extends TestCase
         // 5. Vendor B cannot link, update, or delete Vendor A's exclusive product
         $this->actingAs($vendorUserB, 'sanctum')
             ->postJson('/api/v1/vendor/products', [
-                'product_uuid'   => $vendorProductUuid,
-                'price'          => 49,
+                'product_uuid' => $vendorProductUuid,
+                'price' => 49,
                 'stock_quantity' => 5,
             ])
             ->assertStatus(403);
@@ -314,8 +316,8 @@ class ProductScaleAndVideoTest extends TestCase
         // 6. Vendor B links to platform catalog product and can only update pricing/stock
         $this->actingAs($vendorUserB, 'sanctum')
             ->postJson('/api/v1/vendor/products', [
-                'product_uuid'   => $platformUuid,
-                'price'          => 139,
+                'product_uuid' => $platformUuid,
+                'price' => 139,
                 'stock_quantity' => 8,
             ])
             ->assertOk()
@@ -324,7 +326,7 @@ class ProductScaleAndVideoTest extends TestCase
 
         $this->actingAs($vendorUserB, 'sanctum')
             ->putJson("/api/v1/vendor/products/{$platformUuid}", [
-                'name'  => 'Attempted Master Hijack',
+                'name' => 'Attempted Master Hijack',
                 'price' => 129,
             ])
             ->assertOk()
@@ -348,14 +350,14 @@ class ProductScaleAndVideoTest extends TestCase
 
         $adminForVendorRes = $this->actingAs($this->admin, 'sanctum')
             ->postJson('/api/v1/admin/products', [
-                'name'           => 'Admin Assisted Alpha Dock',
-                'type'           => 'simple',
-                'price'          => 89,
+                'name' => 'Admin Assisted Alpha Dock',
+                'type' => 'simple',
+                'price' => 89,
                 'stock_quantity' => 15,
-                'status'         => 'active',
-                'vendor_uuid'    => $vendorA->uuid,
-                'category_id'    => $this->category->id,
-                'brand_id'       => $this->brand->id,
+                'status' => 'active',
+                'vendor_uuid' => $vendorA->uuid,
+                'category_id' => $this->category->id,
+                'brand_id' => $this->brand->id,
             ])
             ->assertStatus(201)
             ->assertJsonPath('data.owner_type', 'vendor')
@@ -365,9 +367,9 @@ class ProductScaleAndVideoTest extends TestCase
         $adminForVendorId = $adminForVendorRes->json('data.id');
 
         $this->assertDatabaseHas('vendor_product_prices', [
-            'vendor_id'  => $vendorA->id,
+            'vendor_id' => $vendorA->id,
             'product_id' => $adminForVendorId,
-            'is_active'  => true,
+            'is_active' => true,
         ]);
 
         // Vendor A sees the admin-assisted product in their shop immediately with is_owner = true
@@ -393,26 +395,26 @@ class ProductScaleAndVideoTest extends TestCase
         $vendorUser = User::factory()->create(['status' => 'active', 'name' => 'Vendor Creator']);
         $vendorUser->assignRole('vendor');
         $vendor = Vendor::factory()->create([
-            'user_id'   => $vendorUser->id,
+            'user_id' => $vendorUser->id,
             'shop_name' => 'Nova Gadget Shop',
-            'slug'      => 'nova-gadget-shop',
-            'email'     => 'nova@example.com',
-            'status'    => 'active',
+            'slug' => 'nova-gadget-shop',
+            'email' => 'nova@example.com',
+            'status' => 'active',
         ]);
 
         // Vendor creates a variable product with rich HTML description
         $response = $this->actingAs($vendorUser, 'sanctum')
             ->postJson('/api/v1/vendor/products', [
-                'type'              => 'variable',
-                'name'              => 'Nova Smart Watch',
+                'type' => 'variable',
+                'name' => 'Nova Smart Watch',
                 'short_description' => 'AMOLED fitness watch',
-                'description'       => '<p><strong>Waterproof</strong> up to 50m.</p>',
-                'category_uuid'     => $this->category->uuid,
-                'brand_uuid'        => $this->brand->uuid,
-                'attributes'        => [
+                'description' => '<p><strong>Waterproof</strong> up to 50m.</p>',
+                'category_uuid' => $this->category->uuid,
+                'brand_uuid' => $this->brand->uuid,
+                'attributes' => [
                     ['name' => 'Color', 'values' => [['value' => 'Black'], ['value' => 'Silver']]],
                 ],
-                'variants'          => [
+                'variants' => [
                     ['attributes' => ['Color' => 'Black'], 'price' => 120, 'stock_quantity' => 10, 'sku' => 'NSW-BLK'],
                     ['attributes' => ['Color' => 'Silver'], 'price' => 135, 'stock_quantity' => 5, 'sku' => 'NSW-SLV'],
                 ],
@@ -464,9 +466,9 @@ class ProductScaleAndVideoTest extends TestCase
         // Activate a simple vendor product, then test pricing-only vs content edit
         $simpleRes = $this->actingAs($vendorUser, 'sanctum')
             ->postJson('/api/v1/vendor/products', [
-                'type'           => 'simple',
-                'name'           => 'Nova Wireless Mouse',
-                'price'          => 35,
+                'type' => 'simple',
+                'name' => 'Nova Wireless Mouse',
+                'price' => 35,
                 'stock_quantity' => 50,
             ])
             ->assertStatus(201);
@@ -479,8 +481,8 @@ class ProductScaleAndVideoTest extends TestCase
         // Pricing-only update (resending unchanged name) keeps status = active & queues dedicated update mail
         $this->actingAs($vendorUser, 'sanctum')
             ->putJson("/api/v1/vendor/products/{$simpleUuid}", [
-                'name'           => 'Nova Wireless Mouse',
-                'price'          => 29,
+                'name' => 'Nova Wireless Mouse',
+                'price' => 29,
                 'stock_quantity' => 45,
             ])
             ->assertOk()
@@ -496,7 +498,7 @@ class ProductScaleAndVideoTest extends TestCase
         // Content edit resets status -> inactive and triggers admin re-approval notification + update mail
         $this->actingAs($vendorUser, 'sanctum')
             ->putJson("/api/v1/vendor/products/{$simpleUuid}", [
-                'name'  => 'Nova Pro Wireless Mouse',
+                'name' => 'Nova Pro Wireless Mouse',
                 'price' => 29,
             ])
             ->assertOk()
@@ -518,11 +520,11 @@ class ProductScaleAndVideoTest extends TestCase
         $vendorUser = User::factory()->create(['status' => 'active', 'name' => 'Gallery Seller']);
         $vendorUser->assignRole('vendor');
         Vendor::factory()->create([
-            'user_id'   => $vendorUser->id,
+            'user_id' => $vendorUser->id,
             'shop_name' => 'Gallery Shop',
-            'slug'      => 'gallery-shop',
-            'email'     => 'gallery@example.com',
-            'status'    => 'active',
+            'slug' => 'gallery-shop',
+            'email' => 'gallery@example.com',
+            'status' => 'active',
         ]);
 
         $img1 = $this->actingAs($vendorUser, 'sanctum')
@@ -540,11 +542,11 @@ class ProductScaleAndVideoTest extends TestCase
 
         $created = $this->actingAs($vendorUser, 'sanctum')
             ->postJson('/api/v1/vendor/products', [
-                'type'           => 'simple',
-                'name'           => 'Gallery Studio Lamp',
-                'price'          => 65,
+                'type' => 'simple',
+                'name' => 'Gallery Studio Lamp',
+                'price' => 65,
                 'stock_quantity' => 12,
-                'images'         => [
+                'images' => [
                     ['path' => $img1->json('data.path'), 'is_primary' => true, 'sort_order' => 0],
                     ['path' => $img2->json('data.path'), 'is_primary' => false, 'sort_order' => 1],
                 ],
@@ -563,8 +565,8 @@ class ProductScaleAndVideoTest extends TestCase
         // Removing the second gallery image resets active product for admin re-approval
         $this->actingAs($vendorUser, 'sanctum')
             ->putJson("/api/v1/vendor/products/{$uuid}", [
-                'name'   => 'Gallery Studio Lamp',
-                'price'  => 65,
+                'name' => 'Gallery Studio Lamp',
+                'price' => 65,
                 'images' => [
                     ['id' => $firstImageId, 'path' => $img1->json('data.path'), 'is_primary' => true, 'sort_order' => 0],
                 ],

@@ -2,14 +2,15 @@
 
 namespace Modules\Product\Models;
 
-use Modules\Vendor\Models\Vendor;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Modules\Core\Traits\HasUuid;
+use Modules\Vendor\Models\Vendor;
 
 class VendorProductPrice extends Model
 {
     use HasUuid;
+
     protected $table = 'vendor_product_prices';
 
     protected $fillable = [
@@ -25,12 +26,12 @@ class VendorProductPrice extends Model
     ];
 
     protected $casts = [
-        'price'             => 'decimal:2',
-        'sale_price'        => 'decimal:2',
-        'stock_quantity'    => 'integer',
+        'price' => 'decimal:2',
+        'sale_price' => 'decimal:2',
+        'stock_quantity' => 'integer',
         'low_stock_threshold' => 'integer',
-        'manage_stock'      => 'boolean',
-        'is_active'         => 'boolean',
+        'manage_stock' => 'boolean',
+        'is_active' => 'boolean',
     ];
 
     public function vendor(): BelongsTo
@@ -55,7 +56,7 @@ class VendorProductPrice extends Model
 
     public function getIsOnSaleAttribute(): bool
     {
-        return !is_null($this->sale_price) && $this->sale_price < $this->price;
+        return ! is_null($this->sale_price) && $this->sale_price < $this->price;
     }
 
     public function getIsInStockAttribute(): bool

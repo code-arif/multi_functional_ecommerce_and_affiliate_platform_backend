@@ -9,12 +9,12 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('products', function (Blueprint $table) {
-            if (!Schema::hasColumn('products', 'has_video')) {
+            if (! Schema::hasColumn('products', 'has_video')) {
                 $table->boolean('has_video')->default(false)->after('thumbnail');
             }
         });
 
-        if (!Schema::hasTable('product_videos')) {
+        if (! Schema::hasTable('product_videos')) {
             Schema::create('product_videos', function (Blueprint $table) {
                 $table->id();
                 $table->uuid('uuid')->unique();

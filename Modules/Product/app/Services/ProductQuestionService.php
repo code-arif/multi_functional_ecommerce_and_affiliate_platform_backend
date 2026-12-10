@@ -22,7 +22,7 @@ class ProductQuestionService
     public function invalidateProductQaCache(int $productId): void
     {
         $key = "product_qa_v_{$productId}";
-        if (!Cache::has($key)) {
+        if (! Cache::has($key)) {
             Cache::forever($key, 1);
         } else {
             Cache::increment($key);
@@ -37,7 +37,7 @@ class ProductQuestionService
     public function getPublicQuestions(Product $product, array $filters = []): array
     {
         $version = (int) Cache::get("product_qa_v_{$product->id}", 1);
-        $cacheKey = "product_qa_{$product->id}_v{$version}_" . md5(serialize($filters));
+        $cacheKey = "product_qa_{$product->id}_v{$version}_".md5(serialize($filters));
 
         return Cache::remember($cacheKey, now()->addMinutes(5), function () use ($product, $filters) {
             $perPage = min(max((int) ($filters['per_page'] ?? 10), 1), 50);
@@ -87,10 +87,10 @@ class ProductQuestionService
 
             return [
                 'paginator' => $paginator,
-                'summary'   => [
-                    'total'                => (int) ($stats->total ?? 0),
-                    'answered'             => (int) ($stats->answered ?? 0),
-                    'pending'              => (int) ($stats->pending ?? 0),
+                'summary' => [
+                    'total' => (int) ($stats->total ?? 0),
+                    'answered' => (int) ($stats->answered ?? 0),
+                    'pending' => (int) ($stats->pending ?? 0),
                     'avg_response_seconds' => $stats?->avg_response_seconds !== null
                         ? (int) round((float) $stats->avg_response_seconds)
                         : null,
@@ -109,12 +109,12 @@ class ProductQuestionService
         $question = DB::transaction(function () use ($product, $user, $data, $askerName) {
             return ProductQuestion::create([
                 'product_id' => $product->id,
-                'vendor_id'  => $product->vendor_id,
-                'user_id'    => $user?->id,
+                'vendor_id' => $product->vendor_id,
+                'user_id' => $user?->id,
                 'asker_name' => $askerName ?: 'Customer',
-                'question'   => trim((string) $data['question']),
-                'status'     => 'pending',
-                'is_public'  => true,
+                'question' => trim((string) $data['question']),
+                'status' => 'pending',
+                'is_public' => true,
             ]);
         });
 
@@ -152,13 +152,13 @@ class ProductQuestionService
             }
 
             $question->update([
-                'answer'           => trim($answer),
-                'answered_by'      => $actor->id,
+                'answer' => trim($answer),
+                'answered_by' => $actor->id,
                 'answered_by_role' => $role,
-                'answered_at'      => $answeredAt,
+                'answered_at' => $answeredAt,
                 'response_seconds' => $responseSeconds,
-                'status'           => 'answered',
-                'is_public'        => true,
+                'status' => 'answered',
+                'is_public' => true,
             ]);
 
             return $question->fresh(['product.vendor', 'user:id,uuid,name,status', 'answeredBy:id,uuid,name', 'vendor:id,uuid,shop_name,slug']);
@@ -169,7 +169,7 @@ class ProductQuestionService
         if ($wasUnanswered && $updated->product) {
             $responderLabel = $role === 'vendor'
                 ? ($updated->vendor?->shop_name ?? 'Verified Seller')
-                : (config('ecommerce.store_name', 'Z-SHOP') . ' Support');
+                : (config('ecommerce.store_name', 'Z-SHOP').' Support');
 
             $notifier = $this->notificationDispatchService ?? app(NotificationDispatchService::class);
             DB::afterCommit(function () use ($notifier, $updated, $responderLabel): void {
@@ -187,14 +187,14 @@ class ProductQuestionService
      */
     public function voteHelpful(ProductQuestion $question, ?User $user, string $ip): array
     {
-        $voterKey = $user ? "user:{$user->id}" : 'ip:' . sha1($ip);
+        $voterKey = $user ? "user:{$user->id}" : 'ip:'.sha1($ip);
         $voted = false;
 
         try {
             ProductQuestionVote::create([
                 'question_id' => $question->id,
-                'user_id'     => $user?->id,
-                'voter_key'   => $voterKey,
+                'user_id' => $user?->id,
+                'voter_key' => $voterKey,
             ]);
             ProductQuestion::where('id', $question->id)->increment('helpful_count');
             $voted = true;
@@ -207,7 +207,7 @@ class ProductQuestionService
         }
 
         return [
-            'voted'         => $voted,
+            'voted' => $voted,
             'helpful_count' => (int) ProductQuestion::where('id', $question->id)->value('helpful_count'),
         ];
     }
@@ -256,25 +256,25 @@ class ProductQuestionService
         $pct = fn (int $part, int $whole): float => $whole > 0 ? round(($part / $whole) * 100, 1) : 0.0;
 
         return [
-            'total_questions'         => $total,
-            'answered_count'          => $answered,
-            'pending_count'           => $pending,
-            'hidden_count'            => $hidden,
-            'answer_rate_pct'         => $pct($answered, $total - $hidden),
-            'vendor_answered_count'   => $vendorAnswered,
-            'admin_fallback_count'    => $adminFallback,
+            'total_questions' => $total,
+            'answered_count' => $answered,
+            'pending_count' => $pending,
+            'hidden_count' => $hidden,
+            'answer_rate_pct' => $pct($answered, $total - $hidden),
+            'vendor_answered_count' => $vendorAnswered,
+            'admin_fallback_count' => $adminFallback,
             'vendor_answer_ratio_pct' => $pct($vendorAnswered, $answered),
-            'admin_fallback_ratio_pct'=> $pct($adminFallback, $answered),
-            'overdue_pending_24h'     => (int) ($agg->overdue_pending_24h ?? 0),
-            'avg_response_seconds'    => $agg?->avg_response_seconds !== null ? (int) round((float) $agg->avg_response_seconds) : null,
-            'min_response_seconds'    => $agg?->min_response_seconds !== null ? (int) $agg->min_response_seconds : null,
-            'max_response_seconds'    => $agg?->max_response_seconds !== null ? (int) $agg->max_response_seconds : null,
-            'timing_ratios'           => [
-                'under_1h'      => ['count' => $within1h, 'pct' => $pct($within1h, $answered)],
+            'admin_fallback_ratio_pct' => $pct($adminFallback, $answered),
+            'overdue_pending_24h' => (int) ($agg->overdue_pending_24h ?? 0),
+            'avg_response_seconds' => $agg?->avg_response_seconds !== null ? (int) round((float) $agg->avg_response_seconds) : null,
+            'min_response_seconds' => $agg?->min_response_seconds !== null ? (int) $agg->min_response_seconds : null,
+            'max_response_seconds' => $agg?->max_response_seconds !== null ? (int) $agg->max_response_seconds : null,
+            'timing_ratios' => [
+                'under_1h' => ['count' => $within1h, 'pct' => $pct($within1h, $answered)],
                 'between_1h_6h' => ['count' => $between1h6h, 'pct' => $pct($between1h6h, $answered)],
-                'between_6h_24h'=> ['count' => $between6h24h, 'pct' => $pct($between6h24h, $answered)],
-                'over_24h'      => ['count' => $over24h, 'pct' => $pct($over24h, $answered)],
-                'within_24h_pct'=> $pct($within1h + $between1h6h + $between6h24h, $answered),
+                'between_6h_24h' => ['count' => $between6h24h, 'pct' => $pct($between6h24h, $answered)],
+                'over_24h' => ['count' => $over24h, 'pct' => $pct($over24h, $answered)],
+                'within_24h_pct' => $pct($within1h + $between1h6h + $between6h24h, $answered),
             ],
         ];
     }
@@ -311,16 +311,17 @@ class ProductQuestionService
             ->map(function ($row) {
                 $total = (int) $row->total_questions;
                 $answered = (int) $row->answered_count;
+
                 return [
-                    'vendor_uuid'          => $row->vendor_uuid,
-                    'shop_name'            => $row->shop_name,
-                    'total_questions'      => $total,
-                    'pending_count'        => (int) $row->pending_count,
-                    'overdue_count'        => (int) $row->overdue_count,
-                    'answered_count'       => $answered,
-                    'vendor_answered'      => (int) $row->vendor_answered,
-                    'admin_fallback'       => (int) $row->admin_fallback,
-                    'answer_rate_pct'      => $total > 0 ? round(($answered / $total) * 100, 1) : 0.0,
+                    'vendor_uuid' => $row->vendor_uuid,
+                    'shop_name' => $row->shop_name,
+                    'total_questions' => $total,
+                    'pending_count' => (int) $row->pending_count,
+                    'overdue_count' => (int) $row->overdue_count,
+                    'answered_count' => $answered,
+                    'vendor_answered' => (int) $row->vendor_answered,
+                    'admin_fallback' => (int) $row->admin_fallback,
+                    'answer_rate_pct' => $total > 0 ? round(($answered / $total) * 100, 1) : 0.0,
                     'avg_response_seconds' => $row->avg_response_seconds !== null ? (int) round((float) $row->avg_response_seconds) : null,
                 ];
             })

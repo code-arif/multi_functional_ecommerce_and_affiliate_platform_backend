@@ -63,7 +63,7 @@ class AdminQuestionController extends Controller
         }
 
         $selectedVendorId = null;
-        if (!empty($vendorUuid)) {
+        if (! empty($vendorUuid)) {
             $selectedVendorId = Vendor::where('uuid', $vendorUuid)->value('id');
             $selectedVendorId
                 ? $query->where('vendor_id', $selectedVendorId)
@@ -84,13 +84,13 @@ class AdminQuestionController extends Controller
         }
 
         match ($sort) {
-            'latest'        => $query->orderByDesc('created_at'),
-            'oldest'        => $query->orderBy('created_at'),
-            'slowest_sla'   => $query->orderByDesc('response_seconds')->orderByDesc('created_at'),
-            'fastest_sla'   => $query->orderByRaw('CASE WHEN response_seconds IS NULL THEN 1 ELSE 0 END')
+            'latest' => $query->orderByDesc('created_at'),
+            'oldest' => $query->orderBy('created_at'),
+            'slowest_sla' => $query->orderByDesc('response_seconds')->orderByDesc('created_at'),
+            'fastest_sla' => $query->orderByRaw('CASE WHEN response_seconds IS NULL THEN 1 ELSE 0 END')
                 ->orderBy('response_seconds')
                 ->orderByDesc('created_at'),
-            default         => $query->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
+            default => $query->orderByRaw("CASE WHEN status = 'pending' THEN 0 ELSE 1 END")
                 ->orderBy('created_at'),
         };
 
@@ -100,17 +100,17 @@ class AdminQuestionController extends Controller
         $vendors = Vendor::query()->select(['uuid', 'shop_name'])->orderBy('shop_name')->get();
 
         return response()->json([
-            'success'    => true,
-            'message'    => 'Admin Q&A monitor retrieved successfully.',
-            'data'       => ProductQuestionResource::collection($paginator->items()),
-            'summary'    => $summary,
+            'success' => true,
+            'message' => 'Admin Q&A monitor retrieved successfully.',
+            'data' => ProductQuestionResource::collection($paginator->items()),
+            'summary' => $summary,
             'vendor_sla' => $vendorSla,
-            'vendors'    => $vendors,
-            'meta'       => [
+            'vendors' => $vendors,
+            'meta' => [
                 'current_page' => $paginator->currentPage(),
-                'last_page'    => $paginator->lastPage(),
-                'per_page'     => $paginator->perPage(),
-                'total'        => $paginator->total(),
+                'last_page' => $paginator->lastPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
             ],
         ]);
     }
@@ -122,7 +122,7 @@ class AdminQuestionController extends Controller
     public function answer(Request $request, string $uuid): JsonResponse
     {
         $question = ProductQuestion::where('uuid', $uuid)->first();
-        if (!$question) {
+        if (! $question) {
             return $this->errorResponse('Question not found.', null, 404);
         }
 
@@ -150,7 +150,7 @@ class AdminQuestionController extends Controller
     public function toggleVisibility(Request $request, string $uuid): JsonResponse
     {
         $question = ProductQuestion::where('uuid', $uuid)->first();
-        if (!$question) {
+        if (! $question) {
             return $this->errorResponse('Question not found.', null, 404);
         }
 
@@ -165,7 +165,7 @@ class AdminQuestionController extends Controller
 
         $question->update([
             'is_public' => $isPublic,
-            'status'    => $status,
+            'status' => $status,
         ]);
 
         $this->questionService->invalidateProductQaCache($question->product_id);
@@ -183,7 +183,7 @@ class AdminQuestionController extends Controller
     public function destroy(string $uuid): JsonResponse
     {
         $question = ProductQuestion::where('uuid', $uuid)->first();
-        if (!$question) {
+        if (! $question) {
             return $this->errorResponse('Question not found.', null, 404);
         }
 

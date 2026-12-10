@@ -16,6 +16,7 @@ class VendorProductUpdatedAdminMail extends Mailable implements ShouldQueue
     use Queueable, SerializesModels;
 
     public int $tries = 3;
+
     public int $backoff = 3;
 
     public function __construct(
@@ -31,7 +32,7 @@ class VendorProductUpdatedAdminMail extends Mailable implements ShouldQueue
             : 'Vendor Updated Product - ';
 
         return new Envelope(
-            subject: $prefix . $this->product->name,
+            subject: $prefix.$this->product->name,
         );
     }
 
@@ -40,8 +41,8 @@ class VendorProductUpdatedAdminMail extends Mailable implements ShouldQueue
         return new Content(
             view: 'emails.admin.vendor-product-updated',
             with: [
-                'product'            => $this->product->loadMissing(['category', 'brand', 'variants']),
-                'vendor'             => $this->vendor->loadMissing(['user']),
+                'product' => $this->product->loadMissing(['category', 'brand', 'variants']),
+                'vendor' => $this->vendor->loadMissing(['user']),
                 'requiresReapproval' => $this->requiresReapproval,
             ]
         );

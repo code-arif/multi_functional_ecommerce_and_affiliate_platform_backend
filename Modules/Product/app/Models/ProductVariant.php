@@ -8,6 +8,7 @@ use Modules\Core\Traits\HasUuid;
 class ProductVariant extends Model
 {
     use HasUuid;
+
     protected $fillable = [
         'product_id',
         'sku',
@@ -23,13 +24,13 @@ class ProductVariant extends Model
     ];
 
     protected $casts = [
-        'attributes'     => 'array',
-        'price'          => 'decimal:2',
-        'sale_price'     => 'decimal:2',
+        'attributes' => 'array',
+        'price' => 'decimal:2',
+        'sale_price' => 'decimal:2',
         'stock_quantity' => 'integer',
-        'weight'         => 'decimal:2',
-        'is_active'      => 'boolean',
-        'sort_order'     => 'integer',
+        'weight' => 'decimal:2',
+        'is_active' => 'boolean',
+        'sort_order' => 'integer',
     ];
 
     public function product()
@@ -49,8 +50,10 @@ class ProductVariant extends Model
 
     public function getImageUrlAttribute(): ?string
     {
-        if (!$this->image) return null;
-        return str_starts_with($this->image, 'http') ? $this->image : asset('storage/' . $this->image);
+        if (! $this->image) {
+            return null;
+        }
+
+        return str_starts_with($this->image, 'http') ? $this->image : asset('storage/'.$this->image);
     }
 }
-

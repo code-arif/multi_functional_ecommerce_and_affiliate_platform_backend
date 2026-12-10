@@ -16,72 +16,72 @@ class ShopSuperFilterTest extends TestCase
     public function test_shop_filters_and_cursor_infinite_pagination_with_super_filters(): void
     {
         $parentCategory = Category::factory()->create([
-            'name'      => 'Electronics',
-            'slug'      => 'electronics',
+            'name' => 'Electronics',
+            'slug' => 'electronics',
             'is_active' => true,
-            'status'    => 'approved',
+            'status' => 'approved',
         ]);
         $childCategory = Category::factory()->create([
             'parent_id' => $parentCategory->id,
-            'name'      => 'Audio',
-            'slug'      => 'audio',
+            'name' => 'Audio',
+            'slug' => 'audio',
             'is_active' => true,
-            'status'    => 'approved',
+            'status' => 'approved',
         ]);
 
         $brand = Brand::factory()->create([
-            'name'      => 'SoundPro',
-            'slug'      => 'soundpro',
+            'name' => 'SoundPro',
+            'slug' => 'soundpro',
             'is_active' => true,
-            'status'    => 'approved',
+            'status' => 'approved',
         ]);
 
         $vendor = Vendor::factory()->create([
             'shop_name' => 'GadgetHub',
-            'slug'      => 'gadgethub',
-            'status'    => 'active',
+            'slug' => 'gadgethub',
+            'status' => 'active',
         ]);
 
         $matching1 = Product::factory()->create([
-            'category_id'     => $childCategory->id,
-            'brand_id'        => $brand->id,
-            'vendor_id'       => $vendor->id,
-            'name'            => 'Studio Wireless Headphones',
-            'price'           => 250,
-            'sale_price'      => 190,
+            'category_id' => $childCategory->id,
+            'brand_id' => $brand->id,
+            'vendor_id' => $vendor->id,
+            'name' => 'Studio Wireless Headphones',
+            'price' => 250,
+            'sale_price' => 190,
             'effective_price' => 190,
-            'stock_quantity'  => 10,
-            'total_stock'     => 10,
-            'average_rating'  => 4.8,
-            'is_featured'     => true,
-            'status'          => 'active',
+            'stock_quantity' => 10,
+            'total_stock' => 10,
+            'average_rating' => 4.8,
+            'is_featured' => true,
+            'status' => 'active',
         ]);
 
         $matching2 = Product::factory()->create([
-            'category_id'     => $childCategory->id,
-            'brand_id'        => $brand->id,
-            'vendor_id'       => $vendor->id,
-            'name'            => 'Studio Earbuds Lite',
-            'price'           => 120,
-            'sale_price'      => 95,
+            'category_id' => $childCategory->id,
+            'brand_id' => $brand->id,
+            'vendor_id' => $vendor->id,
+            'name' => 'Studio Earbuds Lite',
+            'price' => 120,
+            'sale_price' => 95,
             'effective_price' => 95,
-            'stock_quantity'  => 8,
-            'total_stock'     => 8,
-            'average_rating'  => 4.5,
-            'is_featured'     => false,
-            'status'          => 'active',
+            'stock_quantity' => 8,
+            'total_stock' => 8,
+            'average_rating' => 4.5,
+            'is_featured' => false,
+            'status' => 'active',
         ]);
 
         // Platform-owned non-matching product
         Product::factory()->create([
-            'category_id'     => $parentCategory->id,
-            'vendor_id'       => null,
-            'name'            => 'Official Laptop Stand',
-            'price'           => 60,
+            'category_id' => $parentCategory->id,
+            'vendor_id' => null,
+            'name' => 'Official Laptop Stand',
+            'price' => 60,
             'effective_price' => 60,
-            'stock_quantity'  => 5,
-            'total_stock'     => 5,
-            'status'          => 'active',
+            'stock_quantity' => 5,
+            'total_stock' => 5,
+            'status' => 'active',
         ]);
 
         // 1. Dynamic shop filters metadata endpoint

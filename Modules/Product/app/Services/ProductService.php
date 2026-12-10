@@ -3,6 +3,7 @@
 namespace Modules\Product\Services;
 
 use Illuminate\Cache\TaggableStore;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -27,24 +28,24 @@ class ProductService
     public function getProducts(array $filters)
     {
         $version = (int) Cache::get('products_cache_version', 1);
-        $cacheKey = "products_v{$version}_" . md5(serialize($filters));
+        $cacheKey = "products_v{$version}_".md5(serialize($filters));
 
         return Cache::remember($cacheKey, now()->addMinutes(15), function () use ($filters) {
             $query = $this->buildPublicProductsQuery($filters);
 
             match ($filters['sort'] ?? 'relevance') {
-                'price_asc'  => $query->orderBy('effective_price')->orderBy('id'),
+                'price_asc' => $query->orderBy('effective_price')->orderBy('id'),
                 'price_desc' => $query->orderByDesc('effective_price')->orderByDesc('id'),
-                'popular'    => $query->orderByDesc('total_sold')->orderByDesc('wishlist_count')->orderByDesc('id'),
-                'wishlist'   => $query->orderByDesc('wishlist_count')->orderByDesc('id'),
-                'rating'     => $query->orderByDesc('average_rating')->orderByDesc('total_reviews')->orderByDesc('id'),
-                'newest'     => $query->orderByDesc('created_at')->orderByDesc('id'),
-                default      => $query->orderByDesc('is_featured')->orderByDesc('total_sold')->orderByDesc('id'),
+                'popular' => $query->orderByDesc('total_sold')->orderByDesc('wishlist_count')->orderByDesc('id'),
+                'wishlist' => $query->orderByDesc('wishlist_count')->orderByDesc('id'),
+                'rating' => $query->orderByDesc('average_rating')->orderByDesc('total_reviews')->orderByDesc('id'),
+                'newest' => $query->orderByDesc('created_at')->orderByDesc('id'),
+                default => $query->orderByDesc('is_featured')->orderByDesc('total_sold')->orderByDesc('id'),
             };
 
             $perPage = min(max((int) ($filters['per_page'] ?? 20), 1), 100);
 
-            return !empty($filters['cursor']) || ($filters['pagination'] ?? null) === 'cursor'
+            return ! empty($filters['cursor']) || ($filters['pagination'] ?? null) === 'cursor'
                 ? $query->cursorPaginate($perPage)
                 : $query->paginate($perPage);
         });
@@ -55,7 +56,7 @@ class ProductService
         $countFilters = $filters;
         unset($countFilters['cursor'], $countFilters['per_page'], $countFilters['page'], $countFilters['sort'], $countFilters['pagination']);
         $version = (int) Cache::get('products_cache_version', 1);
-        $cacheKey = "products_total_v{$version}_" . md5(serialize($countFilters));
+        $cacheKey = "products_total_v{$version}_".md5(serialize($countFilters));
 
         return (int) Cache::remember($cacheKey, now()->addMinutes(10), function () use ($countFilters) {
             return $this->buildPublicProductsQuery($countFilters, withRelations: false)->count();
@@ -104,9 +105,9 @@ class ProductService
                 ->map(function (Category $cat) use ($categoryCounts) {
                     $children = $cat->children->map(function (Category $child) use ($categoryCounts) {
                         return [
-                            'uuid'           => $child->uuid,
-                            'name'           => $child->name,
-                            'slug'           => $child->slug,
+                            'uuid' => $child->uuid,
+                            'name' => $child->name,
+                            'slug' => $child->slug,
                             'products_count' => (int) ($categoryCounts[$child->id] ?? 0),
                         ];
                     })->values();
@@ -115,12 +116,12 @@ class ProductService
                     $childSum = $children->sum('products_count');
 
                     return [
-                        'uuid'           => $cat->uuid,
-                        'name'           => $cat->name,
-                        'slug'           => $cat->slug,
-                        'icon'           => $cat->icon,
+                        'uuid' => $cat->uuid,
+                        'name' => $cat->name,
+                        'slug' => $cat->slug,
+                        'icon' => $cat->icon,
                         'products_count' => $directCount + $childSum,
-                        'children'       => $children,
+                        'children' => $children,
                     ];
                 })->values();
 
@@ -131,10 +132,10 @@ class ProductService
                 ->orderBy('name')
                 ->get(['id', 'uuid', 'name', 'slug', 'logo'])
                 ->map(fn (Brand $brand) => [
-                    'uuid'           => $brand->uuid,
-                    'name'           => $brand->name,
-                    'slug'           => $brand->slug,
-                    'logo_url'       => $brand->logo ? (str_starts_with($brand->logo, 'http') ? $brand->logo : asset('storage/' . $brand->logo)) : null,
+                    'uuid' => $brand->uuid,
+                    'name' => $brand->name,
+                    'slug' => $brand->slug,
+                    'logo_url' => $brand->logo ? (str_starts_with($brand->logo, 'http') ? $brand->logo : asset('storage/'.$brand->logo)) : null,
                     'products_count' => (int) ($brandCounts[$brand->id] ?? 0),
                 ])
                 ->filter(fn ($b) => $b['products_count'] > 0)
@@ -144,10 +145,10 @@ class ProductService
                 ->orderBy('shop_name')
                 ->get(['id', 'uuid', 'shop_name', 'slug', 'logo'])
                 ->map(fn (Vendor $vendor) => [
-                    'uuid'           => $vendor->uuid,
-                    'name'           => $vendor->shop_name,
-                    'slug'           => $vendor->slug,
-                    'logo_url'       => $vendor->logo ? (str_starts_with($vendor->logo, 'http') ? $vendor->logo : asset('storage/' . $vendor->logo)) : null,
+                    'uuid' => $vendor->uuid,
+                    'name' => $vendor->shop_name,
+                    'slug' => $vendor->slug,
+                    'logo_url' => $vendor->logo ? (str_starts_with($vendor->logo, 'http') ? $vendor->logo : asset('storage/'.$vendor->logo)) : null,
                     'products_count' => (int) ($vendorCounts[$vendor->id] ?? 0),
                 ])
                 ->filter(fn ($v) => $v['products_count'] > 0)
@@ -189,23 +190,23 @@ class ProductService
                 ->values();
 
             return [
-                'categories'  => $categories,
-                'brands'      => $brands,
-                'vendors'     => $vendors,
-                'tags'        => $tags,
+                'categories' => $categories,
+                'brands' => $brands,
+                'vendors' => $vendors,
+                'tags' => $tags,
                 'price_range' => [
                     'min' => $minPrice,
                     'max' => $maxPrice,
                 ],
-                'counts'      => [
-                    'total'    => (int) ($stats->total ?? 0),
+                'counts' => [
+                    'total' => (int) ($stats->total ?? 0),
                     'in_stock' => (int) ($stats->in_stock ?? 0),
-                    'on_sale'  => (int) ($stats->on_sale ?? 0),
+                    'on_sale' => (int) ($stats->on_sale ?? 0),
                     'featured' => (int) ($stats->featured ?? 0),
-                    'new'      => (int) ($stats->new_arrivals ?? 0),
-                    'has_video'=> (int) ($stats->with_video ?? 0),
+                    'new' => (int) ($stats->new_arrivals ?? 0),
+                    'has_video' => (int) ($stats->with_video ?? 0),
                     'platform' => (int) ($stats->platform_count ?? 0),
-                    'vendor'   => (int) ($stats->vendor_count ?? 0),
+                    'vendor' => (int) ($stats->vendor_count ?? 0),
                 ],
             ];
         });
@@ -221,11 +222,11 @@ class ProductService
         }
 
         // Subcategory (exact match) or Category (supports parent + descendants and comma-separated slugs)
-        if (!empty($filters['sub'])) {
+        if (! empty($filters['sub'])) {
             $subSlugs = array_values(array_filter(array_map('trim', explode(',', (string) $filters['sub']))));
             $subIds = Category::whereIn('slug', $subSlugs)->pluck('id');
             $subIds->isNotEmpty() ? $query->whereIn('category_id', $subIds) : $query->whereRaw('1 = 0');
-        } elseif (!empty($filters['category'])) {
+        } elseif (! empty($filters['category'])) {
             $catSlugs = array_values(array_filter(array_map('trim', explode(',', (string) $filters['category']))));
             $catIds = Category::whereIn('slug', $catSlugs)->pluck('id');
             if ($catIds->isEmpty()) {
@@ -238,14 +239,14 @@ class ProductService
         }
 
         // Multi-brand slug filter
-        if (!empty($filters['brand'])) {
+        if (! empty($filters['brand'])) {
             $brandSlugs = array_values(array_filter(array_map('trim', explode(',', (string) $filters['brand']))));
             $brandIds = Brand::whereIn('slug', $brandSlugs)->pluck('id');
             $brandIds->isNotEmpty() ? $query->whereIn('brand_id', $brandIds) : $query->whereRaw('1 = 0');
         }
 
         // Multi-vendor slug filter
-        if (!empty($filters['vendor'])) {
+        if (! empty($filters['vendor'])) {
             $vendorSlugs = array_values(array_filter(array_map('trim', explode(',', (string) $filters['vendor']))));
             $vendorIds = Vendor::whereIn('slug', $vendorSlugs)->pluck('id');
             $vendorIds->isNotEmpty() ? $query->whereIn('vendor_id', $vendorIds) : $query->whereRaw('1 = 0');
@@ -291,11 +292,11 @@ class ProductService
                 ->whereColumn('sale_price', '<', 'price');
         }
 
-        if (!empty($filters['type']) && in_array($filters['type'], ['simple', 'variable'], true)) {
+        if (! empty($filters['type']) && in_array($filters['type'], ['simple', 'variable'], true)) {
             $query->where('type', $filters['type']);
         }
 
-        if (!empty($filters['tag'])) {
+        if (! empty($filters['tag'])) {
             $tag = trim((string) $filters['tag']);
             if ($tag !== '') {
                 $driver = DB::getDriverName();
@@ -311,14 +312,14 @@ class ProductService
             }
         }
 
-        if (!empty($filters['search'])) {
+        if (! empty($filters['search'])) {
             $term = trim((string) $filters['search']);
             if ($term !== '') {
                 if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true) && mb_strlen($term) >= 3) {
-                    $query->where(fn($sq) => $sq->whereRaw('MATCH(name, short_description) AGAINST(? IN BOOLEAN MODE)', [$term . '*'])
+                    $query->where(fn ($sq) => $sq->whereRaw('MATCH(name, short_description) AGAINST(? IN BOOLEAN MODE)', [$term.'*'])
                         ->orWhere('sku', 'like', "{$term}%"));
                 } else {
-                    $query->where(fn($sq) => $sq->where('name', 'like', "%{$term}%")
+                    $query->where(fn ($sq) => $sq->where('name', 'like', "%{$term}%")
                         ->orWhere('sku', 'like', "%{$term}%")
                         ->orWhere('short_description', 'like', "%{$term}%"));
                 }
@@ -341,6 +342,7 @@ class ProductService
     public function getFeatured(int $limit = 10)
     {
         $version = (int) Cache::get('products_cache_version', 1);
+
         return Cache::remember("products_v{$version}_featured_{$limit}", now()->addMinutes(30), function () use ($limit) {
             return Product::select(Product::LIST_COLUMNS)
                 ->with(['primaryImage:id,product_id,image_path,is_primary', 'category:id,uuid,name,slug', 'brand:id,uuid,name,slug', 'vendor:id,uuid,shop_name,slug'])
@@ -354,6 +356,7 @@ class ProductService
     public function getNew(int $limit = 10)
     {
         $version = (int) Cache::get('products_cache_version', 1);
+
         return Cache::remember("products_v{$version}_new_{$limit}", now()->addMinutes(30), function () use ($limit) {
             return Product::select(Product::LIST_COLUMNS)
                 ->with(['primaryImage:id,product_id,image_path,is_primary', 'category:id,uuid,name,slug', 'brand:id,uuid,name,slug', 'vendor:id,uuid,shop_name,slug'])
@@ -367,6 +370,7 @@ class ProductService
     public function getBestsellers(int $limit = 10)
     {
         $version = (int) Cache::get('products_cache_version', 1);
+
         return Cache::remember("products_v{$version}_bestsellers_{$limit}", now()->addMinutes(30), function () use ($limit) {
             return Product::select(Product::LIST_COLUMNS)
                 ->with(['primaryImage:id,product_id,image_path,is_primary', 'category:id,uuid,name,slug', 'brand:id,uuid,name,slug'])
@@ -379,7 +383,7 @@ class ProductService
 
     public function getRelated(Product $product, int $limit = 8)
     {
-        if (!$product->category_id) {
+        if (! $product->category_id) {
             return collect();
         }
 
@@ -387,7 +391,7 @@ class ProductService
         $candidateIds = Cache::remember(
             "products_v{$version}_cat_pool_{$product->category_id}",
             now()->addMinutes(10),
-            fn() => Product::active()
+            fn () => Product::active()
                 ->where('category_id', $product->category_id)
                 ->orderByDesc('id')
                 ->limit(100)
@@ -395,7 +399,7 @@ class ProductService
                 ->all()
         );
 
-        $filteredIds = array_values(array_filter($candidateIds, fn($id) => (int) $id !== (int) $product->id));
+        $filteredIds = array_values(array_filter($candidateIds, fn ($id) => (int) $id !== (int) $product->id));
         if (empty($filteredIds)) {
             return collect();
         }
@@ -417,28 +421,28 @@ class ProductService
         return DB::transaction(function () use ($data) {
             $data = $this->resolveVendorOwnership($data);
 
-            if (empty($data['slug']) && !empty($data['name'])) {
+            if (empty($data['slug']) && ! empty($data['name'])) {
                 $data['slug'] = Product::generateUniqueSlug($data['name']);
             }
 
             $product = Product::create($data);
 
             // Handle images
-            if (!empty($data['images'])) {
+            if (! empty($data['images'])) {
                 $this->syncImages($product, $data['images']);
             }
 
             // Handle videos
-            if (!empty($data['videos'])) {
+            if (! empty($data['videos'])) {
                 $this->syncVideos($product, $data['videos']);
             }
 
             // Handle attributes & variants for variable products
-            if ($product->type === 'variable' && !empty($data['attributes'])) {
+            if ($product->type === 'variable' && ! empty($data['attributes'])) {
                 $this->syncAttributes($product, $data['attributes']);
             }
 
-            if ($product->type === 'variable' && !empty($data['variants'])) {
+            if ($product->type === 'variable' && ! empty($data['variants'])) {
                 $this->syncVariants($product, $data['variants']);
             }
 
@@ -448,7 +452,7 @@ class ProductService
 
             Log::channel('admin_actions')->info('Product created', [
                 'product_id' => $product->id,
-                'name'       => $product->name,
+                'name' => $product->name,
             ]);
 
             return $product->load(['images', 'videos', 'variants', 'attributes.values', 'category', 'brand', 'vendor', 'creator', 'updater']);
@@ -495,8 +499,8 @@ class ProductService
     private function resolveVendorOwnership(array $data): array
     {
         if (array_key_exists('vendor_uuid', $data)) {
-            if (!array_key_exists('vendor_id', $data)) {
-                $data['vendor_id'] = !empty($data['vendor_uuid'])
+            if (! array_key_exists('vendor_id', $data)) {
+                $data['vendor_id'] = ! empty($data['vendor_uuid'])
                     ? Vendor::findByUuidOrFail($data['vendor_uuid'])->id
                     : null;
             }
@@ -520,16 +524,16 @@ class ProductService
 
         VendorProductPrice::firstOrCreate(
             [
-                'vendor_id'  => $fresh->vendor_id,
+                'vendor_id' => $fresh->vendor_id,
                 'product_id' => $fresh->id,
             ],
             [
-                'price'               => $fresh->price ?? $fresh->min_price ?? 0,
-                'sale_price'          => $fresh->sale_price,
-                'stock_quantity'      => $fresh->total_stock ?? $fresh->stock_quantity ?? 0,
+                'price' => $fresh->price ?? $fresh->min_price ?? 0,
+                'sale_price' => $fresh->sale_price,
+                'stock_quantity' => $fresh->total_stock ?? $fresh->stock_quantity ?? 0,
                 'low_stock_threshold' => $fresh->low_stock_threshold ?? 5,
-                'manage_stock'        => $fresh->manage_stock ?? true,
-                'is_active'           => true,
+                'manage_stock' => $fresh->manage_stock ?? true,
+                'is_active' => true,
             ]
         );
     }
@@ -569,7 +573,7 @@ class ProductService
 
         $product->loadMissing(['vendor.user', 'category', 'brand']);
         $vendor = $product->vendor;
-        if (!$vendor) {
+        if (! $vendor) {
             return;
         }
 
@@ -580,9 +584,9 @@ class ProductService
                 $vendorUser->notify(new ProductStatusNotification($product, $status, $reason));
             }
         } catch (\Throwable $e) {
-            Log::warning('Failed to create vendor product status notification: ' . $e->getMessage(), [
+            Log::warning('Failed to create vendor product status notification: '.$e->getMessage(), [
                 'product_id' => $product->id,
-                'vendor_id'  => $vendor->id,
+                'vendor_id' => $vendor->id,
             ]);
         }
 
@@ -595,9 +599,9 @@ class ProductService
                 );
             }
         } catch (\Throwable $e) {
-            Log::warning('Failed to queue vendor product status email: ' . $e->getMessage(), [
+            Log::warning('Failed to queue vendor product status email: '.$e->getMessage(), [
                 'product_id' => $product->id,
-                'vendor_id'  => $vendor->id,
+                'vendor_id' => $vendor->id,
             ]);
         }
     }
@@ -622,26 +626,28 @@ class ProductService
     /**
      * Handle multipart image or thumbnail upload for admin and vendor controllers.
      */
-    public function handleImageUpload(\Illuminate\Http\Request $request): array
+    public function handleImageUpload(Request $request): array
     {
         $request->validate([
-            'image'     => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
+            'image' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120',
             'thumbnail' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ]);
 
         if ($request->hasFile('thumbnail')) {
             $path = $this->uploadThumbnail($request->file('thumbnail'));
+
             return [
                 'path' => $path,
-                'url'  => asset('storage/' . $path),
+                'url' => asset('storage/'.$path),
             ];
         }
 
         if ($request->hasFile('image')) {
             $path = $this->uploadImage($request->file('image'));
+
             return [
                 'path' => $path,
-                'url'  => asset('storage/' . $path),
+                'url' => asset('storage/'.$path),
             ];
         }
 
@@ -658,14 +664,14 @@ class ProductService
         return $file->store('products/video-posters', 'public');
     }
 
-    public function handleVideoUpload(\Illuminate\Http\Request $request): array
+    public function handleVideoUpload(Request $request): array
     {
         $request->validate([
-            'video'  => 'nullable|file|mimetypes:video/mp4,video/webm,video/quicktime,video/x-m4v|max:102400',
+            'video' => 'nullable|file|mimetypes:video/mp4,video/webm,video/quicktime,video/x-m4v|max:102400',
             'poster' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:2048',
         ]);
 
-        if (!$request->hasFile('video') && !$request->hasFile('poster')) {
+        if (! $request->hasFile('video') && ! $request->hasFile('poster')) {
             abort(422, 'No video or poster file provided.');
         }
 
@@ -675,7 +681,7 @@ class ProductService
             $file = $request->file('video');
             $path = $this->uploadVideo($file);
             $result['path'] = $path;
-            $result['url'] = asset('storage/' . $path);
+            $result['url'] = asset('storage/'.$path);
             $result['mime_type'] = $file->getClientMimeType();
             $result['file_size'] = $file->getSize();
         }
@@ -683,7 +689,7 @@ class ProductService
         if ($request->hasFile('poster')) {
             $posterPath = $this->uploadVideoPoster($request->file('poster'));
             $result['poster_path'] = $posterPath;
-            $result['poster_url'] = asset('storage/' . $posterPath);
+            $result['poster_url'] = asset('storage/'.$posterPath);
         }
 
         return $result;
@@ -738,7 +744,7 @@ class ProductService
         $existingIds = $product->images()->pluck('id')->toArray();
 
         $toDelete = $product->images()
-            ->when(!empty($keepIds), fn($q) => $q->whereNotIn('id', $keepIds))
+            ->when(! empty($keepIds), fn ($q) => $q->whereNotIn('id', $keepIds))
             ->get();
 
         foreach ($toDelete as $img) {
@@ -748,23 +754,25 @@ class ProductService
 
         // Insert/Update
         foreach ($images as $index => $imageData) {
-            if (!empty($imageData['id'])) {
+            if (! empty($imageData['id'])) {
                 // Existing image — update metadata only
                 ProductImage::where('id', $imageData['id'])
                     ->where('product_id', $product->id) // security check
                     ->update([
                         'is_primary' => $imageData['is_primary'] ?? false,
                         'sort_order' => $index,
-                        'alt_text'   => $imageData['alt_text'] ?? null,
+                        'alt_text' => $imageData['alt_text'] ?? null,
                     ]);
             } else {
                 // New image — create
-                if (empty($imageData['path'])) continue; // safety check
+                if (empty($imageData['path'])) {
+                    continue;
+                } // safety check
 
                 ProductImage::create([
                     'product_id' => $product->id,
                     'image_path' => $imageData['path'],
-                    'alt_text'   => $imageData['alt_text'] ?? null,
+                    'alt_text' => $imageData['alt_text'] ?? null,
                     'is_primary' => $imageData['is_primary'] ?? ($index === 0),
                     'sort_order' => $index,
                 ]);
@@ -790,14 +798,14 @@ class ProductService
             ->toArray();
 
         $toDelete = $product->videos()
-            ->when(!empty($keepIds), fn($q) => $q->whereNotIn('id', $keepIds))
+            ->when(! empty($keepIds), fn ($q) => $q->whereNotIn('id', $keepIds))
             ->get();
 
         foreach ($toDelete as $vid) {
-            if ($vid->video_path && !str_starts_with($vid->video_path, 'http')) {
+            if ($vid->video_path && ! str_starts_with($vid->video_path, 'http')) {
                 Storage::disk('public')->delete($vid->video_path);
             }
-            if ($vid->poster_path && !str_starts_with($vid->poster_path, 'http')) {
+            if ($vid->poster_path && ! str_starts_with($vid->poster_path, 'http')) {
                 Storage::disk('public')->delete($vid->poster_path);
             }
             $vid->delete();
@@ -807,24 +815,25 @@ class ProductService
             $externalUrl = $videoData['external_url'] ?? null;
             $videoPath = $videoData['video_path'] ?? null;
 
-            if (!empty($videoData['id'])) {
+            if (! empty($videoData['id'])) {
                 $existing = ProductVideo::where('id', $videoData['id'])
                     ->where('product_id', $product->id)
                     ->first();
 
                 if ($existing) {
                     $update = [
-                        'title'      => $videoData['title'] ?? $existing->title,
+                        'title' => $videoData['title'] ?? $existing->title,
                         'is_primary' => (bool) ($videoData['is_primary'] ?? false),
                         'sort_order' => $videoData['sort_order'] ?? $index,
                     ];
 
-                    if (!empty($videoData['poster_path'])) {
+                    if (! empty($videoData['poster_path'])) {
                         $update['poster_path'] = $videoData['poster_path'];
                     }
 
                     $existing->update($update);
                 }
+
                 continue;
             }
 
@@ -840,19 +849,19 @@ class ProductService
             $isUpload = $sourceType === 'upload';
 
             $video = ProductVideo::create([
-                'product_id'        => $product->id,
-                'variant_id'        => $videoData['variant_id'] ?? null,
-                'source_type'       => $sourceType,
-                'title'             => $videoData['title'] ?? null,
-                'video_path'        => $videoPath,
-                'external_url'      => $externalUrl,
-                'embed_id'          => $meta['embed_id'],
-                'poster_path'       => $videoData['poster_path'] ?? null,
-                'mime_type'         => $videoData['mime_type'] ?? null,
-                'file_size'         => $videoData['file_size'] ?? null,
+                'product_id' => $product->id,
+                'variant_id' => $videoData['variant_id'] ?? null,
+                'source_type' => $sourceType,
+                'title' => $videoData['title'] ?? null,
+                'video_path' => $videoPath,
+                'external_url' => $externalUrl,
+                'embed_id' => $meta['embed_id'],
+                'poster_path' => $videoData['poster_path'] ?? null,
+                'mime_type' => $videoData['mime_type'] ?? null,
+                'file_size' => $videoData['file_size'] ?? null,
                 'processing_status' => $isUpload ? 'pending' : 'ready',
-                'is_primary'        => (bool) ($videoData['is_primary'] ?? ($index === 0)),
-                'sort_order'        => $videoData['sort_order'] ?? $index,
+                'is_primary' => (bool) ($videoData['is_primary'] ?? ($index === 0)),
+                'sort_order' => $videoData['sort_order'] ?? $index,
             ]);
 
             if ($isUpload) {
@@ -879,13 +888,13 @@ class ProductService
         $keepAttrIds = [];
 
         foreach ($attributes as $index => $attrData) {
-            $attribute = !empty($attrData['id'])
+            $attribute = ! empty($attrData['id'])
                 ? ProductAttribute::where('product_id', $product->id)->where('id', $attrData['id'])->first()
                 : null;
 
             if ($attribute) {
                 $attribute->update([
-                    'name'       => $attrData['name'],
+                    'name' => $attrData['name'],
                     'sort_order' => $index,
                 ]);
             } else {
@@ -899,13 +908,13 @@ class ProductService
             $keepValIds = [];
 
             foreach ($attrData['values'] ?? [] as $valIndex => $valData) {
-                $value = !empty($valData['id'])
+                $value = ! empty($valData['id'])
                     ? ProductAttributeValue::where('product_attribute_id', $attribute->id)->where('id', $valData['id'])->first()
                     : null;
 
                 if ($value) {
                     $value->update([
-                        'value'      => $valData['value'],
+                        'value' => $valData['value'],
                         'color_code' => $valData['color_code'] ?? null,
                         'sort_order' => $valIndex,
                     ]);
@@ -932,28 +941,28 @@ class ProductService
         foreach ($variants as $index => $variantData) {
             $variant = null;
 
-            if (!empty($variantData['id'])) {
+            if (! empty($variantData['id'])) {
                 $variant = ProductVariant::where('product_id', $product->id)
                     ->where('id', $variantData['id'])
                     ->first();
-            } elseif (!empty($variantData['sku'])) {
+            } elseif (! empty($variantData['sku'])) {
                 $variant = ProductVariant::where('product_id', $product->id)
                     ->where('sku', $variantData['sku'])
                     ->first();
             }
 
             $payload = [
-                'product_id'     => $product->id,
-                'sku'            => $variantData['sku'] ?? null,
-                'name'           => $variantData['name'] ?? null,
-                'attributes'     => $variantData['attributes'],
-                'price'          => $variantData['price'],
-                'sale_price'     => $variantData['sale_price'] ?? null,
+                'product_id' => $product->id,
+                'sku' => $variantData['sku'] ?? null,
+                'name' => $variantData['name'] ?? null,
+                'attributes' => $variantData['attributes'],
+                'price' => $variantData['price'],
+                'sale_price' => $variantData['sale_price'] ?? null,
                 'stock_quantity' => $variantData['stock_quantity'] ?? 0,
-                'weight'         => $variantData['weight'] ?? null,
-                'image'          => $variantData['image'] ?? null,
-                'is_active'      => $variantData['is_active'] ?? true,
-                'sort_order'     => $variantData['sort_order'] ?? $index,
+                'weight' => $variantData['weight'] ?? null,
+                'image' => $variantData['image'] ?? null,
+                'is_active' => $variantData['is_active'] ?? true,
+                'sort_order' => $variantData['sort_order'] ?? $index,
             ];
 
             if ($variant) {
@@ -967,7 +976,7 @@ class ProductService
 
         // Preserve referential integrity for historical orders by deactivating removed variants
         ProductVariant::where('product_id', $product->id)
-            ->when(!empty($keepIds), fn($q) => $q->whereNotIn('id', $keepIds))
+            ->when(! empty($keepIds), fn ($q) => $q->whereNotIn('id', $keepIds))
             ->update(['is_active' => false]);
 
         $product->syncVariantMetrics();
@@ -981,6 +990,7 @@ class ProductService
 
         if (Cache::getStore() instanceof TaggableStore) {
             Cache::tags(['products'])->flush();
+
             return;
         }
 
